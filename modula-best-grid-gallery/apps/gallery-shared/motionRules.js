@@ -20,5 +20,7 @@ export {
 export {
 	ALL_GALLERY_TYPES,
 	createMotionCatalog,
+	registeredHoverRuntime,
 	supportsGalleryType,
+	withRegisteredHoverPresets,
 } from './motion/motionCatalog';

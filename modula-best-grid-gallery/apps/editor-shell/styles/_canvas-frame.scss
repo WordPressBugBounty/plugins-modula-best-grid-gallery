@@ -57,7 +57,7 @@
 // Device pill ("Preview on"), floating at the bottom centre of the canvas:
 // admin-ui's segment track and options, as icon buttons. It renders in its
 // own admin-ui scope. The canvas floats it with a stronger shadow than a
-// popover's, since it sits on the dark stage.
+// popover's, since it sits on the stage.
 .modula-takeover__canvas-device-pill {
 	@include admin.segment-track;
 	position: absolute;

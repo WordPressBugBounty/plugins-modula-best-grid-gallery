@@ -42,9 +42,7 @@ export {
 } from './media-picker/pickerSelection';
 export { default as SelectMenuControl } from './fields/SelectMenuControl';
 export { default as MotionChoicePicker } from './fields/MotionChoicePicker';
-export { default as FilterNameListControl } from './fields/FilterNameListControl';
-export { default as DefaultActiveFilterSelect } from './fields/DefaultActiveFilterSelect';
-export { default as FilterChipsEditor } from './fields/FilterChipsEditor';
+export { withLockedChoices } from './fields/lockedChoice';
 export { default as SettingSearch } from './sidebar/SettingSearch';
 export {
 	default as DependentRowIcon,
@@ -82,8 +80,10 @@ export {
 	useEditorSaveSession,
 	useEditorSaveStatus,
 } from './save-status/EditorSaveSessionContext';
+export { EditorSaveConflictDialog } from './save-status/EditorSaveConflictDialog';
 export {
 	EditorRecoveryNotice,
+	useEditorSaveHeaders,
 	useEditorSavedStateSync,
 } from './recovery/EditorRecoveryCopy';
 export * from './logic';

@@ -8,6 +8,7 @@ import { useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { useSelector } from 'react-redux';
 import { mapTemplateItems } from './templateDefinitions';
+import { resolveTemplateSlug } from './templateImageSlots';
 import { useTemplateViewport } from './useTemplateViewport';
 import { isSettingsEditorPreview } from '../../utils/displayContext';
 import TemplateSplitStack from './presets/TemplateSplitStack';
@@ -39,9 +40,7 @@ export default function TemplateLayout() {
 	const items = useSelector((s) => s.items.items);
 	const config = useSelector((s) => s.gallery.config);
 	const metadata = useSelector((s) => s.gallery.metadata || {});
-	const slug = String(
-		config?.template?.templateLayout || 'split-stack'
-	).trim();
+	const slug = resolveTemplateSlug(config?.template?.templateLayout);
 	const Preset = TEMPLATE_PRESETS[slug] || TemplateSplitStack;
 	const viewport = useTemplateViewport(config);
 

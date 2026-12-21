@@ -56,6 +56,72 @@ export function supportsGalleryType(entry, galleryType) {
 }
 
 /**
+ * @param {Object} preset Generated catalog entry.
+ * @return {boolean} A premium hover preset's name only (`premium`), which Pro registers (ticket 38).
+ */
+function isPremiumNameEntry(preset) {
+	return preset?.premium === true;
+}
+
+/**
+ * A generated catalog with the hover presets Modula Pro registered, each in
+ * the place where the catalog names it (ticket 38: the premium presets are
+ * Pro's rows; the generated catalog holds Lite's own and the premium names).
+ * A row for an id the catalog does not name is skipped, as the server
+ * refuses it.
+ *
+ * @param {Object}            catalog Generated `modula-animation-catalog.js` default export.
+ * @param {AnimationPreset[]} rows    Registered rows (`Animation_Catalog::registered_hover_presets()`).
+ * @return {Object} The catalog to read; the same object when nothing was registered.
+ */
+export function withRegisteredHoverPresets(catalog, rows) {
+	const registered = new Map(
+		(Array.isArray(rows) ? rows : [])
+			.filter(
+				(row) =>
+					row?.kind === 'hover' &&
+					typeof row.id === 'string' &&
+					row.composition?.builder
+			)
+			.map((row) => [row.id, row])
+	);
+	const takesRow = (preset) =>
+		isPremiumNameEntry(preset) && registered.has(preset.id);
+	if (!catalog.presets.some(takesRow)) {
+		return catalog;
+	}
+	// The row keeps Lite's name, which the generated catalog translates.
+	return {
+		...catalog,
+		presets: catalog.presets.map((preset) =>
+			takesRow(preset)
+				? { ...registered.get(preset.id), label: preset.label }
+				: preset
+		),
+	};
+}
+
+/**
+ * The hover presets a catalog's registered rows play, in the gallery
+ * runtime's shape (`RegisteredHoverPresets` of motionRuntime.js).
+ *
+ * @param {AnimationPreset[]} rows Registered rows.
+ * @return {Record<string, { builder: Object, inlineSocial: boolean }>} Keyed by preset id.
+ */
+export function registeredHoverRuntime(rows) {
+	const runtime = {};
+	for (const row of Array.isArray(rows) ? rows : []) {
+		if (row?.kind === 'hover' && row.composition?.builder) {
+			runtime[row.id] = {
+				builder: row.composition.builder,
+				inlineSocial: row.inlineSocial === true,
+			};
+		}
+	}
+	return runtime;
+}
+
+/**
  * The Motion menus' reads of one generated catalog.
  *
  * @param {Object} catalog Generated `modula-animation-catalog.js` default export.
@@ -66,7 +132,49 @@ export function createMotionCatalog(catalog) {
 	 * @return {AnimationPreset[]} Presets in catalog order.
 	 */
 	const getAnimationPresets = (kind) =>
-		catalog.presets.filter((preset) => preset.kind === kind);
+		catalog.presets.filter(
+			(preset) => preset.kind === kind && !isPremiumNameEntry(preset)
+		);
+
+	/**
+	 * @param {'hover'|'entrance'} kind
+	 * @param {string}             id   Preset id.
+	 * @return {Object|undefined} The premium name Pro did not register (`{ id, label }`).
+	 */
+	const unregisteredPremiumName = (kind, id) =>
+		catalog.presets.find(
+			(preset) =>
+				preset.kind === kind &&
+				preset.id === id &&
+				isPremiumNameEntry(preset)
+		);
+
+	/**
+	 * A kind's presets with the premium names Pro did not register in their
+	 * places, for a list that offers those names as the upsell.
+	 *
+	 * @param {'hover'|'entrance'} kind
+	 * @return {Array<AnimationPreset|{ id: string, label: string, unregistered: true }>} In catalog order.
+	 */
+	const getPresetsWithPremiumNames = (kind) =>
+		catalog.presets
+			.filter((preset) => preset.kind === kind)
+			.map((preset) =>
+				isPremiumNameEntry(preset)
+					? { id: preset.id, label: preset.label, unregistered: true }
+					: preset
+			);
+
+	/**
+	 * The choice to resolve for a stored one: a premium hover preset Pro did
+	 * not register plays `auto`, as the server's reducer sends it to visitors.
+	 *
+	 * @param {'hover'|'entrance'} kind
+	 * @param {string}             choice Stored `motion.{kind}`.
+	 * @return {string} `choice`, or `auto`.
+	 */
+	const playableMotionChoice = (kind, choice) =>
+		unregisteredPremiumName(kind, choice) ? MOTION_AUTO : choice;
 
 	/**
 	 * The curated Motion menu: entries whose preset exists today, in menu
@@ -98,7 +206,9 @@ export function createMotionCatalog(catalog) {
 		}
 		return (
 			getAnimationPresets(kind).find((preset) => preset.id === id)
-				?.label ?? ''
+				?.label ??
+			unregisteredPremiumName(kind, id)?.label ??
+			''
 		);
 	};
 
@@ -141,16 +251,22 @@ export function createMotionCatalog(catalog) {
 		const presets = new Map(
 			getAnimationPresets(kind).map((preset) => [preset.id, preset])
 		);
+		// A premium name Pro did not register has no row: listed locked, as the upsell.
+		const unregistered = (id) => Boolean(unregisteredPremiumName(kind, id));
 		const lockedPreset = (id) =>
-			presets.has(id) && isLocked(presets.get(id));
+			unregistered(id) || (presets.has(id) && isLocked(presets.get(id)));
 		const menuIds = getMotionMenu(kind).map((item) => item.id);
 		const listedIds = menuIds.filter(
 			(id) =>
 				id === value ||
 				(id !== recommended &&
-					supportsGalleryType(presets.get(id), galleryType))
+					(unregistered(id) ||
+						supportsGalleryType(presets.get(id), galleryType)))
 		);
-		if (presets.has(value) && !menuIds.includes(value)) {
+		if (
+			(presets.has(value) || unregistered(value)) &&
+			!menuIds.includes(value)
+		) {
 			listedIds.push(value);
 		}
 
@@ -198,5 +314,7 @@ export function createMotionCatalog(catalog) {
 		isMotionMenuHiddenForType,
 		entranceAnimates,
 		getMotionChoiceOptions,
+		getPresetsWithPremiumNames,
+		playableMotionChoice,
 	};
 }

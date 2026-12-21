@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 require_once MODULA_PATH . 'includes/admin/rest-api/class-modula-extension-catalog.php';
 

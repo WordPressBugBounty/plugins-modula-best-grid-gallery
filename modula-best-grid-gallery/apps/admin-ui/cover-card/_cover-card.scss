@@ -1,0 +1,80 @@
+@use "../styles/mixins";
+
+// Cards in place of a grid (artboard 22): cover, kind tag, title, meta.
+.modula-admin-cover-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 24px 20px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	> li {
+		min-width: 0;
+		margin: 0;
+	}
+}
+
+.modula-admin-cover-card {
+	@include mixins.button-reset;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	color: var(--modula-admin-ink);
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+
+	&:focus-visible {
+		@include mixins.focus-ring;
+	}
+}
+
+.modula-admin-cover-card__cover {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 4 / 3;
+	border-radius: var(--modula-admin-radius-md);
+	background: var(--modula-admin-surface-hover-strong);
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform 0.2s ease;
+	}
+}
+
+.modula-admin-cover-card:hover .modula-admin-cover-card__cover img {
+	transform: scale(1.03);
+}
+
+.modula-admin-cover-card__placeholder {
+	position: absolute;
+	inset: 0;
+}
+
+.modula-admin-cover-card__kind {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+}
+
+.modula-admin-cover-card__title {
+	overflow: hidden;
+	font-size: var(--modula-admin-text-body);
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.modula-admin-cover-card__meta {
+	margin-top: -4px;
+	color: var(--modula-admin-ink-soft);
+	font-size: 13px;
+}

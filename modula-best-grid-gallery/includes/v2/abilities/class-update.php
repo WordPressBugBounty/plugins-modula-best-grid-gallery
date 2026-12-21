@@ -30,7 +30,7 @@ final class Update {
 		if ( ! $blockers ) {
 			return array();
 		}
-		$out             = self::outcome( $input, 'rejected', 'feature_unavailable', 'A requested gallery setting is locked by its current feature requirement. No metadata or settings from this target were saved.' );
+		$out             = self::outcome( $input, 'rejected', 'feature_unavailable', 'A requested gallery setting needs a feature this site does not have; the blockers say what is missing and how to get it. No metadata or settings from this target were saved.' );
 		$out['blockers'] = $blockers;
 		return $out;
 	}
@@ -71,7 +71,8 @@ final class Update {
 			if ( is_wp_error( $valid ) || ! Settings_Contract::strict_types( $settings, $schema ) ) {
 				return self::outcome( $input, 'rejected', 'invalid_settings', 'A requested setting is invalid or has the wrong JSON type.' );
 			}
-			$valid = Writer::validate_strict_patch( $id, $settings );
+			// What nobody registered is refused by locked_outcome(), recorded under the revision lock.
+			$valid = Writer::validate_strict_patch( $id, Settings_Contract::registered_patch( $settings ) );
 			if ( is_wp_error( $valid ) ) {
 				return self::settings_failure( $input, $valid );
 			}
@@ -98,7 +99,7 @@ final class Update {
 				throw new \RuntimeException( 'Access changed.' );
 			}
 			// Validate again under the revision lock; a stale catalog must never be authored.
-			$valid = Writer::validate_strict_patch( $id, $settings );
+			$valid = Writer::validate_strict_patch( $id, Settings_Contract::registered_patch( $settings ) );
 			if ( is_wp_error( $valid ) ) {
 				Revision::end( false );
 				$transaction = false;
@@ -167,7 +168,7 @@ final class Update {
 			$stored = json_decode( (string) get_post_meta( $id, Meta_Sync::SETTINGS_V2_META_KEY, true ), true ) ?: array();
 			foreach ( $settings as $group => $keys ) {
 				foreach ( $keys as $key => $value ) {
-					if ( ! array_key_exists( $key, $stored[ $group ] ?? array() ) || $stored[ $group ][ $key ] !== $value ) {
+					if ( ! array_key_exists( $key, $stored[ $group ] ?? array() ) || ! Stored_Json::matches( $value, $stored[ $group ][ $key ] ) ) {
 						throw new \RuntimeException( 'Requested settings differ from saved values.' );
 					}
 				}

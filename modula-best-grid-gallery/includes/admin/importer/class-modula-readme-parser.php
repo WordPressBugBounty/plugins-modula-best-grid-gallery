@@ -3,7 +3,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-require_once MODULA_PATH . 'includes/libraries/parser/class-readme-parser.php';
+// Shared with other WPChill plugins: the first copy loaded serves them all.
+if ( ! class_exists( 'WPChill_Readme_Parser' ) ) {
+	require_once MODULA_PATH . 'includes/libraries/parser/class-readme-parser.php';
+}
 
 
 

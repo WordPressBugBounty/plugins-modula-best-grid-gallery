@@ -1,20 +1,29 @@
 <?php
-/** Proofing account descriptors and retained-result authorization. Pro owns account and mail effects. */
+/**
+ * Proofing client read and retained-result authorization. Pro owns the read's effect.
+ *
+ * Creating a client user and adding the client role to a user are WordPress user administration;
+ * a person does them in wp-admin, not an AI connection (wporg-guideline-notice 08).
+ */
 namespace Modula\V2\Abilities;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Proofing_Clients {
-	public const READ      = 'modula/read-proofing-client';
+	public const READ = 'modula/read-proofing-client';
+
+	/** Retired user writes. Kept so retained outcomes stay recoverable; Pro 3.0.26 still names CREATE. */
 	public const CREATE    = 'modula/create-proofing-client';
 	public const ASSOCIATE = 'modula/associate-proofing-client';
 
-	/** Outcome results the Pro executor sets. */
-	private const RESULTS = array( 'client' );
-
-	/** @return array<int,string> */
+	/** @return array<int,string> The catalog operations, which Pro's client executor also serves. */
 	public static function names(): array {
-		return array( self::READ, self::CREATE, self::ASSOCIATE );
+		return array( self::READ );
+	}
+
+	/** @return array<int,string> Writes no longer in the catalog whose retained outcomes stay recoverable. */
+	public static function retired(): array {
+		return array( self::CREATE, self::ASSOCIATE );
 	}
 
 	/**
@@ -38,9 +47,9 @@ final class Proofing_Clients {
 		);
 	}
 
-	/** @return array<int,string> */
+	/** @return array<int,string> No live client write. Pro 3.0.26's Client_Executor still reads this list. */
 	public static function mutations(): array {
-		return array( self::CREATE, self::ASSOCIATE );
+		return array();
 	}
 
 	/** User administration. Commercial Proofing availability is a separate explanation. */
@@ -90,9 +99,9 @@ final class Proofing_Clients {
 			'minimum' => 1,
 		);
 		return array(
-			self::READ      => array(
+			self::READ => array(
 				'label'         => 'Read an accessible Proofing client',
-				'description'   => 'Inspect one existing user for deliberate client association. Requires create_users, list_users and edit_user rights. Returns only ID, current association and revision, never credentials or contact details. Requires the Image Proofing extension; Lite explains that requirement before reading the account.',
+				'description'   => 'Inspect whether one existing user is a Proofing client (has the modula_client role), for example before inviting them to a gallery. Accounts and roles are managed in wp-admin, not here. Requires create_users, list_users and edit_user rights. Returns only ID, current association and revision, never credentials or contact details. Requires the Image Proofing extension; Lite explains that requirement before reading the account.',
 				'input_schema'  => Contract::object( array( 'user_id' => $id ), array( 'user_id' ) ),
 				'output_schema' => Contract::admitting(
 					Contract::object(
@@ -103,41 +112,6 @@ final class Proofing_Clients {
 						array( 'schema_version', 'client' )
 					)
 				),
-			),
-			self::CREATE    => array(
-				'label'         => 'Create a Proofing client with explicit email choice',
-				'description'   => 'Create one user with modula_client role and a random password. Requires create_users, list_users and promote_users. Mandatory send_password_email boolean selects the WordPress password setup email. Existing email returns only an accessible existing account without role changes or email even when true. Username max 60 characters; email max 100. No gallery association or invitation. Account commit precedes optional email; succeeded mail means accepted by wp_mail, not inbox delivery. Account and email outcome retained 30 days; replay/recovery never repeats mail or creates another user. Interrupted effects remain uncertain. Requires the Image Proofing extension; Lite explains that requirement before creating an account or sending mail. Recovery after Pro removal rechecks these user rights and does not require Pro.',
-				'input_schema'  => Contract::object(
-					array(
-						'request_id'          => Contract::request_id_schema(),
-						'username'            => array(
-							'type'      => 'string',
-							'minLength' => 1,
-							'maxLength' => 60,
-						),
-						'email'               => array(
-							'type'      => 'string',
-							'format'    => 'email',
-							'maxLength' => 100,
-						),
-						'send_password_email' => array( 'type' => 'boolean' ),
-					),
-					array( 'request_id', 'username', 'email', 'send_password_email' )
-				),
-				'output_schema' => Contract::outcome( self::CREATE, self::RESULTS ),
-			),
-			self::ASSOCIATE => array(
-				'label'         => 'Associate an existing Proofing client',
-				'description'   => 'Add only modula_client to one accessible existing user, preserving every other role. Requires create_users/list_users and promote_user for this target. Use read-proofing-client revision; stale roles or profile refuse the change. No email, account creation or gallery enrollment. Retained 30-day replay/recovery rechecks current user administration rights and does not require Pro. Requires the Image Proofing extension; Lite explains that requirement before changing roles.',
-				'input_schema'  => Contract::object(
-					array(
-						'request_id' => Contract::request_id_schema(),
-						'user_id'    => $id,
-						'revision'   => Contract::revision_schema(),
-					),
-					array( 'request_id', 'user_id', 'revision' )
-				),
-				'output_schema' => Contract::outcome( self::ASSOCIATE, self::RESULTS ),
 			),
 		);
 	}
@@ -189,17 +163,8 @@ final class Proofing_Clients {
 		if ( ! in_array( $name, self::names(), true ) || ! self::can_manage() ) {
 			return false;
 		}
-		if ( self::CREATE === $name ) {
-			return current_user_can( 'promote_users' );
-		}
 		$user_id = $input['user_id'] ?? null;
-		if ( ! is_int( $user_id ) || $user_id < 1 || ! current_user_can( 'edit_user', $user_id ) ) {
-			return false;
-		}
-		if ( self::ASSOCIATE === $name ) {
-			return current_user_can( 'promote_user', $user_id );
-		}
-		return true;
+		return is_int( $user_id ) && $user_id > 0 && current_user_can( 'edit_user', $user_id );
 	}
 
 	/** @return array{reason:string,feature:string,remedy:array{action:string,explanation:string}} */

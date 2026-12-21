@@ -19,5 +19,4 @@ export {
 	isModulaLightboxActiveForGalleryElement,
 	cancelModulaGalleryLightboxOpen,
 } from './lightbox/lightboxOpenFacade';
-export * from './lightbox/modulaDeeplinkFromHash';
 export * from './utils/visitorRootClassification';

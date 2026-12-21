@@ -62,6 +62,7 @@ export function decodeListingTitle(title) {
  * @property {number} [blocks]     Content blocks.
  * @property {number} [shortcodes] Shortcode items.
  * @property {number} galleries
+ * @property {number} [albums]     An album's nested albums.
  * @property {number} total
  */
 
@@ -117,6 +118,20 @@ export function decodeListingTitle(title) {
  * @property {boolean}                            [canEdit]
  * @property {boolean}                            [canDelete]
  * @property {string}                             [restoreStatus]
+ * @property {ListingExtraBadge[]}                [extraBadges]              Badges an extension supplies for a gallery row.
+ */
+
+/**
+ * A badge an extension adds beside a row's title (the listing's
+ * `modula_content_listing_gallery_badges` filter), e.g. Pro's bound gallery
+ * badge. Plain text; `id` names its style modifier.
+ *
+ * @typedef {Object} ListingExtraBadge
+ * @property {string}  id           Style modifier, e.g. `bound`.
+ * @property {string}  label        The badge's visible text.
+ * @property {string}  description  Its full text for the tooltip and screen readers; the label when the row gives none.
+ * @property {string}  icon         Icon key, e.g. `link`; empty for none. ListingExtraBadges draws only the keys it knows.
+ * @property {boolean} repeatsTitle Whether the label reads as the row's title (Pro's bound badge on a gallery named after its folder).
  */
 
 /**
@@ -130,24 +145,11 @@ export function decodeListingTitle(title) {
  * @property {ListingShortcodeRow[]} shortcodeRows
  * @property {boolean}               hasExtraShortcodes
  * @property {ListingBadgeId[]}      badges
+ * @property {ListingExtraBadge[]}   extraBadges        Well-formed badges from an extension.
  * @property {string}                itemsPrimary
  * @property {string}                itemsSecondary
  * @property {string}                status
  */
-
-/**
- * @param {number} n
- * @param {string} one  msgid singular with %d
- * @param {string} many msgid plural with %d
- * @return {string}
- */
-function countLabel(n, one, many) {
-	return sprintf(
-		// translators: %d: count of gallery items (photos, videos, etc.).
-		_n(one, many, n, 'modula-best-grid-gallery'),
-		n
-	);
-}
 
 /**
  * Gallery item kinds in count line order. The msgids stay literal so the
@@ -200,22 +202,49 @@ const ITEM_KIND_LABELS = [
 ];
 
 /**
+ * A row's count line; also the count of a gallery's photos pane.
+ *
  * @param {ListingRowItems}   items
  * @param {'gallery'|'album'} type
  * @return {{ primary: string, secondary: string }}
  */
-function formatItems(items, type) {
+export function formatItems(items, type) {
 	const galleries = Number(items?.galleries) || 0;
 	const parts = ITEM_KIND_LABELS.map(({ key, label }) => {
 		const count = Number(items?.[key]) || 0;
 		return count > 0 ? label(count) : '';
 	}).filter(Boolean);
 
-	if (galleries > 0 && (type === 'album' || parts.length === 0)) {
-		return {
-			primary: countLabel(galleries, '%d gallery', '%d galleries'),
-			secondary: '',
-		};
+	// An album holds galleries and nested albums; each kind present is named.
+	const albums = type === 'album' ? Number(items?.albums) || 0 : 0;
+	const memberParts = [
+		galleries > 0
+			? sprintf(
+					// translators: %d: gallery count.
+					_n(
+						'%d gallery',
+						'%d galleries',
+						galleries,
+						'modula-best-grid-gallery'
+					),
+					galleries
+				)
+			: '',
+		albums > 0
+			? sprintf(
+					// translators: %d: album count.
+					_n(
+						'%d album',
+						'%d albums',
+						albums,
+						'modula-best-grid-gallery'
+					),
+					albums
+				)
+			: '',
+	].filter(Boolean);
+	if (memberParts.length > 0 && (type === 'album' || parts.length === 0)) {
+		return { primary: memberParts.join(' · '), secondary: '' };
 	}
 
 	if (parts.length > 0) {
@@ -224,7 +253,11 @@ function formatItems(items, type) {
 
 	const total = Number(items?.total) || 0;
 	return {
-		primary: countLabel(total, '%d item', '%d items'),
+		primary: sprintf(
+			// translators: %d: count of gallery items (photos, videos, etc.).
+			_n('%d item', '%d items', total, 'modula-best-grid-gallery'),
+			total
+		),
 		secondary: '',
 	};
 }
@@ -283,6 +316,45 @@ export function resolveListingShortcodes(row) {
 }
 
 /**
+ * @param {unknown} value
+ * @return {boolean} Whether the value is a non-empty string.
+ */
+function isFilledString(value) {
+	return typeof value === 'string' && value !== '';
+}
+
+/**
+ * The row's extension badges that carry an id and a label, with their
+ * optional description and icon normalized.
+ *
+ * A label repeats the title when both read the same on screen: the title as
+ * the row shows it (entities decoded), the label as given, each trimmed, case
+ * as stored (folders-testing-945 ticket 30: a bound gallery is created with
+ * its folder's name).
+ *
+ * @param {ListingRow} row
+ * @param {string}     title The row's title as shown, from decodeListingTitle().
+ * @return {ListingExtraBadge[]} Well-formed badges, in the row's order.
+ */
+function resolveExtraBadges(row, title) {
+	if (!Array.isArray(row?.extraBadges)) {
+		return [];
+	}
+	const shownTitle = title.trim();
+	return row.extraBadges
+		.filter(
+			(badge) => isFilledString(badge?.id) && isFilledString(badge.label)
+		)
+		.map(({ id, label, description, icon }) => ({
+			id,
+			label,
+			description: isFilledString(description) ? description : label,
+			icon: isFilledString(icon) ? icon : '',
+			repeatsTitle: label.trim() === shownTitle,
+		}));
+}
+
+/**
  * Map a listing row to column presentation fields.
  *
  * @param {ListingRow} row
@@ -314,13 +386,15 @@ export function listingRowToFields(row, { proExpiredTypeKeys = [] } = {}) {
 
 	const items = formatItems(row.items || {}, row.type || 'gallery');
 	const shortcodes = resolveListingShortcodes(row);
+	const title = decodeListingTitle(row.title);
 
 	return {
-		title: decodeListingTitle(row.title),
+		title,
 		shortcode: shortcodes.shortcode,
 		shortcodeRows: shortcodes.shortcodeRows,
 		hasExtraShortcodes: shortcodes.hasExtraShortcodes,
 		badges,
+		extraBadges: resolveExtraBadges(row, title),
 		itemsPrimary: items.primary,
 		itemsSecondary: items.secondary,
 		status: row.status || '',

@@ -42,7 +42,7 @@ function readExistingHref(itemData) {
 }
 
 /**
- * Full-size image URL for Fancybox href (PHP `$item_data['image_full']` parity).
+ * Full-size image URL for Lightbox href (PHP `$item_data['image_full']` parity).
  * Prefer `url` / `full` over display `src` / `thumbnail`. Skip video playback URLs.
  *
  * @param {Object}                 itemData
@@ -75,7 +75,7 @@ function resolveFullImageHref(itemData, ctx = {}) {
 
 /**
  * Coerce retired lightbox click modes to their replacements.
- * Legacy `direct` (Direct link to image file) becomes Fancybox.
+ * Legacy `direct` (Direct link to image file) becomes Lightbox.
  *
  * @param {unknown} mode
  * @return {string}
@@ -142,9 +142,9 @@ export function resolveGalleryItemLink(itemData, config, ctx = {}) {
 	 * that tile. Follow-gallery items (empty URL) still open the lightbox.
 	 * Distinct from external-url (no lightbox for URL-less items).
 	 *
-	 * Fancybox (Open in lightbox): always lightbox-first on Beta; Custom URL is
+	 * Lightbox (Open in lightbox): always lightbox-first on Beta; Custom URL is
 	 * exposed as data-modula-item-url for in-lightbox follow (see view model).
-	 * Classic PHP still applies tile redirect for Fancybox + Custom URL.
+	 * Classic PHP still applies tile redirect for Lightbox + Custom URL.
 	 */
 	if (lightbox === 'lightbox-prefer-url' && itemLink) {
 		return {
@@ -158,7 +158,7 @@ export function resolveGalleryItemLink(itemData, config, ctx = {}) {
 	}
 
 	/*
-	 * Hide image from lightbox: stay on the gallery, skip Fancybox.
+	 * Hide image from lightbox: stay on the gallery, skip Lightbox.
 	 * PHP adds modula-simple-link + modula-no-follow and preventDefault.
 	 */
 	if (isGalleryItemHiddenFromLightbox(itemData)) {
@@ -171,7 +171,7 @@ export function resolveGalleryItemLink(itemData, config, ctx = {}) {
 	}
 
 	/*
-	 * Fancybox + video: keep href="#" so a missed preventDefault cannot navigate
+	 * Lightbox + video: keep href="#" so a missed preventDefault cannot navigate
 	 * to the still-image file. Playback lives on videoUrl in lightbox slides.
 	 */
 	if (getItemVideoUrl(itemData)) {
@@ -204,7 +204,7 @@ export function resolveGalleryItemLink(itemData, config, ctx = {}) {
 }
 
 /**
- * Lightbox modes that use a plain `<a href>` (no Fancybox open).
+ * Lightbox modes that use a plain `<a href>` (no Lightbox open).
  * Hybrid `lightbox-prefer-url` is not always-simple (per-item).
  *
  * @param {unknown} lightbox
@@ -221,7 +221,7 @@ export function isSimpleGalleryLinkMode(lightbox) {
 }
 
 /**
- * Whether the gallery lightbox stack (Fancybox bind, scripts, editor Opening/
+ * Whether the gallery lightbox stack (Lightbox bind, scripts, editor Opening/
  * Controls) should be active for this click mode.
  *
  * @param {unknown} lightbox

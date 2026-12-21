@@ -210,7 +210,8 @@ final class Motion_Settings {
 	 * @return array<string,mixed>
 	 */
 	public static function with_earlier_terry_import_as_corner_frame( array $grouped ): array {
-		if ( ! self::plays_earlier_terry_import_as_hover( $grouped ) ) {
+		// Without Pro's Corner frame row the import stays as it is, to be upgraded once Pro is back.
+		if ( ! Adapter::terry_plays_corner_frame() || ! self::plays_earlier_terry_import_as_hover( $grouped ) ) {
 			return $grouped;
 		}
 		$builder                        = Adapter::hover_builder_from_legacy_effect_slug( Adapter::TERRY_EFFECT );

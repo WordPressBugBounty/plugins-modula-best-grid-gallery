@@ -8,6 +8,8 @@ import {
 
 /**
  * PATCH grouped settings; replaces query cache with sanitized response.
+ * Variables: `{ patch, headers }`, the grouped settings to store and optional
+ * extra request headers (the editor save's saved-state marker).
  *
  * @param {number} galleryId Post ID.
  */
@@ -15,11 +17,12 @@ export function usePatchGallerySettingsV2Mutation(galleryId) {
 	const queryClient = useQueryClient();
 	const id = normalizeGalleryPostId(galleryId);
 	return useMutation({
-		mutationFn: async (body) =>
+		mutationFn: async ({ patch, headers }) =>
 			apiFetch({
 				path: `modula/v2/gallery/${id}/settings`,
 				method: 'PATCH',
-				data: body,
+				data: patch,
+				...(headers ? { headers } : {}),
 			}),
 		onSuccess: (data) => {
 			const grouped = stripRestPostMeta(data);

@@ -13,6 +13,7 @@ import {
 import { normalizeCaptionsBelowImageDefaults } from './captionsBelowImageDefaults';
 import { hydrateEmptyGroupedPathsFromSchemaDefaults } from './effectiveSettingsValue';
 import { normalizeLoadingEffectsEnables } from './loadingEffectsEnableSideEffects';
+import { normalizePaginationNavigation } from './paginationNavigation';
 import { getModulaSettingsEditorConfig } from '../config/modulaSettingsEditorConfig';
 
 /**
@@ -205,4 +206,6 @@ export function normalizeGroupedDefaults(grouped) {
 	 * grouped settings (preview + save) match first-paint toggle/display state.
 	 */
 	hydrateEmptyGroupedPathsFromSchemaDefaults(grouped);
+	// After the defaults: the choice follows the (filled-in) flags.
+	normalizePaginationNavigation(grouped);
 }

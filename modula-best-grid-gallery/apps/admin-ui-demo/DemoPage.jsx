@@ -53,6 +53,15 @@ import {
 	TokenPickerStates,
 } from './PickerDemos';
 import {
+	CoverCardStates,
+	MenuSelectStates,
+	OrganizerSidebarDemo,
+	SectionHeadingStates,
+	SelectionBarStates,
+	TagStates,
+	TreeStates,
+} from './OrganizerDemos';
+import {
 	AccordionStates,
 	ChipStates,
 	ChoiceListStates,
@@ -166,6 +175,68 @@ function EditorSections() {
 				description="A large modal panel (Add media): title, a tab list in the header, Close. The page behind is inert, so Tab stays inside; Escape and Close close it and focus returns to the button that opened it. A tab can carry a PRO pill."
 			>
 				<DialogStates />
+			</DemoSection>
+		</>
+	);
+}
+
+/**
+ * The organizer sidebar's primitives (Media Library, artboard 22), for
+ * approval before media folders use them.
+ */
+function OrganizerSections() {
+	return (
+		<>
+			<header className="modula-admin-demo__group">
+				<h2 className="modula-admin-demo__title">
+					Organizer sidebar primitives
+				</h2>
+				<p className="modula-admin-demo__intro">
+					New for media folders on admin-ui (“22 · Media Library”
+					artboard), for approval before the sidebar uses them.
+				</p>
+			</header>
+			<DemoSection
+				title="Sidebar (tree and section headings together)"
+				description="Choose rows with a click or the keyboard: one tab stop, Up and Down move, Right opens or enters, Left closes or goes to the parent, Home and End, Enter or Space chooses, Shift+F10 opens a folder’s menu (New subfolder, Rename, Delete). Drag the sample file onto a folder, Unfiled or a gallery to see the drop state; drag a folder to reorder (top or bottom edge) or nest (middle)."
+			>
+				<OrganizerSidebarDemo />
+			</DemoSection>
+			<DemoSection
+				title="Tree"
+				description="Rows with level, icon, label, an optional mark after it and a count."
+			>
+				<TreeStates />
+			</DemoSection>
+			<DemoSection
+				title="Section heading"
+				description="A label, a count, the supplier’s tag, a PRO pill when locked, and the chevron. The whole heading is one button."
+			>
+				<SectionHeadingStates />
+			</DemoSection>
+			<DemoSection
+				title="Selection bar"
+				description="Over the grid while files are selected: the count (announced), Select all, the page’s actions and Cancel."
+			>
+				<SelectionBarStates />
+			</DemoSection>
+			<DemoSection
+				title="Tag"
+				description="The kind of what is open, before its title in the Media Library header."
+			>
+				<TagStates />
+			</DemoSection>
+			<DemoSection
+				title="Menu select"
+				description="A select drawn as a field-sized menu button; nested options step in by their depth (the media folder field in attachment details)."
+			>
+				<MenuSelectStates />
+			</DemoSection>
+			<DemoSection
+				title="Cover card"
+				description="Cards in place of a grid (an album’s galleries): cover or placeholder, the kind on the cover, title and meta. A card is one link or one button."
+			>
+				<CoverCardStates />
 			</DemoSection>
 		</>
 	);
@@ -985,6 +1056,7 @@ export function DemoPage() {
 				</DemoStates>
 			</DemoSection>
 			<EditorSections />
+			<OrganizerSections />
 		</AdminUiRoot>
 	);
 }

@@ -1,6 +1,6 @@
 /**
  * Single gallery item: image, overlay, optional caption/link.
- * Layouts use this for grids; slider uses SliderItem (Fancybox empty-anchor behavior).
+ * Layouts use this for grids; slider uses SliderItem (Lightbox empty-anchor behavior).
  *
  * @package
  */
@@ -13,7 +13,7 @@ import { GalleryItemContentContext } from '../context/GalleryItemContentContext'
 import { getGalleryItemViewModel } from '../utils/galleryItemViewModel';
 import { useSlotDimensions } from '../hooks/useSlotDimensions';
 import { isEmbeddedGalleryItemRow } from '../utils/embeddedGalleryItemKinds';
-import { listDeeplinkItems } from '../lightbox/modulaDeeplinkFromHash';
+import { listLightboxItems } from '../lightbox/lightboxItemPositions';
 import GalleryPreviewAdminToolbarSlot from './GalleryPreviewAdminToolbarSlot';
 import GalleryItemMarkup from './GalleryItemMarkup';
 import GalleryItemVideoPreview from './GalleryItemVideoPreview';
@@ -51,12 +51,12 @@ function GalleryItem({
 	const renderItemChrome = useContext(GalleryItemChromeContext);
 	const renderItemContent = useContext(GalleryItemContentContext);
 	/*
-	 * Primitive deeplink index — avoid selecting the full items array so
+	 * Primitive lightbox index — avoid selecting the full items array so
 	 * unrelated content-block patches do not re-render every image tile.
-	 * Counted over the unfiltered gallery so a shared link names the same
-	 * image whichever filter is active.
+	 * Counted over the unfiltered gallery, so it names the same image
+	 * whichever filter is active (a module's share link reads it).
 	 */
-	const deeplinkIndex = useSelector((s) => {
+	const lightboxIndex = useSelector((s) => {
 		const hasItemId = itemData?.id !== undefined && itemData?.id !== null;
 		if (!hasItemId || isEmbeddedGalleryItemRow(itemData)) {
 			return -1;
@@ -64,7 +64,7 @@ function GalleryItem({
 		const catalogItems = s.items?.originalItems?.length
 			? s.items.originalItems
 			: s.items?.items;
-		return listDeeplinkItems(catalogItems, config).findIndex(
+		return listLightboxItems(catalogItems, config).findIndex(
 			(row) => row.id === itemData.id
 		);
 	});
@@ -112,7 +112,7 @@ function GalleryItem({
 		forceLinkNewTab: linkRender.forceLinkNewTab,
 		stripHoverBuilderClasses: isPreviewContext,
 		hoverTile: previewHoverTile,
-		deeplinkIndex: deeplinkIndex >= 0 ? deeplinkIndex : undefined,
+		lightboxIndex: lightboxIndex >= 0 ? lightboxIndex : undefined,
 	});
 
 	if (!vm) {

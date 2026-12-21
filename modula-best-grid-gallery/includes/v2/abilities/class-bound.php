@@ -1,13 +1,17 @@
 <?php
-/** Source-aware Beta bound galleries, with explicit creation and exclusions. */
+/**
+ * Bound galleries' operations, a stub family: the bound gallery moved to Pro
+ * (paid-code-to-pro 26, ADR 0062 part 7). Pro executes them and sends their
+ * schemas; Lite keeps the rows, the explanation and the caller's admission,
+ * over the bind record and the folders library it owns.
+ */
 namespace Modula\V2\Abilities;
 
-use Modula\Bound_Gallery\Bound_Gallery;
+use Modula\V2\Bind_Record;
 use WPChill\Folders\Mutation_Lock;
 use WPChill\Folders\Rest\Folders_Controller;
-use WPChill\Folders\Rest\Connections_Controller;
-use WPChill\Folders\Rest\Source_Groups_Controller;
-use WPChill\Folders\Storage\S3_Compatible_Source_Group_List_Adapter;
+use WPChill\Folders\Rest\Memberships_Controller;
+use WPChill\Folders\Storage\Storage_Records;
 
 defined( 'ABSPATH' ) || exit;
 final class Bound {
@@ -16,8 +20,12 @@ final class Bound {
 	public const CREATE  = 'modula/create-bound-gallery';
 	public const EXCLUDE = 'modula/update-bound-exclusions';
 
-	/** Outcome results the Pro executor sets; Contract::outcome() adds the target gallery too. */
+	/** The feature slug of the operations in Extension_Contract::features(). */
+	public const FEATURE = 'bound-gallery';
+
+	/** Outcome results Pro's executor sets; Contract::outcome() adds the target gallery too. */
 	private const RESULTS = array( 'gallery' );
+
 	public static function mutations(): array {
 		return array( self::CREATE, self::EXCLUDE );
 	}
@@ -26,305 +34,93 @@ final class Bound {
 		return array( self::SOURCE, self::READ, self::CREATE, self::EXCLUDE );
 	}
 	/**
-	 * Signature contract for the Pro bound-gallery executor. Lite checks it without constructing Pro.
+	 * The operations Pro supplies: all of them.
 	 *
-	 * @return array<string,array<string,int>>
+	 * @return array<int,string>
 	 */
-	public static function executor_methods(): array {
-		return array_fill_keys(
-			self::names(),
-			array(
-				'run'        => 2,
-				'operations' => 0,
-				// The executor owns its execution check; an older one calls the Lite check that no longer exists.
-				'available'  => 0,
-			)
-		);
-	}
-
-	/** Inspect the executor signature without constructing a service. */
-	public static function executor_ready( string $name ): bool {
-		$methods = self::executor_methods();
-		return isset( $methods[ $name ] ) && Pro_Dependency::methods( '\Modula_Pro\Abilities\Bound_Executor', $methods[ $name ] );
+	public static function premium(): array {
+		return self::names();
 	}
 
 	public static function can_invoke( $input = array() ): bool {
 		return Media_Folders::can_manage() || Integration::can_discover();
 	}
+	/** Whether the folders library has what the operations call. */
 	public static function services_ready(): bool {
-		return class_exists( Bound_Gallery::class ) && class_exists( Mutation_Lock::class ) && Folders_Dependency::available();
-	}
-	public static function entitled(): bool {
-		return class_exists( Bound_Gallery::class ) && Bound_Gallery::is_entitled();
+		return class_exists( Mutation_Lock::class ) && Folders_Dependency::available();
 	}
 	public static function callbacks(): array {
 		return Bound_Explanation::callbacks_for( self::names() );
 	}
-	/** Additional host requirements; inspection never initializes services or changes entitlement. */
+	/**
+	 * Additional host requirements; inspection never initializes services. Pro's presence is the
+	 * moved feature's handshake (the row's executor check), not a blocker here.
+	 *
+	 * @param string              $name     Operation name.
+	 * @param array<string,mixed> $snapshot Feature snapshot (unused: the family asks the library only).
+	 * @return array<int,array<string,mixed>>
+	 */
 	public static function blockers( string $name, array $snapshot ): array {
-		$blockers = array();
-		if ( ! self::services_ready() ) {
-			$blockers[] = Availability::blocker( 'dependency_unavailable', 'folders', 'configure_service', __( 'Restore the Folders library or complete its tables before using this operation.', 'modula-best-grid-gallery' ) );
+		if ( self::services_ready() ) {
+			return array();
 		}
-		if ( 'compatible' === $snapshot['pro_state'] && self::services_ready() && ! self::entitled() ) {
-			$blockers[] = Availability::blocker( 'configuration_required', 'modula-pro', 'configure_service', __( 'Bound galleries require the current Compatible Pro host entitlement.', 'modula-best-grid-gallery' ) );
-		}
-		return $blockers;
+		return array( Availability::blocker( 'dependency_unavailable', 'folders', 'configure_service', __( 'Restore the Folders library or complete its tables before using this operation.', 'modula-best-grid-gallery' ) ) );
 	}
 
 	public static function abilities(): array {
 		return Operation_Table::from_callbacks(
 			self::callbacks(),
 			array(
-				'permission'     => array( self::class, 'can_invoke' ),
-				// Services and entitlement are explained by blockers(); discovery still hides gallery-only editors.
-				'available'      => array( Media_Folders::class, 'can_manage' ),
-				'requires_pro'   => true,
-				'blockers'       => array( self::class, 'blockers' ),
-				'executor_ready' => array( self::class, 'executor_ready' ),
-				'dependency'     => 'folders',
+				'permission'    => array( self::class, 'can_invoke' ),
+				// Services are explained by blockers(); discovery still hides gallery-only editors.
+				'available'     => array( Media_Folders::class, 'can_manage' ),
+				'requires_pro'  => true,
+				'blockers'      => array( self::class, 'blockers' ),
+				// A stub family, whose executor check is the handshake.
+				'moved_feature' => self::FEATURE,
+				'dependency'    => 'folders',
 			)
 		);
 	}
-	/** Pure remote lookup also authorizes retained history after entitlement loss. */
-	private static function remote_membership( array $target ): array {
-		$ids     = array();
-		$keys    = array();
-		$unknown = array();
-		$prefix  = $target['prefix'] ?? '';
-		if ( ! self::remote_services_ready() || isset( $target['folder_id'] ) || '' === $prefix || '/' === $prefix[0] || '/' !== substr( $prefix, -1 ) || preg_match( '/[\x00-\x1f\\\\]/', $prefix ) || false !== strpos( $prefix, '..' ) ) {
-			throw new \DomainException( 'invalid_prefix' );
-		}
-		$conn = Connections_Controller::service()->find( $target['connection_id'] ?? '' );
-		if ( ! $conn ) {
-			throw new \DomainException( 'source_unavailable' );
-		}
-		$cursor  = '';
-		$seen    = array();
-		$pages   = 0;
-		$adapter = new S3_Compatible_Source_Group_List_Adapter( $conn );
-		do {
-			$page = $adapter->list_page( $prefix, $cursor, 100 );
-			if ( is_wp_error( $page ) ) {
-				throw new \DomainException( 'source_read_failed' );
-			}
-			$members = self::page_members( $target['connection_id'], $page['entries'] );
-			$ids     = array_merge( $ids, $members['ids'] );
-			$keys    = array_merge( $keys, $members['keys'] );
-			$unknown = array_merge( $unknown, $members['unknown'] );
-			$cursor  = $page['next_cursor'];
-			if ( ++$pages > 100 ) {
-				throw new \DomainException( 'source_scan_limit_exceeded' );
-			}
-			if ( count( $keys ) > 1000 || ( $cursor && isset( $seen[ $cursor ] ) ) ) {
-				throw new \DomainException( 'source_limit_exceeded' );
-			}
-			$seen[ $cursor ] = true;
-		} while ( $cursor );
-		return array(
-			'ids'     => $ids,
-			'keys'    => $keys,
-			'unknown' => $unknown,
-		);
-	}
 
-	private static function remote_services_ready(): bool {
-		return Media_Folders::can_manage()
-			&& Folders_Dependency::available( 'usage' )
-			&& class_exists( Connections_Controller::class )
-			&& class_exists( Source_Groups_Controller::class )
-			&& method_exists( S3_Compatible_Source_Group_List_Adapter::class, 'list_page' );
-	}
-
-	/** Project one provider page to attachment identities without ingestion. */
-	private static function page_members( string $connection_id, array $entries ): array {
-		$members = array(
-			'ids'     => array(),
-			'keys'    => array(),
-			'unknown' => array(),
-		);
-		$maps    = Source_Groups_Controller::provider_maps();
-		foreach ( \WPChill\Folders\Storage\WordPress_Image_Size_Key::omit_from_children( $entries ) as $entry ) {
-			if ( 'object' !== $entry['kind'] ) {
-				continue;
-			}
-			$members['keys'][] = $entry['key'];
-			$id                = $maps->find_attachment_id( $connection_id, $entry['key'] );
-			if ( $id ) {
-				$members['ids'][] = (int) $id;
-				continue;
-			}
-			$members['unknown'][] = $entry['key'];
-		}
-		return $members;
-	}
-
-	private static function target_schema(): array {
-		return Contract::object(
-			array(
-				'type'          => array(
-					'type' => 'string',
-					'enum' => array( 'media_folder', 'remote_prefix' ),
-				),
-				'folder_id'     => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-				),
-				'connection_id' => array(
-					'type'      => 'string',
-					'maxLength' => 100,
-				),
-				'prefix'        => array(
-					'type'      => 'string',
-					'minLength' => 1,
-					'maxLength' => 1024,
-				),
-			),
-			array( 'type' )
-		);
-	}
+	/**
+	 * A stub per operation: Pro sends the schemas with protocol 2 (ADR 0062 part 7).
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
 	public static function definitions(): array {
-		$id   = array(
-			'type'    => 'integer',
-			'minimum' => 1,
-		);
-		$ids  = array(
-			'type'        => 'array',
-			'maxItems'    => 1000,
-			'uniqueItems' => true,
-			'items'       => $id,
-		);
-		$defs = array(
-			self::SOURCE  => array( 'target' => self::target_schema() ),
-			self::CREATE  => array(
-				'request_id' => Contract::request_id_schema(),
-				'revision'   => Contract::revision_schema(),
-				'target'     => self::target_schema(),
-				'title'      => array(
-					'type'      => 'string',
-					'minLength' => 1,
-					'maxLength' => 200,
-				),
-				'status'     => array(
-					'type' => 'string',
-					'enum' => array( 'draft', 'publish' ),
-				),
-			),
-			self::READ    => array( 'id' => $id ),
-			self::EXCLUDE => array(
-				'request_id'     => Contract::request_id_schema(),
-				'revision'       => Contract::revision_schema(),
-				'id'             => $id,
-				'action'         => array(
-					'type' => 'string',
-					'enum' => array( 'hide', 'restore' ),
-				),
-				'attachment_ids' => array(
-					'minItems' => 1,
-					'maxItems' => 100,
-				) + $ids,
-			),
-		);
-		foreach ( $defs as $name => $props ) {
-			$output = Contract::outcome( $name, self::RESULTS );
-			if ( self::SOURCE === $name ) {
-				$output = Contract::admitting(
-					Contract::object(
-						array(
-							'schema_version'  => array( 'type' => 'string' ),
-							'revision'        => Contract::revision_schema(),
-							'attachment_ids'  => $ids,
-							'unknown_objects' => array( 'type' => 'integer' ),
-						),
-						array( 'schema_version', 'revision', 'attachment_ids', 'unknown_objects' )
-					)
-				);
-			}
-			if ( self::READ === $name ) {
-				$output = Contract::admitting(
-					Contract::object(
-						array(
-							'schema_version' => array( 'type' => 'string' ),
-							'revision'       => Contract::revision_schema(),
-							'gallery'        => Contract::gallery_schema(),
-							'target'         => self::target_schema(),
-							'exclusions'     => $ids,
-							'items'          => array(
-								'type'  => 'array',
-								'items' => Contract::item_schema(),
-							),
-						),
-						array( 'schema_version', 'revision', 'gallery', 'target', 'exclusions', 'items' )
-					)
-				);
-			}
-			$defs[ $name ] = array(
-				'label'         => str_replace( '-', ' ', substr( $name, 7 ) ),
-				'description'   => 'Compatible Pro bound galleries. Direct source only, at most 1000 entries. Media folder target requires folder_id; remote_prefix requires connection_id and non-root trailing-slash prefix. Pure source/gallery reads never ingest. Explicit creation ingests missing direct remote images and requires draft/publish intent. Hide/restore 1–100 source image IDs preserves all gallery-local rows, layout, media text and bytes. Source-aware revisions include organizer membership, provider mapping and live prefix listing. No rebinding or unbinding. Thirty-day recovery; inaccessible source/media refused.',
-				'input_schema'  => Contract::object( $props, array_keys( $props ) ),
-				'output_schema' => $output,
-			);
+		$description = 'Compatible Pro bound galleries. Direct source only, at most 1000 entries. Media folder target requires folder_id; remote_prefix requires connection_id and non-root trailing-slash prefix. Pure source/gallery reads never ingest. Explicit creation ingests missing direct remote images and requires draft/publish intent. Hide/restore 1–100 source image IDs preserves all gallery-local rows, layout, media text and bytes. Source-aware revisions include organizer membership, provider mapping and live prefix listing. No rebinding or unbinding. Thirty-day recovery; inaccessible source/media refused.';
+		$defs        = array();
+		foreach ( self::names() as $name ) {
+			$defs[ $name ] = Contract::stub_definition( $name, str_replace( '-', ' ', substr( $name, 7 ) ), $description, self::RESULTS );
 		}
 		return $defs;
 	}
-	/**
-	 * Source membership without the commercial gate. Recovery uses this so absent Pro does not hide an authorized result.
-	 *
-	 * @param array<string,mixed> $target
-	 * @return array{ids:array<int,int>,unknown:array<int,string>,revision:string}
-	 */
-	public static function source_membership( array $target, bool $lock = false ): array {
-		$org     = Revision::organization( $lock );
-		$ids     = array();
-		$keys    = array();
-		$unknown = array();
-		if ( 'media_folder' === $target['type'] ) {
-			if ( empty( $target['folder_id'] ) || isset( $target['connection_id'] ) || isset( $target['prefix'] ) || ! Folders_Controller::service()->find( $target['folder_id'] ) ) {
-				throw new \DomainException( 'source_unavailable' );
-			}
-			$ids = Bound_Gallery::direct_attachment_ids( $target['folder_id'] );
-		} else {
-			$remote  = self::remote_membership( $target );
-			$ids     = $remote['ids'];
-			$keys    = $remote['keys'];
-			$unknown = $remote['unknown'];
-		}
-		if ( count( $ids ) > 1000 || ! Creation::can_use_attachments( $ids ) ) {
-			throw new \DomainException( 'source_media_unavailable' );
-		}
-		$states = array();
-		foreach ( $ids as $id ) {
-			$states[] = Revision::document( $id, $lock );
-		}
-		if ( ! hash_equals( $org, Revision::organization( $lock ) ) ) {
-			throw new \DomainException( 'source_changed' );
-		}
-		return array(
-			'ids'      => $ids,
-			'unknown'  => $unknown,
-			'revision' => hash( 'sha256', wp_json_encode( array( $target, $org, $keys, $ids, $states ) ) ),
-		);
-	}
 
+	/**
+	 * A bound gallery's bind target, for a gallery the caller may read.
+	 *
+	 * @param int $id Gallery post ID.
+	 * @return array<string,mixed>
+	 */
 	public static function target( int $id ): array {
-		if ( ! Integration::can_read_post( $id ) || ! Bound_Gallery::is_bound( $id ) || 'trash' === get_post_status( $id ) ) {
+		if ( ! Integration::can_read_post( $id ) || ! Bind_Record::exists( $id ) || 'trash' === get_post_status( $id ) ) {
 			throw new \DomainException( 'unsupported_target' );
 		}
-		$type  = get_post_meta( $id, Bound_Gallery::META_TARGET_TYPE, true );
-		$value = get_post_meta( $id, Bound_Gallery::META_TARGET_ID, true );
-		if ( 'media_folder' === $type ) {
-			return array(
-				'type'      => $type,
-				'folder_id' => (int) $value,
-			);
-		}
-		$parsed = Bound_Gallery::parse_remote_prefix_target( $value );
-		if ( ! $parsed ) {
+		$target = Bind_Record::target( $id );
+		if ( null === $target ) {
 			throw new \DomainException( 'source_unavailable' );
 		}
-		return array( 'type' => 'remote_prefix' ) + $parsed;
+		return $target;
 	}
 
+	/**
+	 * Recovery of a retained outcome: current media administration, the gallery, and the source
+	 * it named, as admission checks them. Absent Pro does not hide an authorized result.
+	 *
+	 * @param array<string,mixed> $record Retained request record.
+	 * @return bool
+	 */
 	public static function can_recover( array $record ): bool {
 		if ( ! Media_Folders::can_manage() || ! self::services_ready() ) {
 			return false;
@@ -340,12 +136,13 @@ final class Bound {
 		if ( ! isset( $record['bind_target'] ) || ! is_array( $record['bind_target'] ) ) {
 			return false;
 		}
-		try {
-			self::source_membership( $record['bind_target'] );
-			return true;
-		} catch ( \Throwable $error ) {
+		// A remote prefix's images, member cap and source revision can be checked again only by listing the
+		// bucket, which is Pro's storage: Lite refuses that recovery rather than half-check it (maintainer,
+		// 2026-12-03, ticket 26's open question, option b).
+		if ( isset( $record['bind_target']['connection_id'] ) && ! isset( $record['bind_target']['folder_id'] ) ) {
 			return false;
 		}
+		return self::source_attempt_allowed( array( 'target' => $record['bind_target'] ) );
 	}
 	/**
 	 * Commercial blockers only after gallery and source admission. Unauthorized calls do not receive an upgrade remedy.
@@ -401,10 +198,10 @@ final class Bound {
 	private static function source_attempt_allowed( array $input ): bool {
 		$target = isset( $input['target'] ) && is_array( $input['target'] ) ? $input['target'] : array();
 		$type   = isset( $target['type'] ) && is_string( $target['type'] ) ? $target['type'] : '';
-		if ( 'media_folder' === $type ) {
+		if ( Bind_Record::TYPE_MEDIA_FOLDER === $type ) {
 			return self::folder_attempt_allowed( $target );
 		}
-		if ( 'remote_prefix' === $type ) {
+		if ( Bind_Record::TYPE_REMOTE_PREFIX === $type ) {
 			return self::prefix_attempt_allowed( $target );
 		}
 		return false;
@@ -420,24 +217,35 @@ final class Bound {
 		if ( ! Folders_Controller::service()->find( $folder_id ) ) {
 			return false;
 		}
-		return Creation::can_use_attachments( Bound_Gallery::direct_attachment_ids( $folder_id ) );
+		return Creation::can_use_attachments( self::folder_attachment_ids( $folder_id ) );
 	}
 	/**
-	 * Local connection lookup only. Prefix listing stays on the open gate so a blocked call does not touch the provider.
+	 * The attachments filed directly in a media folder (not its subfolders).
+	 *
+	 * @param int $folder_id Media folder ID.
+	 * @return array<int,int>
+	 */
+	private static function folder_attachment_ids( int $folder_id ): array {
+		$members = Memberships_Controller::service()->object_ids_in_folders( array( $folder_id ), 'attachment' );
+		return array_values( array_map( 'intval', $members[ $folder_id ] ?? array() ) );
+	}
+	/**
+	 * Local connection lookup only, through the library's kept reader of saved connections (no credential;
+	 * storage itself is Pro's). Prefix listing stays on the open gate so a blocked call does not touch the provider.
 	 *
 	 * @param array<string,mixed> $target
 	 */
 	private static function prefix_attempt_allowed( array $target ): bool {
 		$connection_id = isset( $target['connection_id'] ) && is_string( $target['connection_id'] ) ? $target['connection_id'] : '';
-		if ( '' === $connection_id || isset( $target['folder_id'] ) || ! class_exists( Connections_Controller::class ) ) {
+		if ( '' === $connection_id || isset( $target['folder_id'] ) || ! class_exists( Storage_Records::class ) ) {
 			return false;
 		}
-		return (bool) Connections_Controller::service()->find( $connection_id );
+		return null !== Storage_Records::connection_locations()->find( $connection_id );
 	}
 	private static function saved_target_allowed( int $id ): bool {
 		try {
 			$target = self::target( $id );
-		} catch ( \Throwable $error ) {
+		} catch ( \DomainException $error ) {
 			return false;
 		}
 		return self::source_attempt_allowed( array( 'target' => $target ) );
@@ -446,7 +254,7 @@ final class Bound {
 	private static function permission_blocker(): array {
 		return array(
 			'reason'  => 'permission_denied',
-			'feature' => 'bound-gallery',
+			'feature' => self::FEATURE,
 			'remedy'  => array(
 				'action'      => 'contact_administrator',
 				'explanation' => __( 'Current gallery and source permissions are required. An upgrade does not grant this access.', 'modula-best-grid-gallery' ),

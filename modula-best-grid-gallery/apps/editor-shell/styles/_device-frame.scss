@@ -20,7 +20,7 @@ $device-preview-wraps: ".modula-takeover__preview-wrap--tablet, .modula-takeover
 
 // In a device frame the preview's scroll area is the frame itself, so the
 // browser's default scrollbar (light, when scrollbars always show) sits on the
-// dark stage right beside the canvas. The frames draw none; wheel, trackpad,
+// stage right beside the canvas. The frames draw none; wheel, trackpad,
 // touch and keyboard scrolling are unaffected. Include it at the root, passing
 // the editor's scroll area selector.
 @mixin device-scroller-without-scrollbar($scroller) {

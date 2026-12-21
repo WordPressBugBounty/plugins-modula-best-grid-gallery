@@ -7,6 +7,11 @@
 
 namespace Modula\V2\Rest;
 
+use Modula\Gallery_Folders\Gallery_Folder_Listing;
+use Modula\Gallery_Folders\Gallery_Item_Move;
+use Modula\Media_Library\Albums_Section;
+use Modula\Media_Library\Galleries_Section;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -51,6 +56,24 @@ class Content_Page_Controller {
 	);
 
 	/**
+	 * How each gallery settings meta stores Client proofing on, as the text of
+	 * its value: the new editor saves `modula_settings_v2` as JSON
+	 * (`"proofing":{"imageProofing":true}`) and the flat copy with a boolean;
+	 * the classic editor saves the flat setting as 1 or "1". The has-proofing
+	 * clause matches these (serialized forms end at `;`, so `i:1` is not
+	 * `i:10`), and gallery_has_proofing() reads the same values decoded.
+	 */
+	const PROOFING_ON_STORED = array(
+		'modula-settings'    => array( '"image_proofing";b:1;', '"image_proofing";i:1;', '"image_proofing";s:1:"1";' ),
+		'modula_settings_v2' => array( '"imageProofing":true' ),
+	);
+
+	/**
+	 * Flat `image_proofing` values that mean on, decoded from PROOFING_ON_STORED's flat forms.
+	 */
+	const PROOFING_ON_FLAT_VALUES = array( true, 1, '1' );
+
+	/**
 	 * Statuses the Status column filter can pick.
 	 */
 	const COLUMN_FILTER_STATUSES = array( 'publish', 'draft', 'private' );
@@ -71,6 +94,69 @@ class Content_Page_Controller {
 	const PRODUCT_TYPE_KEY_PATTERN = '/^(gallery|album):[a-z0-9_-]+$/';
 
 	/**
+	 * The sidebar filters (`folder`, `album`) each content section takes
+	 * (content-folders ticket 16). Proofing is a filter of galleries, so it
+	 * takes what Galleries takes. A folder or Unfiled holds galleries only, so
+	 * Albums takes an album (its nested albums) and ignores a folder. The
+	 * Content page keeps the same table (`SECTION_FOLDER_VIEWS`).
+	 */
+	const SECTION_SIDEBAR_FILTERS = array(
+		'all'       => array( 'folder', 'album' ),
+		'galleries' => array( 'folder', 'album' ),
+		'albums'    => array( 'album' ),
+		'proofing'  => array( 'folder', 'album' ),
+	);
+
+	/**
+	 * Folder views without a filter (All galleries) and of galleries in no folder
+	 * (Unfiled), named as wpchill-folders and its organizer sidebar name them.
+	 */
+	const FOLDER_VIEW_ALL     = 'all';
+	const FOLDER_VIEW_UNFILED = 'uncategorized';
+
+	/**
+	 * A `/listing` `folder`: All, Unfiled or a positive gallery folder id.
+	 */
+	const FOLDER_PARAM_PATTERN = '/^(' . self::FOLDER_VIEW_ALL . '|' . self::FOLDER_VIEW_UNFILED . '|[1-9][0-9]*)$/';
+
+	/**
+	 * A `/listing` `album`: a positive album id. The sections it narrows are
+	 * in SECTION_SIDEBAR_FILTERS.
+	 */
+	const ALBUM_PARAM_PATTERN = '/^[1-9][0-9]*$/';
+
+	/**
+	 * Filter through which the albums owner (Modula Pro, with the Albums
+	 * extension) answers what an album holds:
+	 * `apply_filters( ALBUM_FILTER_HOOK, null, int $album_id, WP_User $user )`
+	 * → `array{ name: string, gallery_ids: int[], album_ids?: int[] }` for an
+	 * album the user may list (its direct gallery and album members), or null.
+	 * Nobody answering means no such album. `album_ids` arrived with
+	 * content-folders ticket 13; an owner without it answers galleries only.
+	 */
+	const ALBUM_FILTER_HOOK = 'modula_content_listing_album';
+
+	/**
+	 * Filter through which an extension adds badges beside a gallery row's
+	 * title (content-folders ticket 22: Pro's bound gallery badge):
+	 * `apply_filters( GALLERY_BADGES_FILTER, array(), int $gallery_id )`
+	 * → `array{ id: string, label: string, description?: string, icon?: string }[]`.
+	 * `description` is the full text for the tooltip and screen readers (the
+	 * label when absent); `icon` is a key the Content page knows (`link`).
+	 * Both arrived with folders-testing-945 ticket 30, in the same unreleased
+	 * version as the filter. Runs once per row of the page,
+	 * after the page's post meta is read; a callback that needs more should
+	 * keep its reads bounded. Nobody answering means no extra badge.
+	 */
+	const GALLERY_BADGES_FILTER = 'modula_content_listing_gallery_badges';
+
+	/** Items one page of a gallery's photos pane shows by default (`/listing/{id}/items`). */
+	const GALLERY_ITEMS_PER_PAGE = 60;
+
+	/** Most items one page of a gallery's photos pane may ask for. */
+	const GALLERY_ITEMS_MAX_PER_PAGE = 100;
+
+	/**
 	 * @return void
 	 */
 	public static function init() {
@@ -78,6 +164,9 @@ class Content_Page_Controller {
 		add_action( 'trashed_post', array( __CLASS__, 'clear_listing_totals_transient' ) );
 		add_action( 'untrashed_post', array( __CLASS__, 'clear_listing_totals_transient' ) );
 		add_action( 'before_delete_post', array( __CLASS__, 'clear_listing_totals_transient' ) );
+		// Creating a gallery or album and changing its status (publish, draft,
+		// private) change the tab totals too; every save runs this hook.
+		add_action( 'transition_post_status', array( __CLASS__, 'clear_listing_totals_on_status_change' ), 10, 3 );
 	}
 
 	/**
@@ -87,7 +176,27 @@ class Content_Page_Controller {
 	 * @return void
 	 */
 	public static function clear_listing_totals_transient( $post_id ) {
-		$post_type = get_post_type( $post_id );
+		self::clear_listing_totals_for_type( get_post_type( $post_id ) );
+	}
+
+	/**
+	 * `transition_post_status`: drop cached header totals when a gallery or
+	 * album is created, saved or changes status.
+	 *
+	 * @param string           $new_status New status.
+	 * @param string           $old_status Old status.
+	 * @param \WP_Post|object  $post       The post.
+	 * @return void
+	 */
+	public static function clear_listing_totals_on_status_change( $new_status, $old_status, $post ) {
+		self::clear_listing_totals_for_type( is_object( $post ) && isset( $post->post_type ) ? $post->post_type : '' );
+	}
+
+	/**
+	 * @param string|false $post_type The changed post's type.
+	 * @return void
+	 */
+	private static function clear_listing_totals_for_type( $post_type ) {
 		if ( 'modula-gallery' !== $post_type && 'modula-album' !== $post_type ) {
 			return;
 		}
@@ -173,6 +282,16 @@ class Content_Page_Controller {
 						'type'     => 'boolean',
 						'default'  => false,
 					),
+					'folder'      => array(
+						'required'          => false,
+						'type'              => 'string',
+						'validate_callback' => array( __CLASS__, 'validate_folder_param' ),
+					),
+					'album'       => array(
+						'required'          => false,
+						'type'              => 'string',
+						'validate_callback' => array( __CLASS__, 'validate_album_param' ),
+					),
 				),
 			)
 		);
@@ -239,6 +358,42 @@ class Content_Page_Controller {
 				),
 			)
 		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/listing/(?P<id>\d+)/items',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'get_gallery_items' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
+				'args'                => array(
+					'id'       => array(
+						'required'          => true,
+						'type'              => 'integer',
+						'sanitize_callback' => 'absint',
+					),
+					'page'     => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => 1,
+						'sanitize_callback' => 'absint',
+					),
+					'per_page' => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => self::GALLERY_ITEMS_PER_PAGE,
+						'sanitize_callback' => 'absint',
+					),
+					'search'   => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+
+		self::register_gallery_item_move_routes();
 
 		register_rest_route(
 			self::NAMESPACE,
@@ -344,6 +499,25 @@ class Content_Page_Controller {
 	 */
 	public static function check_list_access( $request ) {
 		if ( ! self::listable_post_types() ) {
+			return new \WP_Error(
+				'rest_forbidden',
+				__( 'Sorry, you are not allowed to list galleries.', 'modula-best-grid-gallery' ),
+				array( 'status' => 403 )
+			);
+		}
+		return true;
+	}
+
+	/**
+	 * A gallery's photos pane needs the Content page's listing rule; which
+	 * gallery's items the user may read is the row preview's rule, checked
+	 * per gallery by get_gallery_items() (listed_gallery()). REST passes the
+	 * request; the rule does not read it.
+	 *
+	 * @return bool|\WP_Error
+	 */
+	public static function check_gallery_items_access() {
+		if ( ! in_array( 'modula-gallery', self::listable_post_types(), true ) ) {
 			return new \WP_Error(
 				'rest_forbidden',
 				__( 'Sorry, you are not allowed to list galleries.', 'modula-best-grid-gallery' ),
@@ -649,8 +823,39 @@ class Content_Page_Controller {
 			$members = array();
 		}
 
-		$rows  = array();
-		$total = 0;
+		$galleries = self::album_preview_galleries( $members );
+		$shown     = array_slice( $galleries, 0, 8 );
+		$rows      = Listing_Gallery_Items::with_batch(
+			wp_list_pluck( $shown, 'ID' ),
+			static function () use ( $shown ) {
+				$rows = array();
+				foreach ( $shown as $gallery ) {
+					$rows[] = self::build_album_preview_member( $gallery );
+				}
+				return $rows;
+			}
+		);
+		$edit_url  = get_edit_post_link( $id, 'raw' );
+
+		return array(
+			'type'    => 'album',
+			'id'      => $id,
+			'title'   => self::listing_display_title( $post ),
+			'editUrl' => $edit_url ? $edit_url : '',
+			'total'   => count( $galleries ),
+			'members' => $rows,
+		);
+	}
+
+	/**
+	 * The album's galleries its preview lists: live galleries the user may
+	 * edit, in the album's order. Nested albums are left out.
+	 *
+	 * @param array $members Album members meta.
+	 * @return \WP_Post[]
+	 */
+	private static function album_preview_galleries( array $members ) {
+		$galleries = array();
 		foreach ( $members as $member ) {
 			if ( ! is_array( $member ) || empty( $member['id'] ) || ! is_numeric( $member['id'] ) ) {
 				continue;
@@ -660,49 +865,41 @@ class Content_Page_Controller {
 				continue;
 			}
 
-			$gallery_id = (int) $member['id'];
-			$gallery    = get_post( $gallery_id );
+			$gallery = get_post( (int) $member['id'] );
 			if ( ! $gallery || 'modula-gallery' !== $gallery->post_type || 'trash' === $gallery->post_status ) {
 				continue;
 			}
-			if ( ! current_user_can( 'edit_post', $gallery_id ) ) {
-				continue;
+			if ( current_user_can( 'edit_post', $gallery->ID ) ) {
+				$galleries[] = $gallery;
 			}
-
-			++$total;
-			if ( count( $rows ) >= 8 ) {
-				continue;
-			}
-
-			$counts        = self::count_gallery_items( $gallery_id );
-			$thumbnails    = self::get_gallery_thumbnail_urls( $gallery_id, 1 );
-			$edit_url      = get_edit_post_link( $gallery_id, 'raw' );
-			$member_status = $gallery->post_status;
-			if ( ! in_array( $member_status, array( 'publish', 'draft', 'private' ), true ) ) {
-				$member_status = 'draft';
-			}
-			$rows[]     = array(
-				'id'                     => $gallery_id,
-				'type'                   => 'gallery',
-				'title'                  => self::listing_display_title( $gallery ),
-				'thumbnailUrl'           => ! empty( $thumbnails[0] ) ? $thumbnails[0] : '',
-				'itemsLabel'             => self::format_gallery_items_label( $counts ),
-				'editUrl'                => $edit_url ? $edit_url : '',
-				'isBeta'                 => \Modula\V2\Beta_Settings::is_beta_gallery( $gallery_id ),
-				'classicEditorPreferred' => \Modula\V2\Beta_Settings::has_classic_editor_preference( $gallery_id ),
-				'status'                 => $member_status,
-			);
 		}
+		return $galleries;
+	}
 
-		$edit_url = get_edit_post_link( $id, 'raw' );
-
+	/**
+	 * One gallery of an album's preview.
+	 *
+	 * @param \WP_Post $gallery Gallery post.
+	 * @return array<string, mixed>
+	 */
+	private static function build_album_preview_member( $gallery ) {
+		$gallery_id    = (int) $gallery->ID;
+		$thumbnails    = self::get_gallery_thumbnail_urls( $gallery_id, 1 );
+		$edit_url      = get_edit_post_link( $gallery_id, 'raw' );
+		$member_status = $gallery->post_status;
+		if ( ! in_array( $member_status, array( 'publish', 'draft', 'private' ), true ) ) {
+			$member_status = 'draft';
+		}
 		return array(
-			'type'    => 'album',
-			'id'      => $id,
-			'title'   => self::listing_display_title( $post ),
-			'editUrl' => $edit_url ? $edit_url : '',
-			'total'   => $total,
-			'members' => $rows,
+			'id'                     => $gallery_id,
+			'type'                   => 'gallery',
+			'title'                  => self::listing_display_title( $gallery ),
+			'thumbnailUrl'           => ! empty( $thumbnails[0] ) ? $thumbnails[0] : '',
+			'itemsLabel'             => self::format_gallery_items_label( self::count_gallery_items( $gallery_id ) ),
+			'editUrl'                => $edit_url ? $edit_url : '',
+			'isBeta'                 => \Modula\V2\Beta_Settings::is_beta_gallery( $gallery_id ),
+			'classicEditorPreferred' => \Modula\V2\Beta_Settings::has_classic_editor_preference( $gallery_id ),
+			'status'                 => $member_status,
 		);
 	}
 
@@ -726,6 +923,279 @@ class Content_Page_Controller {
 			// Like the cover: with no thumbnail, the layout miniature shows instead.
 			'miniature' => $items ? null : self::get_gallery_miniature( $id ),
 		);
+	}
+
+	/**
+	 * A gallery's photos pane: one page of its items in the gallery's order
+	 * (optionally those matching "Find a photo…"), with what the pane's
+	 * header shows (title, counts, folder path) and what its Edit gallery
+	 * button needs (the row's editor choice fields).
+	 *
+	 * @param \WP_REST_Request $request Request: `id`, `page`, `per_page`, `search`.
+	 * @return array<string, mixed>|\WP_Error 404 for anything but a live gallery the listing shows the user.
+	 */
+	public static function get_gallery_items( $request ) {
+		$post = self::listed_gallery( (int) $request->get_param( 'id' ) );
+		if ( null === $post ) {
+			return new \WP_Error(
+				'rest_not_found',
+				__( 'Gallery not found.', 'modula-best-grid-gallery' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		$id       = (int) $post->ID;
+		$page     = max( 1, (int) $request->get_param( 'page' ) );
+		$per_page = (int) $request->get_param( 'per_page' );
+		$per_page = min( self::GALLERY_ITEMS_MAX_PER_PAGE, $per_page > 0 ? $per_page : self::GALLERY_ITEMS_PER_PAGE );
+		$items    = Listing_Gallery_Items::page( $id, $page, $per_page, trim( (string) $request->get_param( 'search' ) ) );
+		$edit_url = get_edit_post_link( $id, 'raw' );
+		$move     = self::gallery_items_move_rights( $id );
+
+		return rest_ensure_response(
+			array(
+				'id'                     => $id,
+				'title'                  => self::listing_display_title( $post ),
+				'status'                 => $post->post_status,
+				'editUrl'                => $edit_url ? $edit_url : '',
+				'isBeta'                 => \Modula\V2\Beta_Settings::is_beta_gallery( $id ),
+				'classicEditorPreferred' => \Modula\V2\Beta_Settings::has_classic_editor_preference( $id ),
+				'counts'                 => Listing_Gallery_Items::counts( $id ),
+				// Loaded with the folders library only.
+				'folder'                 => class_exists( Gallery_Folder_Listing::class, false ) ? Gallery_Folder_Listing::gallery_folder( $id ) : null,
+				'canMoveItems'           => $move['canMoveItems'],
+				'moveNote'               => $move['moveNote'],
+				'moveLimit'              => $move['moveLimit'],
+				'items'                  => $items['items'],
+				'pagination'             => array(
+					'total'   => $items['total'],
+					'pages'   => (int) ceil( $items['total'] / $per_page ),
+					'page'    => $page,
+					'perPage' => $per_page,
+				),
+			)
+		);
+	}
+
+	/**
+	 * The photos pane's item move (content-folders ticket 15): the move, the
+	 * "Move to gallery" choices and Undo. They come with the gallery folders,
+	 * which load the operation; it checks the user on both galleries itself.
+	 * The REST cookie nonce guards these writes as every write of the page.
+	 *
+	 * @return void
+	 */
+	private static function register_gallery_item_move_routes() {
+		if ( ! class_exists( Gallery_Item_Move::class, false ) ) {
+			return;
+		}
+		$id = array(
+			'required'          => true,
+			'type'              => 'integer',
+			'sanitize_callback' => 'absint',
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/listing/(?P<id>\d+)/items/move',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'move_gallery_items' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
+				'args'                => array(
+					'id'     => $id,
+					'target' => $id,
+					'items'  => array(
+						'required' => true,
+						'type'     => 'array',
+						'maxItems' => Gallery_Item_Move::LIMIT,
+						'items'    => array( 'type' => 'object' ),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/listing/(?P<id>\d+)/items/move-targets',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'get_gallery_item_move_targets' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
+				'args'                => array(
+					'id'     => $id,
+					'search' => array(
+						'required'          => false,
+						'type'              => 'string',
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/listing/items/move-undo',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'undo_gallery_item_move' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
+				'args'                => array(
+					'token' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+				),
+			)
+		);
+
+		// Ticket 20: "Remove from gallery" and its Undo, the same operation's.
+		register_rest_route(
+			self::NAMESPACE,
+			'/listing/(?P<id>\d+)/items/remove',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'remove_gallery_items' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
+				'args'                => array(
+					'id'    => $id,
+					'items' => array(
+						'required' => true,
+						'type'     => 'array',
+						'maxItems' => Gallery_Item_Move::LIMIT,
+						'items'    => array( 'type' => 'object' ),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/listing/items/remove-undo',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'undo_gallery_item_removal' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
+				'args'                => array(
+					'token' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Whether the photos pane offers moving this gallery's items, and the line
+	 * it shows when it cannot for the gallery itself (a classic or a bound
+	 * gallery). A user who may not edit the gallery is told nothing.
+	 *
+	 * @param int $gallery_id A gallery the listing shows the user.
+	 * @return array{canMoveItems: bool, moveNote: string, moveLimit: int}
+	 */
+	private static function gallery_items_move_rights( $gallery_id ) {
+		// Moving comes with the gallery folders, which load the operation.
+		if ( ! class_exists( Gallery_Item_Move::class, false ) ) {
+			return array(
+				'canMoveItems' => false,
+				'moveNote'     => '',
+				'moveLimit'    => 0,
+			);
+		}
+		$refusal = Gallery_Item_Move::refusal( $gallery_id, wp_get_current_user() );
+		$note    = '';
+		if ( null !== $refusal && 'modula_items_move_forbidden' !== $refusal->get_error_code() ) {
+			$note = $refusal->get_error_message();
+		}
+		return array(
+			'canMoveItems' => null === $refusal,
+			'moveNote'     => $note,
+			// The page says the limit before a selection past it is sent.
+			'moveLimit'    => Gallery_Item_Move::LIMIT,
+		);
+	}
+
+	/**
+	 * POST /listing/{id}/items/move: the pane's selected items to another
+	 * gallery. The operation checks both galleries and the items.
+	 *
+	 * @param \WP_REST_Request $request `id` (source), `target`, `items` (`[{ position, id }]`).
+	 * @return \WP_REST_Response|\WP_Error `{ moved, kept, undo, target: { id, title } }`.
+	 */
+	public static function move_gallery_items( $request ) {
+		$result = Gallery_Item_Move::move( (int) $request['id'], (int) $request['target'], $request['items'], wp_get_current_user() );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * GET /listing/{id}/items/move-targets: "Move to gallery" choices.
+	 *
+	 * @param \WP_REST_Request $request `id` (source), `search`.
+	 * @return \WP_REST_Response `{ targets: [{ id, title }] }`.
+	 */
+	public static function get_gallery_item_move_targets( $request ) {
+		return rest_ensure_response(
+			array(
+				'targets' => Gallery_Item_Move::targets( (int) $request['id'], (string) $request['search'], wp_get_current_user() ),
+			)
+		);
+	}
+
+	/**
+	 * POST /listing/items/move-undo: put a move back.
+	 *
+	 * @param \WP_REST_Request $request `token`.
+	 * @return \WP_REST_Response|\WP_Error `{ restored }`.
+	 */
+	public static function undo_gallery_item_move( $request ) {
+		$result = Gallery_Item_Move::undo( $request['token'], wp_get_current_user() );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * POST /listing/{id}/items/remove: the pane's selected items out of the
+	 * gallery. The operation checks the gallery and the items.
+	 *
+	 * @param \WP_REST_Request $request `id`, `items` (`[{ position, id }]`).
+	 * @return \WP_REST_Response|\WP_Error `{ removed, undo }`.
+	 */
+	public static function remove_gallery_items( $request ) {
+		$result = Gallery_Item_Move::remove( (int) $request['id'], $request['items'], wp_get_current_user() );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * POST /listing/items/remove-undo: put a removal back.
+	 *
+	 * @param \WP_REST_Request $request `token`.
+	 * @return \WP_REST_Response|\WP_Error `{ restored }`.
+	 */
+	public static function undo_gallery_item_removal( $request ) {
+		$result = Gallery_Item_Move::undo_removal( $request['token'], wp_get_current_user() );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * A gallery whose photos pane the user may open: live, and one the user
+	 * may edit, the row preview's rule (check_preview_access()). A pane shows
+	 * names, block text and shortcodes, as the preview does, so a draft or a
+	 * password-protected gallery of another author stays closed to an
+	 * author. A private gallery the user may not read is never one they may
+	 * edit.
+	 *
+	 * @param int $id Post ID.
+	 * @return \WP_Post|null
+	 */
+	private static function listed_gallery( $id ) {
+		$post            = $id > 0 ? get_post( $id ) : null;
+		$is_live_gallery = $post && 'modula-gallery' === $post->post_type && in_array( $post->post_status, self::LIVE_STATUSES, true );
+		if ( ! $is_live_gallery ) {
+			return null;
+		}
+		$readable = 'private' !== $post->post_status || current_user_can( 'read_post', $id );
+		return $readable && current_user_can( 'edit_post', $id ) ? $post : null;
 	}
 
 	/**
@@ -803,16 +1273,7 @@ class Content_Page_Controller {
 
 			$id_raw = (string) $row['id'];
 			$kind   = 0 === strpos( $id_raw, 'video_' ) ? 'video' : 'image';
-			$url    = '';
-
-			if ( is_numeric( $row['id'] ) ) {
-				$src = wp_get_attachment_image_src( (int) $row['id'], 'thumbnail' );
-				if ( $src && ! empty( $src[0] ) ) {
-					$url = $src[0];
-				}
-			} elseif ( ! empty( $row['video_thumbnail'] ) && is_string( $row['video_thumbnail'] ) ) {
-				$url = $row['video_thumbnail'];
-			}
+			$url    = Listing_Gallery_Items::thumbnail_url( $row );
 
 			if ( '' === $url ) {
 				continue;
@@ -932,7 +1393,8 @@ class Content_Page_Controller {
 			);
 		}
 
-		$new_id = modula_duplicate_gallery_create_duplicate( $post, '' );
+		// A copy starts as a draft, like the Beta copies, so it is not live before it is edited.
+		$new_id = modula_duplicate_gallery_create_duplicate( $post, 'draft' );
 		if ( ! $new_id || is_wp_error( $new_id ) ) {
 			return new \WP_Error(
 				'rest_duplicate_failed',
@@ -967,11 +1429,17 @@ class Content_Page_Controller {
 	 * @return \WP_REST_Response
 	 */
 	public static function get_listing( $request ) {
-		$page     = max( 1, (int) $request->get_param( 'page' ) );
-		$per_page = min( 100, max( 1, (int) $request->get_param( 'per_page' ) ) );
-		$orderby  = (string) $request->get_param( 'orderby' );
-		$order    = strtolower( (string) $request->get_param( 'order' ) ) === 'asc' ? 'ASC' : 'DESC';
-		$filters  = self::listing_filters_from_request( $request );
+		$page          = max( 1, (int) $request->get_param( 'page' ) );
+		$per_page      = min( 100, max( 1, (int) $request->get_param( 'per_page' ) ) );
+		$orderby       = (string) $request->get_param( 'orderby' );
+		$order         = strtolower( (string) $request->get_param( 'order' ) ) === 'asc' ? 'ASC' : 'DESC';
+		$filters       = self::listing_filters_from_request( $request );
+		$folder        = self::resolve_folder_filter( $filters['folder'] );
+		$album         = self::resolve_album_filter( $filters['album'] );
+		$member_filter = self::member_filter( array( $folder, $album ) );
+		if ( null !== $member_filter ) {
+			$filters['member_filter'] = $member_filter;
+		}
 
 		$sections   = self::SECTION_POST_TYPES;
 		$listable   = self::listable_post_types();
@@ -979,9 +1447,20 @@ class Content_Page_Controller {
 			array_intersect(
 				self::requested_post_types( $filters['row_type'] ),
 				$sections[ $filters['section'] ],
-				$listable
+				$listable,
+				// A folder or Unfiled holds galleries only, also on the All section;
+				// an album holds albums too.
+				self::is_found_filter( $folder ) ? $sections['galleries'] : $sections['all']
 			)
 		);
+		// The breadcrumb and "not found" answer; the ids stay server side.
+		$server_side     = array(
+			'gallery_ids'          => true,
+			'album_ids'            => true,
+			'excluded_gallery_ids' => true,
+		);
+		$folder_response = null === $folder ? null : array_diff_key( $folder, $server_side );
+		$album_response  = null === $album ? null : array_diff_key( $album, $server_side );
 		if ( ! $post_types ) {
 			return rest_ensure_response(
 				array(
@@ -997,6 +1476,8 @@ class Content_Page_Controller {
 					'segmentCounts' => array_fill_keys( array_keys( self::SEGMENT_STATUSES ), 0 ),
 					'productTypes'  => array(),
 					'sectionCounts' => self::get_section_counts( $listable ),
+					'folder'        => $folder_response,
+					'album'         => $album_response,
 				)
 			);
 		}
@@ -1026,25 +1507,9 @@ class Content_Page_Controller {
 
 		$query = self::run_listing_query( $query_args, $filters );
 
-		$rows         = array();
-		$in_album_map = array();
-		if ( post_type_exists( 'modula-album' ) ) {
-			$in_album_map = array_flip( self::get_gallery_ids_in_albums() );
-		}
-		foreach ( $query->posts as $post ) {
-			if ( 'modula-album' === $post->post_type ) {
-				$rows[] = self::build_album_row( $post );
-				continue;
-			}
-			$rows[] = self::build_gallery_row(
-				$post,
-				isset( $in_album_map[ (int) $post->ID ] )
-			);
-		}
-
 		return rest_ensure_response(
 			array(
-				'rows'          => $rows,
+				'rows'          => self::build_listing_rows( $query->posts ),
 				'pagination'    => array(
 					'total'   => (int) $query->found_posts,
 					'pages'   => (int) $query->max_num_pages,
@@ -1056,8 +1521,241 @@ class Content_Page_Controller {
 				'segmentCounts' => $facets['segment_counts'],
 				'productTypes'  => $facets['product_types'],
 				'sectionCounts' => $section_counts,
+				'folder'        => $folder_response,
+				'album'         => $album_response,
 			)
 		);
+	}
+
+	/**
+	 * A listing page's rows. The media folder members of the bound galleries
+	 * on the page are read once for all of them.
+	 *
+	 * @param \WP_Post[] $posts The page's galleries and albums.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function build_listing_rows( array $posts ) {
+		$in_album_map = post_type_exists( 'modula-album' ) ? array_flip( self::get_gallery_ids_in_albums() ) : array();
+		$gallery_ids  = array();
+		foreach ( $posts as $post ) {
+			if ( 'modula-album' !== $post->post_type ) {
+				$gallery_ids[] = (int) $post->ID;
+			}
+		}
+
+		return Listing_Gallery_Items::with_batch(
+			$gallery_ids,
+			static function () use ( $posts, $in_album_map ) {
+				$rows = array();
+				foreach ( $posts as $post ) {
+					$rows[] = 'modula-album' === $post->post_type
+						? self::build_album_row( $post )
+						: self::build_gallery_row( $post, isset( $in_album_map[ (int) $post->ID ] ) );
+				}
+				return $rows;
+			}
+		);
+	}
+
+	/**
+	 * REST `validate_callback` of the `/listing` `folder` param: All, Unfiled
+	 * or a positive folder id. Anything else is rejected, never read as All.
+	 *
+	 * @param mixed $value Raw param.
+	 * @return true|\WP_Error
+	 */
+	public static function validate_folder_param( $value ) {
+		if ( '' === $value || ( is_string( $value ) && preg_match( self::FOLDER_PARAM_PATTERN, $value ) ) ) {
+			return true;
+		}
+		return new \WP_Error(
+			'rest_invalid_param',
+			__( 'Invalid gallery folder.', 'modula-best-grid-gallery' ),
+			array( 'status' => 400 )
+		);
+	}
+
+	/**
+	 * The folder view a listing request filters by, for the sections the filter narrows.
+	 *
+	 * @param mixed  $value   Validated `folder` param.
+	 * @param string $section Normalized section.
+	 * @return int|string|null Folder id, Unfiled, or null for no filter (All, missing, or a section that ignores it).
+	 */
+	private static function folder_view_from_request( $value, $section ) {
+		if ( ! self::section_takes_filter( $section, 'folder' ) || ! is_string( $value ) || ! preg_match( self::FOLDER_PARAM_PATTERN, $value ) ) {
+			return null;
+		}
+		if ( self::FOLDER_VIEW_ALL === $value ) {
+			return null;
+		}
+		return self::FOLDER_VIEW_UNFILED === $value ? $value : (int) $value;
+	}
+
+	/**
+	 * Ask the gallery folders module which galleries a folder view keeps: one
+	 * call to the library per request.
+	 *
+	 * @param int|string|null $view Folder id, Unfiled, or null for no filter.
+	 * @return array{view: int|string, found: bool, name: string, ancestors: array, gallery_ids: int[]|null, excluded_gallery_ids: int[]}|null
+	 *         Null without a filter; not found when wpchill-folders is not loaded.
+	 */
+	private static function resolve_folder_filter( $view ) {
+		if ( null === $view ) {
+			return null;
+		}
+		// Loaded with wpchill-folders (see modula_register_wpchill_folders_hosts()).
+		if ( ! class_exists( Gallery_Folder_Listing::class, false ) ) {
+			return array(
+				'view'                 => $view,
+				'found'                => false,
+				'name'                 => '',
+				'ancestors'            => array(),
+				'gallery_ids'          => null,
+				'excluded_gallery_ids' => array(),
+			);
+		}
+		return Gallery_Folder_Listing::filter( $view );
+	}
+
+	/**
+	 * REST `validate_callback` of the `/listing` `album` param: a positive
+	 * album id. Anything else is rejected, never read as no filter.
+	 *
+	 * @param mixed $value Raw param.
+	 * @return true|\WP_Error
+	 */
+	public static function validate_album_param( $value ) {
+		if ( '' === $value || ( is_string( $value ) && preg_match( self::ALBUM_PARAM_PATTERN, $value ) ) ) {
+			return true;
+		}
+		return new \WP_Error(
+			'rest_invalid_param',
+			__( 'Invalid album.', 'modula-best-grid-gallery' ),
+			array( 'status' => 400 )
+		);
+	}
+
+	/**
+	 * The album a listing request filters by, for the sections the filter narrows.
+	 *
+	 * @param mixed  $value   Validated `album` param.
+	 * @param string $section Normalized section.
+	 * @return int|null Album id, or null for no filter (missing, or a section that ignores it).
+	 */
+	private static function album_id_from_request( $value, $section ) {
+		$applies = self::section_takes_filter( $section, 'album' ) && is_string( $value ) && preg_match( self::ALBUM_PARAM_PATTERN, $value );
+		return $applies ? (int) $value : null;
+	}
+
+	/**
+	 * @param string $section Normalized section.
+	 * @param string $filter  `folder` or `album`.
+	 * @return bool Whether the sidebar filter narrows that section's rows.
+	 */
+	private static function section_takes_filter( $section, $filter ) {
+		return isset( self::SECTION_SIDEBAR_FILTERS[ $section ] ) && in_array( $filter, self::SECTION_SIDEBAR_FILTERS[ $section ], true );
+	}
+
+	/**
+	 * Ask the albums owner what an album holds: one call per request.
+	 *
+	 * @param int|null $album_id Album id, or null for no filter.
+	 * @return array{id: int, found: bool, name: string, holdsAlbums: bool, holdsGalleries: bool, gallery_ids: int[]|null, album_ids: int[]}|null
+	 *         Null without a filter; not found when nobody answers for the album.
+	 */
+	private static function resolve_album_filter( $album_id ) {
+		if ( null === $album_id ) {
+			return null;
+		}
+
+		$answer      = apply_filters( self::ALBUM_FILTER_HOOK, null, $album_id, wp_get_current_user() );
+		$is_found    = is_array( $answer ) && isset( $answer['name'], $answer['gallery_ids'] ) && is_array( $answer['gallery_ids'] );
+		$album_ids   = $is_found && isset( $answer['album_ids'] ) && is_array( $answer['album_ids'] )
+			? array_values( array_map( 'intval', $answer['album_ids'] ) )
+			: array();
+		$gallery_ids = $is_found ? array_values( array_map( 'intval', $answer['gallery_ids'] ) ) : null;
+		return array(
+			'id'             => $album_id,
+			'found'          => $is_found,
+			'name'           => $is_found ? (string) $answer['name'] : '',
+			// Tell the Galleries and Albums sections' empty album, which holds
+			// the other kind, apart from an empty album.
+			'holdsAlbums'    => array() !== $album_ids,
+			'holdsGalleries' => null !== $gallery_ids && array() !== $gallery_ids,
+			'gallery_ids'    => $gallery_ids,
+			'album_ids'      => $album_ids,
+		);
+	}
+
+	/**
+	 * Whether a resolved folder or album filter applies (it was asked for and found).
+	 *
+	 * @param array|null $filter Resolved filter, or null when absent.
+	 * @return bool
+	 */
+	private static function is_found_filter( $filter ) {
+		return null !== $filter && $filter['found'];
+	}
+
+	/**
+	 * The rows every found filter keeps: a folder and an album together keep
+	 * the members of both, so neither widens the other. Unfiled keeps every
+	 * gallery but the filed ones, so it leaves them out instead of naming
+	 * every unfiled gallery.
+	 *
+	 * @param array<int, array|null> $filters Resolved folder and album filters (null when absent).
+	 * @return array{in: int[]|null, not_in: int[]}|null Rows kept (null: no such limit) and
+	 *         left out; null when no filter applies.
+	 */
+	private static function member_filter( array $filters ) {
+		$member_filter = null;
+		foreach ( $filters as $filter ) {
+			if ( ! self::is_found_filter( $filter ) ) {
+				continue;
+			}
+			$in            = self::kept_member_ids( $filter );
+			$not_in        = isset( $filter['excluded_gallery_ids'] ) ? $filter['excluded_gallery_ids'] : array();
+			$member_filter = null === $member_filter
+				? array(
+					'in'     => $in,
+					'not_in' => $not_in,
+				)
+				: array(
+					'in'     => self::intersect_ids( $member_filter['in'], $in ),
+					'not_in' => array_values( array_unique( array_merge( $member_filter['not_in'], $not_in ) ) ),
+				);
+		}
+		return $member_filter;
+	}
+
+	/**
+	 * The rows one found filter keeps: a folder's galleries, or an album's
+	 * direct members (galleries and albums).
+	 *
+	 * @param array $filter Resolved, found folder or album filter.
+	 * @return int[]|null Null for no such limit (Unfiled).
+	 */
+	private static function kept_member_ids( array $filter ) {
+		if ( ! isset( $filter['gallery_ids'] ) ) {
+			return null;
+		}
+		$album_ids = isset( $filter['album_ids'] ) ? $filter['album_ids'] : array();
+		return array_values( array_unique( array_merge( $filter['gallery_ids'], $album_ids ) ) );
+	}
+
+	/**
+	 * The ids two limits both keep.
+	 *
+	 * @param int[]|null $ids   Ids kept, or null for no limit.
+	 * @param int[]|null $other Ids kept, or null for no limit.
+	 * @return int[]|null The ids both keep; null when neither limits.
+	 */
+	private static function intersect_ids( $ids, $other ) {
+		if ( null === $ids || null === $other ) {
+			return null === $ids ? $other : $ids;
+		}
+		return array_values( array_intersect( $ids, $other ) );
 	}
 
 	/**
@@ -1117,7 +1815,8 @@ class Content_Page_Controller {
 	 * Normalize the listing request's filter parameters once.
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return array{search: string, row_type: string, section: string, statuses: string[], product_types: string[], has_proofing: bool, has_password: bool, has_videos: bool}
+	 * @return array{search: string, row_type: string, section: string, statuses: string[], product_types: string[], has_proofing: bool, has_password: bool, has_videos: bool, folder: int|string|null, album: int|null}
+	 *         get_listing() adds `member_filter` (see member_filter()) when a gallery folder or album filter applies.
 	 */
 	private static function listing_filters_from_request( $request ) {
 		$section = (string) $request->get_param( 'section' );
@@ -1134,6 +1833,8 @@ class Content_Page_Controller {
 			'has_proofing'  => 'proofing' === $section || rest_sanitize_boolean( $request->get_param( 'hasProofing' ) ),
 			'has_password'  => rest_sanitize_boolean( $request->get_param( 'hasPassword' ) ),
 			'has_videos'    => rest_sanitize_boolean( $request->get_param( 'hasVideos' ) ),
+			'folder'        => self::folder_view_from_request( $request->get_param( 'folder' ), $section ),
+			'album'         => self::album_id_from_request( $request->get_param( 'album' ), $section ),
 		);
 	}
 
@@ -1264,7 +1965,11 @@ class Content_Page_Controller {
 	 * @return \WP_Query
 	 */
 	private static function run_listing_query( $query_args, $filters ) {
-		$search = $filters['search'];
+		// Others' private posts only for a user who may read them, as
+		// WordPress's own post lists show them: with explicit statuses
+		// WP_Query would list every private post.
+		$query_args['perm'] = 'readable';
+		$search             = $filters['search'];
 		if ( '' !== $search ) {
 			$query_args['s'] = $search;
 			if ( ctype_digit( $search ) && (int) $search > 0 ) {
@@ -1284,6 +1989,9 @@ class Content_Page_Controller {
 		if ( $filters['has_proofing'] ) {
 			$query_args['modula_listing_has_proofing'] = true;
 		}
+		if ( isset( $filters['member_filter'] ) ) {
+			$query_args = self::with_member_filter( $query_args, $filters['member_filter'] );
+		}
 
 		// Each callback checks its own query var, so other queries pass through untouched.
 		add_filter( 'posts_search', array( __CLASS__, 'filter_posts_search_id_or' ), 10, 2 );
@@ -1296,6 +2004,29 @@ class Content_Page_Controller {
 			remove_filter( 'posts_where', array( __CLASS__, 'filter_posts_where_has_password' ), 10 );
 			remove_filter( 'posts_clauses', array( __CLASS__, 'filter_posts_clauses_has_proofing' ), 10 );
 		}
+	}
+
+	/**
+	 * Narrow listing query args to a folder's galleries or an album's members.
+	 *
+	 * @param array<string, mixed>                 $query_args    Query args, maybe with a `post__in` already.
+	 * @param array{in: int[]|null, not_in: int[]} $member_filter From member_filter().
+	 * @return array<string, mixed>
+	 */
+	private static function with_member_filter( array $query_args, array $member_filter ) {
+		$in = self::intersect_ids( isset( $query_args['post__in'] ) ? $query_args['post__in'] : null, $member_filter['in'] );
+		if ( null === $in ) {
+			if ( $member_filter['not_in'] ) {
+				$query_args['post__not_in'] = $member_filter['not_in'];
+			}
+			return $query_args;
+		}
+
+		// WP_Query ignores post__not_in beside post__in, so the excluded ids are taken out here.
+		$in = array_diff( $in, $member_filter['not_in'] );
+		// post__in with no IDs means "no restriction" to WP_Query; 0 matches nothing.
+		$query_args['post__in'] = $in ? array_values( $in ) : array( 0 );
+		return $query_args;
 	}
 
 	/**
@@ -1317,23 +2048,44 @@ class Content_Page_Controller {
 	 * @return \WP_REST_Response
 	 */
 	public static function get_listing_view() {
-		$user_id = get_current_user_id();
-		$stored  = get_user_meta( $user_id, self::VIEW_META_KEY, true );
-		if ( ! is_array( $stored ) ) {
-			$stored = array();
-		}
-		return rest_ensure_response( self::sanitize_persisted_view( $stored ) );
+		return rest_ensure_response( self::saved_listing_view() );
+	}
+
+	/**
+	 * The current user's saved listing view, as data: what PHP callers read
+	 * (the REST callback above answers a response object).
+	 *
+	 * @return array The sanitized view; empty when nothing is saved.
+	 */
+	public static function saved_listing_view() {
+		$stored = get_user_meta( get_current_user_id(), self::VIEW_META_KEY, true );
+		return self::sanitize_persisted_view( is_array( $stored ) ? $stored : array() );
 	}
 
 	/**
 	 * PUT persisted gallery listing view for the current user.
 	 *
+	 * Older fields are sanitized (unknown values dropped); the folders sidebar
+	 * fields are new and strict: an invalid one rejects the request, so a
+	 * client bug never saves a view the page cannot restore.
+	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
+	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function update_listing_view( $request ) {
-		$params    = $request->get_json_params();
-		$sanitized = self::sanitize_persisted_view( is_array( $params ) ? $params : array() );
+		$params              = $request->get_json_params();
+		$params              = is_array( $params ) ? $params : array();
+		$folder_fields_valid = ( ! array_key_exists( 'foldersOpen', $params ) || is_bool( $params['foldersOpen'] ) )
+			&& ( ! array_key_exists( 'folderView', $params ) || null !== self::saved_folder_view( $params['folderView'] ) );
+		if ( ! $folder_fields_valid ) {
+			return new \WP_Error(
+				'rest_invalid_param',
+				__( 'Invalid folders sidebar state.', 'modula-best-grid-gallery' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$sanitized = self::sanitize_persisted_view( $params );
 		update_user_meta( get_current_user_id(), self::VIEW_META_KEY, $sanitized );
 		return rest_ensure_response( $sanitized );
 	}
@@ -1396,7 +2148,63 @@ class Content_Page_Controller {
 			$clean['mediaField'] = sanitize_key( $view['mediaField'] );
 		}
 
+		if ( isset( $view['foldersOpen'] ) && is_bool( $view['foldersOpen'] ) ) {
+			$clean['foldersOpen'] = $view['foldersOpen'];
+		}
+
+		$folder_view = isset( $view['folderView'] ) ? self::saved_folder_view( $view['folderView'] ) : null;
+		if ( null !== $folder_view ) {
+			$clean['folderView'] = $folder_view;
+		}
+
 		return $clean;
+	}
+
+	/**
+	 * A saved folders sidebar view: All, Unfiled, a folder id (an int), an
+	 * album row of the sidebar's Albums host section or a gallery row of its
+	 * Galleries host section.
+	 *
+	 * @param mixed $value Raw `folderView`.
+	 * @return int|string|null Normalized view, or null when invalid.
+	 */
+	private static function saved_folder_view( $value ) {
+		if ( is_int( $value ) ) {
+			$value = (string) $value;
+		}
+		if ( ! is_string( $value ) ) {
+			return null;
+		}
+		if ( preg_match( self::FOLDER_PARAM_PATTERN, $value ) ) {
+			return ctype_digit( $value ) ? (int) $value : $value;
+		}
+		return self::is_sidebar_post_view( $value ) ? $value : null;
+	}
+
+	/**
+	 * Whether a view names a row of one of the sidebar's host sections whose
+	 * rows are posts: an album of Albums, or a gallery of Galleries (ticket
+	 * 12). The view format is the library's (`wpchill_folders_parse_host_view()`);
+	 * the sections are Lite's (`ID`); the row is a post id.
+	 *
+	 * @param string $value View.
+	 * @return bool False without the folders library, which loads the sections.
+	 */
+	private static function is_sidebar_post_view( $value ) {
+		if ( ! function_exists( 'wpchill_folders_parse_host_view' ) ) {
+			return false;
+		}
+		$row = wpchill_folders_parse_host_view( $value );
+		// An album id and a gallery id have the album param's shape: a positive id.
+		if ( null === $row || 1 !== preg_match( self::ALBUM_PARAM_PATTERN, $row['row'] ) ) {
+			return false;
+		}
+		foreach ( array( Albums_Section::class, Galleries_Section::class ) as $section ) {
+			if ( class_exists( $section, false ) && $section::ID === $row['section'] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1466,6 +2274,8 @@ class Content_Page_Controller {
 	}
 
 	/**
+	 * Keep galleries with Client proofing on in either settings meta (PROOFING_ON_STORED).
+	 *
 	 * @param array     $clauses Query clauses.
 	 * @param \WP_Query $query   Query.
 	 * @return array
@@ -1475,9 +2285,15 @@ class Content_Page_Controller {
 			return $clauses;
 		}
 		global $wpdb;
-		$clauses['join']  .= " LEFT JOIN {$wpdb->postmeta} AS modula_proofing_flat ON ({$wpdb->posts}.ID = modula_proofing_flat.post_id AND modula_proofing_flat.meta_key = 'modula-settings')";
-		$clauses['join']  .= " LEFT JOIN {$wpdb->postmeta} AS modula_proofing_v2 ON ({$wpdb->posts}.ID = modula_proofing_v2.post_id AND modula_proofing_v2.meta_key = 'modula_settings_v2')";
-		$clauses['where'] .= " AND ( modula_proofing_flat.meta_value LIKE '%\"image_proofing\";i:1%' OR modula_proofing_flat.meta_value LIKE '%\"image_proofing\";s:1:\"1\"%' OR modula_proofing_v2.meta_value LIKE '%\"enabled\";b:1%' OR modula_proofing_v2.meta_value LIKE '%\"image_proofing\";b:1%' OR modula_proofing_v2.meta_value LIKE '%\"image_proofing\";i:1%' )";
+		$proofing_on = array();
+		foreach ( array_keys( self::PROOFING_ON_STORED ) as $index => $meta_key ) {
+			$alias            = 'modula_proofing_' . $index;
+			$clauses['join'] .= $wpdb->prepare( " LEFT JOIN {$wpdb->postmeta} AS %i ON ({$wpdb->posts}.ID = %i.post_id AND %i.meta_key = %s)", $alias, $alias, $alias, $meta_key );
+			foreach ( self::PROOFING_ON_STORED[ $meta_key ] as $stored ) {
+				$proofing_on[] = $wpdb->prepare( '%i.meta_value LIKE %s', $alias, '%' . $wpdb->esc_like( $stored ) . '%' );
+			}
+		}
+		$clauses['where'] .= ' AND ( ' . implode( ' OR ', $proofing_on ) . ' )';
 		return $clauses;
 	}
 
@@ -1533,7 +2349,7 @@ class Content_Page_Controller {
 		$live_statuses = array( 'publish', 'draft', 'private', 'pending', 'future' );
 		$by_type       = array();
 		foreach ( self::registered_listing_post_types() as $post_type ) {
-			$ids   = get_posts(
+			$ids = get_posts(
 				array(
 					'post_type'              => $post_type,
 					'post_status'            => $live_statuses,
@@ -1544,17 +2360,41 @@ class Content_Page_Controller {
 					'update_post_term_cache' => false,
 				)
 			);
-			$items = 0;
-			foreach ( $ids as $id ) {
-				$counts = 'modula-album' === $post_type ? self::count_album_items( (int) $id ) : self::count_gallery_items( (int) $id );
-				$items += $counts['total'];
-			}
+			// An ids query primes nothing; a gallery's count reads its post (is it
+			// Beta?) and its meta, so both are read once here for every row.
+			_prime_post_caches( $ids, false, true );
 			$by_type[ $post_type ] = array(
 				'rows'  => array_sum( self::count_posts_by_status( $post_type, $live_statuses ) ),
-				'items' => $items,
+				'items' => 'modula-album' === $post_type ? self::count_albums_items( $ids ) : self::count_galleries_items( $ids ),
 			);
 		}
 		return $by_type;
+	}
+
+	/**
+	 * What these albums hold, together.
+	 *
+	 * @param int[] $album_ids Album IDs.
+	 * @return int
+	 */
+	private static function count_albums_items( array $album_ids ) {
+		$items = 0;
+		foreach ( $album_ids as $album_id ) {
+			$items += self::count_album_items( (int) $album_id )['total'];
+		}
+		return $items;
+	}
+
+	/**
+	 * What these galleries show, together, as their rows count it. A bound
+	 * gallery's folder images are counted without deriving its catalog, a
+	 * bounded number of galleries at a time (Listing_Gallery_Items::total()).
+	 *
+	 * @param int[] $gallery_ids Gallery IDs.
+	 * @return int
+	 */
+	private static function count_galleries_items( array $gallery_ids ) {
+		return Listing_Gallery_Items::total( array_map( 'intval', $gallery_ids ) );
 	}
 
 	/**
@@ -1679,11 +2519,12 @@ class Content_Page_Controller {
 
 	/**
 	 * Listing row / preview title: authored text, not wptexturize HTML entities.
+	 * Also the label of a gallery in the sidebar's Galleries section.
 	 *
 	 * @param \WP_Post $post Gallery or album post.
 	 * @return string
 	 */
-	private static function listing_display_title( $post ) {
+	public static function listing_display_title( $post ) {
 		$raw   = ( $post instanceof \WP_Post ) ? (string) $post->post_title : '';
 		$title = html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' );
 		$title = trim( wp_strip_all_tags( $title ) );
@@ -1740,6 +2581,7 @@ class Content_Page_Controller {
 			'hasPassword'              => '' !== (string) $post->post_password,
 			'hasProofing'              => self::gallery_has_proofing( $id ),
 			'inAlbum'                  => (bool) $in_album,
+			'extraBadges'              => self::gallery_extra_badges( $id ),
 			'thumbnailUrl'             => ! empty( $thumbnails[0] ) ? $thumbnails[0] : '',
 			'thumbnailUrls'            => $thumbnails,
 			'cover'                    => self::get_gallery_cover( $id ),
@@ -1762,6 +2604,61 @@ class Content_Page_Controller {
 			'canDelete'                => current_user_can( 'delete_post', $id ),
 			'restoreStatus'            => $restore_status,
 		);
+	}
+
+	/**
+	 * The badges an extension adds beside a gallery's title
+	 * (GALLERY_BADGES_FILTER), kept to well-formed `{ id, label }` pairs with
+	 * their optional string `description` and `icon`; other fields are dropped.
+	 *
+	 * @param int $gallery_id Gallery post ID.
+	 * @return array{id: string, label: string, description?: string, icon?: string}[]
+	 */
+	private static function gallery_extra_badges( $gallery_id ) {
+		$answer = apply_filters( self::GALLERY_BADGES_FILTER, array(), $gallery_id );
+		if ( ! is_array( $answer ) ) {
+			return array();
+		}
+
+		$badges = array();
+		foreach ( $answer as $badge ) {
+			if ( ! is_array( $badge ) || ! isset( $badge['id'], $badge['label'] ) || ! is_string( $badge['id'] ) || ! is_string( $badge['label'] ) ) {
+				continue;
+			}
+			$id    = sanitize_key( $badge['id'] );
+			$label = trim( $badge['label'] );
+			if ( '' === $id || '' === $label ) {
+				continue;
+			}
+			$badges[] = self::extra_badge_optional_fields(
+				array(
+					'id'    => $id,
+					'label' => $label,
+				),
+				$badge
+			);
+		}
+		return $badges;
+	}
+
+	/**
+	 * Adds an extension badge's optional `description` (trimmed) and `icon`
+	 * (a key) when the extension gave them as non-empty strings.
+	 *
+	 * @param array{id: string, label: string} $kept   The badge's id and label.
+	 * @param array                            $answer The badge as the extension gave it.
+	 * @return array{id: string, label: string, description?: string, icon?: string}
+	 */
+	private static function extra_badge_optional_fields( array $kept, array $answer ) {
+		$description = isset( $answer['description'] ) && is_string( $answer['description'] ) ? trim( $answer['description'] ) : '';
+		if ( '' !== $description ) {
+			$kept['description'] = $description;
+		}
+		$icon = isset( $answer['icon'] ) && is_string( $answer['icon'] ) ? sanitize_key( $answer['icon'] ) : '';
+		if ( '' !== $icon ) {
+			$kept['icon'] = $icon;
+		}
+		return $kept;
 	}
 
 	/**
@@ -1896,24 +2793,41 @@ class Content_Page_Controller {
 	}
 
 	/**
+	 * Whether an album-galleries meta entry is a live nested album.
+	 *
+	 * @param mixed $member Meta entry.
+	 * @return bool
+	 */
+	private static function is_live_nested_album_member( $member ) {
+		if ( ! is_array( $member ) || empty( $member['id'] ) || ! is_numeric( $member['id'] ) ) {
+			return false;
+		}
+		if ( empty( $member['itemType'] ) || 'modula-album' !== (string) $member['itemType'] ) {
+			return false;
+		}
+		$album = get_post( (int) $member['id'] );
+		return $album
+			&& 'modula-album' === $album->post_type
+			&& 'trash' !== $album->post_status;
+	}
+
+	/**
+	 * What an album holds directly: its live galleries and its live nested albums.
+	 *
 	 * @param int $album_id Album ID.
-	 * @return array{images: int, videos: int, galleries: int, total: int}
+	 * @return array{images: int, videos: int, galleries: int, albums: int, total: int}
 	 */
 	private static function count_album_items( $album_id ) {
-		$members = get_post_meta( $album_id, 'modula-album-galleries', true );
-		if ( ! is_array( $members ) ) {
-			return array(
-				'images'    => 0,
-				'videos'    => 0,
-				'galleries' => 0,
-				'total'     => 0,
-			);
-		}
-
+		$members   = get_post_meta( $album_id, 'modula-album-galleries', true );
 		$galleries = 0;
-		foreach ( $members as $member ) {
+		$albums    = 0;
+		foreach ( is_array( $members ) ? $members : array() as $member ) {
 			if ( self::is_live_album_gallery_member( $member ) ) {
 				++$galleries;
+				continue;
+			}
+			if ( self::is_live_nested_album_member( $member ) ) {
+				++$albums;
 			}
 		}
 
@@ -1921,7 +2835,8 @@ class Content_Page_Controller {
 			'images'    => 0,
 			'videos'    => 0,
 			'galleries' => $galleries,
-			'total'     => $galleries,
+			'albums'    => $albums,
+			'total'     => $galleries + $albums,
 		);
 	}
 
@@ -2139,25 +3054,18 @@ class Content_Page_Controller {
 	 * @return array{images: int, videos: int, galleries: int, total: int}
 	 */
 	private static function count_gallery_items( $gallery_id ) {
-		return Listing_Gallery_Item_Counts::count_rows(
-			self::get_gallery_images_catalog( $gallery_id )
-		);
+		return Listing_Gallery_Items::counts( $gallery_id );
 	}
 
 	/**
-	 * Classic `modula-images` when non-empty; otherwise v2 images meta.
-	 * Matches listing thumbnails / preview tiles so counts agree with visible items.
+	 * The gallery's catalog as its row, its preview and its photos pane read
+	 * it: a bound gallery's media folder files as they are now.
 	 *
 	 * @param int $gallery_id Gallery ID.
 	 * @return array<int, array<string, mixed>>
 	 */
 	private static function get_gallery_images_catalog( $gallery_id ) {
-		$classic = get_post_meta( $gallery_id, 'modula-images', true );
-		$v2      = array();
-		if ( ( ! is_array( $classic ) || empty( $classic ) ) && class_exists( '\Modula\V2\Meta_Sync', false ) ) {
-			$v2 = \Modula\V2\Meta_Sync::get_images_v2( $gallery_id );
-		}
-		return Listing_Gallery_Item_Counts::select_catalog( $classic, $v2 );
+		return Listing_Gallery_Items::shown( $gallery_id );
 	}
 
 	/**
@@ -2262,24 +3170,22 @@ class Content_Page_Controller {
 	}
 
 	/**
+	 * Whether a gallery has Client proofing on, by the rule the has-proofing clause applies.
+	 *
 	 * @param int $gallery_id Gallery ID.
 	 * @return bool
 	 */
 	private static function gallery_has_proofing( $gallery_id ) {
 		$flat = get_post_meta( $gallery_id, 'modula-settings', true );
-		if ( is_array( $flat ) && ! empty( $flat['image_proofing'] ) ) {
+		if ( isset( $flat['image_proofing'] ) && in_array( $flat['image_proofing'], self::PROOFING_ON_FLAT_VALUES, true ) ) {
 			return true;
 		}
-		if ( class_exists( '\Modula\V2\Meta_Sync', false ) ) {
-			$v2 = \Modula\V2\Meta_Sync::get_settings_v2( $gallery_id );
-			if ( is_array( $v2 ) && ! empty( $v2['imageProofing']['enabled'] ) ) {
-				return true;
-			}
-			if ( is_array( $v2 ) && isset( $v2['general']['image_proofing'] ) && $v2['general']['image_proofing'] ) {
-				return true;
-			}
+		if ( ! class_exists( '\Modula\V2\Meta_Sync', false ) ) {
+			return false;
 		}
-		return false;
+		// No repair: a row's projection reads the settings without writing them.
+		$v2 = \Modula\V2\Meta_Sync::get_settings_v2( $gallery_id, false );
+		return true === ( $v2['proofing']['imageProofing'] ?? null );
 	}
 
 	/**

@@ -2,7 +2,9 @@
  * The Motion tab's Entrance and Hover menus (`motion.entrance`,
  * `motion.hover`), in the gallery editor and the Albums editor: a menu
  * select of the catalog's choices, with the recommendation first and the PRO
- * pill on locked presets. The Entrance menu adds a replay button joined to
+ * pill on locked presets; with `onLockedChoice`, a locked preset is
+ * choosable and opens the editor's upsell instead of being stored
+ * (paid-code-to-pro 41). The Entrance menu adds a replay button joined to
  * the menu's end, and plays the option the pointer or focus rests on (peek).
  * Each editor builds the options (gallery-shared `createMotionCatalog`) and
  * says what replay and peek play on its canvas.
@@ -11,6 +13,7 @@ import { useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { PlanBadge } from 'admin-ui';
 import SelectMenuControl from './SelectMenuControl';
+import { withLockedChoices } from './lockedChoice';
 
 /** A highlighted option plays once the pointer rests on it (the design's peek delay). */
 const PEEK_DELAY_MS = 250;
@@ -52,6 +55,7 @@ const ReplayIcon = () => (
  * @param {string}                                                             [props.classBlock]  The editor's class block (`SelectMenuControl`).
  * @param {MotionChoicePickerReplay|null}                                      [props.replay]      The replay button; none without it.
  * @param {(choice: string) => void}                                           [props.onPeek]      Plays a highlighted option.
+ * @param {(option: import('gallery-shared/motion/motionCatalog').MotionChoiceOption, anchor: HTMLElement|null) => void} [props.onLockedChoice] Opens the upsell of a locked preset; without it a locked preset is not choosable.
  */
 export default function MotionChoicePicker({
 	id,
@@ -64,8 +68,17 @@ export default function MotionChoicePicker({
 	classBlock,
 	replay = null,
 	onPeek,
+	onLockedChoice,
 }) {
 	const peekTimerRef = useRef(0);
+	const lockedMenu = withLockedChoices({
+		options,
+		isLocked: (option) => option.pro === true,
+		onChange,
+		onLockedChoice: onLockedChoice
+			? (option) => onLockedChoice(option, document.getElementById(id))
+			: null,
+	});
 	const cancelPeek = () => window.clearTimeout(peekTimerRef.current);
 	useEffect(() => cancelPeek, []);
 
@@ -88,7 +101,7 @@ export default function MotionChoicePicker({
 			groups={[
 				{
 					id: 'default',
-					options: options.map((option) => ({
+					options: lockedMenu.options.map((option) => ({
 						...option,
 						badge: option.pro ? (
 							<PlanBadge
@@ -100,7 +113,7 @@ export default function MotionChoicePicker({
 					})),
 				},
 			]}
-			onChange={onChange}
+			onChange={lockedMenu.onChange}
 			onHighlight={peek}
 			onOpenChange={(open) => {
 				if (!open) {

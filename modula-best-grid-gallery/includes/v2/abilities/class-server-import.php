@@ -22,7 +22,7 @@ final class Server_Import {
 		return array(
 			self::BROWSE => array(
 				'label'         => 'Browse authorized server folder',
-				'description'   => 'Read the existing Folder import root without creating it. Relative paths only; no links, traversal or paths outside the root and uploads. upload_files plus edit_posts and attachment edit permission required. Direct children only, 1–100 per page; at most 10000 entries per directory. Root identity pins selection without exposing its absolute path. Requires the editor Compatible Pro gate; Lite explains that requirement before listing files.',
+				'description'   => 'Read the existing Folder import root without creating it. Relative paths only; no links, traversal or paths outside the root and uploads. upload_files plus edit_posts and attachment edit permission required. Direct children only, 1–100 per page; at most 10000 entries per directory. Root identity pins selection without exposing its absolute path.',
 				'input_schema'  => Contract::object(
 					array(
 						'path'     => $path,
@@ -68,7 +68,7 @@ final class Server_Import {
 			),
 			self::IMPORT => array(
 				'label'         => 'Import selected server images',
-				'description'   => 'Explicit 1–25 unique root-relative image files, root identity and delete_after_import boolean required. Same Folder import capabilities and attachment ownership checks; registered attachment sources may be copied but never deleted by intake; use their guarded lifecycle. Copy through WordPress sideload, max 8 MiB/40M pixels each, 32 MiB total. All selected files validated before effects. Optional gallery id plus revision appends via composition. Source removal only after successful import, revalidation and explicit true; report retained/deleted/failed/uncertain sources. No implicit deduplication. Replay/recovery for 30 days never repeats import or deletion. Requires the editor Compatible Pro gate; Lite explains that requirement before copying or deleting.',
+				'description'   => 'Explicit 1–25 unique root-relative image files, root identity and delete_after_import boolean required. Same Folder import capabilities and attachment ownership checks; registered attachment sources may be copied but never deleted by intake; use their guarded lifecycle. Copy through WordPress sideload, max 8 MiB/40M pixels each, 32 MiB total. All selected files validated before effects. Optional gallery id plus revision appends via composition. Source removal only after successful import, revalidation and explicit true; report retained/deleted/failed/uncertain sources. No implicit deduplication. Replay/recovery for 30 days never repeats import or deletion.',
 				'input_schema'  => Contract::object(
 					array(
 						'request_id'          => Contract::request_id_schema(),

@@ -39,6 +39,7 @@ function focusCancel(dialog) {
  * @param {string}                    props.confirmLabel           Names the action ("Turn off").
  * @param {Function}                  props.onConfirm
  * @param {Function}                  props.onCancel               Cancel, Escape.
+ * @param {string}                    [props.cancelLabel]          Names the safe choice when "Cancel" does not ("Keep editing").
  * @param {'danger'|'primary'}        [props.confirmVariant]
  * @param {string}                    [props.secondaryLabel]       Names a second, narrower action.
  * @param {Function}                  [props.onSecondary]
@@ -52,6 +53,7 @@ export function ConfirmDialog({
 	confirmLabel,
 	onConfirm,
 	onCancel,
+	cancelLabel = '',
 	confirmVariant = 'danger',
 	secondaryLabel = '',
 	onSecondary,
@@ -103,7 +105,9 @@ export function ConfirmDialog({
 					disabled={busy}
 					onClick={onCancel}
 				>
-					{__('Cancel', 'modula-best-grid-gallery')}
+					{'' !== cancelLabel
+						? cancelLabel
+						: __('Cancel', 'modula-best-grid-gallery')}
 				</Button>
 				{'' !== secondaryLabel ? (
 					<Button disabled={busy} onClick={onSecondary}>

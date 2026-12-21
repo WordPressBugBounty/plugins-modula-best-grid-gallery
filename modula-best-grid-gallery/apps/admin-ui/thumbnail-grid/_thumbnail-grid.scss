@@ -1,0 +1,138 @@
+// Read-only tiles in an auto-filling grid (the Content page's photos pane):
+// the thumbnail, a play mark on a video, the name under it.
+.modula-admin-thumbnail-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+	gap: 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	> li {
+		min-width: 0;
+		margin: 0;
+	}
+}
+
+.modula-admin-thumbnail-tile {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+
+	&[draggable="true"] {
+		cursor: grab;
+	}
+}
+
+// A selectable tile's checkbox, over its thumbnail's corner: shown on hover,
+// on focus, when the tile is selected and while the grid is selecting.
+.modula-admin-thumbnail-tile__select {
+	position: absolute;
+	z-index: 1;
+	top: 8px;
+	left: 8px;
+	padding: 2px;
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface);
+	opacity: 0;
+	transition: opacity 0.12s;
+
+	.modula-admin-thumbnail-tile:hover > &,
+	.modula-admin-thumbnail-tile:focus-within > &,
+	.modula-admin-thumbnail-tile.is-selected > &,
+	.modula-admin-thumbnail-grid.is-selecting & {
+		opacity: 1;
+	}
+}
+
+.modula-admin-thumbnail-tile.is-selectable .modula-admin-thumbnail-tile__frame {
+	cursor: pointer;
+}
+
+.modula-admin-thumbnail-tile.is-selected .modula-admin-thumbnail-tile__frame {
+	box-shadow:
+		0 0 0 2px var(--modula-admin-surface),
+		0 0 0 4px var(--modula-admin-ink);
+}
+
+.modula-admin-thumbnail-tile__frame {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 1;
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface-hover-strong);
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+}
+
+.modula-admin-thumbnail-tile__placeholder,
+.modula-admin-thumbnail-tile__fill {
+	position: absolute;
+	inset: 0;
+}
+
+// A state written on the frame ("Unavailable"), centred over the placeholder.
+.modula-admin-thumbnail-tile__notice {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 12px;
+	color: var(--modula-admin-ink-muted);
+	font-size: 13px;
+	text-align: center;
+}
+
+// A content block's text, on its own paint: a few lines, cut with an ellipsis.
+.modula-admin-thumbnail-tile__text {
+	position: absolute;
+	inset: 12px 12px 34px;
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--modula-admin-ink);
+	font-size: 13px;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 5;
+}
+
+// The kind of a tile that is not a photo, in its corner.
+.modula-admin-thumbnail-tile__mark {
+	position: absolute;
+	bottom: 8px;
+	left: 8px;
+	display: flex;
+	padding: 3px;
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface);
+	color: var(--modula-admin-ink-muted);
+}
+
+.modula-admin-thumbnail-tile__play {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--modula-admin-backdrop);
+	// On the dimmed photo, not on the page: white in both themes.
+	color: #fff;
+}
+
+.modula-admin-thumbnail-tile__name {
+	overflow: hidden;
+	color: var(--modula-admin-ink);
+	font-size: 13px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

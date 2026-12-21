@@ -1,4 +1,5 @@
 @use 'theme' as theme;
+@use '../../admin-ui/styles/palette' as admin-palette;
 
 // Semantic appearance tokens — set on `.modula-takeover__app[data-appearance]`.
 // Canonical roles: docs/contributors/23-style-guide.md (style kit → --mod-se-*).
@@ -36,6 +37,21 @@
 	// --- Canvas selection (Freeform tile outline, handles, size badge) ---
 	--mod-se-selection: #14937c;
 	--mod-se-selection-ink: #fff;
+
+	// --- Canvas stage (behind the gallery): admin-ui's sunken cream ---
+	// Dark sets none of these: there the stage keeps the theme's dark stage,
+	// the fallback of every reader (`_layout.scss`, the filters preview).
+	--mod-se-canvas-stage: #{admin-palette.$surface-sunken};
+	--mod-se-canvas-stage-ink: var(--mod-se-ink);
+	--mod-se-canvas-stage-ink-muted: var(--mod-se-ink-2);
+	// The filter bar's links and controls on the stage.
+	--mod-se-canvas-stage-chip-ink: var(--mod-se-ink-2);
+	--mod-se-canvas-stage-chip-current: var(--mod-se-ink);
+	--mod-se-canvas-stage-control-border: var(--mod-se-off);
+	--mod-se-canvas-stage-scheme: light;
+	// The empty state's "Add images" button and its focus ring.
+	--mod-se-canvas-stage-action-bg: var(--mod-se-ink);
+	--mod-se-canvas-stage-action-ink: var(--mod-se-surface);
 
 	// --- Style kit meaning ---
 	--mod-se-danger: #b4362b;

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { replaceEqualDeep, useQuery } from '@tanstack/react-query';
 import apiFetch from '@wordpress/api-fetch';
 import { EDITOR_DOCUMENT_QUERY_OPTIONS } from 'editor-shell/logic';
 
@@ -37,6 +37,31 @@ export function fetchGalleryBootstrapPayload(galleryId) {
 }
 
 /**
+ * Structural sharing for the bootstrap: everything stays shared except the
+ * catalog, which is the fetched array on every fetch. The canvas takes a
+ * fetched catalog only when its array is new, and the cache can hold the
+ * page load's catalog while the canvas differs: an editor Save stores the
+ * canvas and leaves the cache. A bound gallery's Restore is that case (Hide
+ * and Save stored the canvas without a file; the server derives the catalog
+ * the page loaded), and plain sharing would hand back the old array. A
+ * write to the cache that keeps `items` (the settings save) still keeps it.
+ *
+ * It sits on the query, not on one fetch: a fetch's own option is replaced
+ * by the mounted reader's options when the editor renders during it.
+ *
+ * @param {unknown} cached  The cached bootstrap.
+ * @param {unknown} fetched The bootstrap just fetched or written.
+ * @return {unknown} The bootstrap to cache.
+ */
+export function shareBootstrapKeepingFetchedCatalog(cached, fetched) {
+	const shared = replaceEqualDeep(cached, fetched);
+	if (!fetched || typeof fetched !== 'object' || shared === fetched) {
+		return shared;
+	}
+	return { ...shared, items: fetched.items };
+}
+
+/**
  * Full gallery bootstrap (items + metadata + pagination/filtering + server settings snapshot).
  * Merge `{ ...data, settings: formValues }` for a reactive preview.
  *
@@ -49,5 +74,6 @@ export function useGalleryBootstrapQuery(galleryId) {
 		queryKey: getGalleryBootstrapQueryKey(id),
 		enabled: Boolean(id),
 		queryFn: () => fetchGalleryBootstrapPayload(id),
+		structuralSharing: shareBootstrapKeepingFetchedCatalog,
 	});
 }

@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Handles upsells for metaboxes in the gallery editor
  *
@@ -54,31 +58,29 @@ class Modula_Metabox_Handler extends Modula_Upsell_Base {
 	}
 
 	/**
-	 * Output sorting upsell metabox
+	 * Output the sorting metabox: automatic sorting comes with Modula PRO
+	 * (paid-code-to-pro 61); drag and drop reorder is free.
 	 */
 	public function output_sorting_upsell() {
 		?>
 		<div class="modula-upsells-carousel-wrapper">
 			<div class="modula-upsells-carousel">
 				<div class="modula-upsell modula-upsell-item">
-					<p class="modula-upsell-description"><?php esc_html_e( 'Upgrade to Modula Premium today to get access to 7 sorting options.', 'modula-best-grid-gallery' ); ?></p>
+					<p class="modula-upsell-description"><?php esc_html_e( 'Sort a gallery automatically with Modula PRO:', 'modula-best-grid-gallery' ); ?></p>
 					<ul class="modula-upsells-list">
-						<li>Date created - newest first</li>
-						<li>Date created - oldest first</li>
-						<li>Date modified - most recent first</li>
-						<li>Date modified - most recent last</li>
-						<li>Title alphabetically</li>
-						<li>Title reverse</li>
-						<li>Random</li>
+						<li><?php esc_html_e( 'Date created', 'modula-best-grid-gallery' ); ?></li>
+						<li><?php esc_html_e( 'Date modified', 'modula-best-grid-gallery' ); ?></li>
+						<li><?php esc_html_e( 'Title', 'modula-best-grid-gallery' ); ?></li>
+						<li><?php esc_html_e( 'File name', 'modula-best-grid-gallery' ); ?></li>
+						<li><?php esc_html_e( 'Random', 'modula-best-grid-gallery' ); ?></li>
 					</ul>
+					<p><?php esc_html_e( 'Dragging images into your own order stays free.', 'modula-best-grid-gallery' ); ?></p>
 					<p>
 						<?php
-
 						$buttons  = '<a target="_blank" href="' . esc_url( $this->free_vs_pro_link ) . '" class="button">' . esc_html__( 'Free vs Premium', 'modula-best-grid-gallery' ) . '</a>';
 						$buttons .= '<a target="_blank" href="https://wp-modula.com/pricing/?utm_source=upsell&utm_medium=sorting-metabox&utm_campaign=modula-sorting" style="margin-top:10px;" class="button-primary button">' . esc_html__( 'Get Premium!', 'modula-best-grid-gallery' ) . '</a>';
 
-						echo apply_filters( 'modula_upsell_buttons', $buttons, 'modula-pro' );
-
+						echo wp_kses_post( apply_filters( 'modula_upsell_buttons', $buttons, 'modula-pro' ) );
 						?>
 					</p>
 				</div>

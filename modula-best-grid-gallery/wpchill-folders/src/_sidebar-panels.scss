@@ -1,0 +1,88 @@
+// The sidebar panels (Collections, Discovery, the Folders importer and the
+// locked upsell in their place), on admin-ui tokens. Used by the Folders
+// workspace and, for the locked Collections section, the Media Library sidebar.
+
+.wpchill-folders-panel {
+	padding: 0 4px;
+}
+
+.wpchill-folders-panel__body {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+}
+
+.wpchill-folders-panel__body[hidden] {
+	display: none;
+}
+
+.wpchill-folders-panel__help {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 0 8px;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+}
+
+.wpchill-folders-panel--locked .wpchill-folders-panel__body {
+	align-items: flex-start;
+	padding-bottom: 4px;
+}
+
+.wpchill-folders-panel--locked .modula-admin-button {
+	margin-left: 8px;
+}
+
+.wpchill-folders-panel__add {
+	align-self: flex-start;
+}
+
+.wpchill-folders-import-panel__list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	padding: 0 8px;
+	list-style: none;
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-body);
+}
+
+.wpchill-folders-import-panel__list li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.wpchill-folders-import-panel__preview {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0 8px;
+	padding: 10px;
+	border: 1px solid var(--modula-admin-border);
+	border-radius: var(--modula-admin-radius-md);
+	background: var(--modula-admin-surface);
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-help);
+
+	p {
+		margin: 0;
+	}
+
+	ul {
+		max-height: 140px;
+		margin: 0;
+		padding-left: 18px;
+		overflow: auto;
+	}
+}
+
+.wpchill-folders-import-panel__actions {
+	display: flex;
+	gap: 8px;
+}

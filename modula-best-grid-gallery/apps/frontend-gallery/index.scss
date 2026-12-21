@@ -63,7 +63,7 @@
 	 * link's 5, like overlay content); hits fall through to the link except
 	 * where content re-enables them below.
 	 */
-	.modula-items .modula-item > .modula-item-link ~ .modula-item-hover-media {
+	.modula-items .modula-item>.modula-item-link~.modula-item-hover-media {
 		z-index: 6;
 		pointer-events: none;
 	}
@@ -238,11 +238,11 @@
 	}
 }
 
-/* Slider: Fancyapps Thumbs plugin bar under main carousel */
+/* Slider: thumbnail strip under the main carousel */
 .modula .modula-slider {
 
 	/*
-	 * FOUC guard: before Fancyapps adds `.f-carousel` (JS init runs after paint), the raw
+	 * FOUC guard: before the carousel adds `.f-carousel` (JS init runs after paint), the raw
 	 * slides render as a plain block and stack vertically — showing the whole column of
 	 * images. Lay them in a clipped horizontal row so only the first frame is visible
 	 * until the carousel wires up. The rule stops applying the moment `.f-carousel` lands.
@@ -268,7 +268,7 @@
 		/* Allow absolutely positioned arrows (siblings of the viewport) to stay clickable */
 		overflow: visible;
 
-		/* Prev/next: white circular hit area (Fancyapps --f-arrow-* → .f-button.is-arrow) */
+		/* Prev/next: white circular hit area (--f-arrow-* → .f-button.is-arrow) */
 		--f-arrow-bg: #fff;
 		--f-arrow-hover-bg: #f3f3f3;
 		--f-arrow-active-bg: #eaeaea;
@@ -466,7 +466,7 @@
 		display: block;
 	}
 
-	/* Adaptive height: slide height follows image; Fancyapps measures offsetHeight per page. */
+	/* Adaptive height: slide height follows image; the carousel measures offsetHeight per page. */
 	&.modula-slider--adaptive-height .modula-items.f-carousel .f-carousel__track {
 		align-items: flex-start;
 	}
@@ -514,8 +514,8 @@
 	}
 
 	/*
-	 * Content / shortcode slides: Fancyapps adaptiveHeight measures lastElementChild
-	 * (.modula-item-content--embedded). Without a floor, short copy collapses the viewport.
+	 * Content / shortcode slides: adaptive height measures the slide's in-flow
+	 * child (.modula-item-content--embedded). Without a floor, short copy collapses the viewport.
 	 */
 	&.modula-slider--adaptive-height .modula-items.f-carousel .f-carousel__slide.modula-item--embedded,
 	&.modula-slider--adaptive-height .modula-items.f-carousel .f-carousel__slide.modula-item--embedded .modula-item-content--embedded {
@@ -553,7 +553,7 @@
 		min-height: 0;
 	}
 
-	/* Editor preview chrome must not contribute to Fancyapps offsetHeight measurements. */
+	/* Editor preview chrome must not contribute to offsetHeight measurements. */
 	&.modula-slider--adaptive-height .modula-items.f-carousel .f-carousel__slide .modula-item-preview-admin-mount {
 		position: absolute;
 		inset: 0;
@@ -1976,16 +1976,6 @@ html body .modula .modula-slider.modula-slider--fixed-height {
 			opacity: 1;
 		}
 	}
-}
-
-.modula.modula-blur-protection.modula-tab-blurred .modula-items {
-	filter: blur(6px);
-	transition: filter 0.2s ease;
-}
-
-.modula.modula-image-guardian .modula-item img {
-	-webkit-user-select: none;
-	user-select: none;
 }
 
 .modula-creative-commons-wrap {

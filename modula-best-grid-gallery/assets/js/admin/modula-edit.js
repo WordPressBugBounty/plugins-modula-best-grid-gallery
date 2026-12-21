@@ -67,7 +67,10 @@
 
 	const modulaOpenModal = (e) => {
 		e.preventDefault();
-		const upsell = e.data.upsell;
+		modulaOpenUpsellModal(e.data.upsell);
+	};
+
+	const modulaOpenUpsellModal = (upsell) => {
 		$.get(
 			modulaHelper.ajax_url,
 			{
@@ -90,37 +93,42 @@
 		$('body').removeClass('modal-open');
 	};
 
-	$('body').on(
-		'click',
-		'#adminmenu #menu-posts-modula-gallery ul li a[href="edit.php?post_type=modula-gallery&page=#modula-albums"]',
-		{
-			upsell: 'albums',
-		},
-		modulaOpenModal
-	);
+	// The admin menu's upgrade entries, by the fragment of their link.
+	const modulaMenuUpsells = {
+		'#modula-albums': 'albums',
+		'#gallery-defaults': 'gallery-defaults',
+		'#albums-defaults': 'albums-defaults',
+		'#image-proofing-upsell': 'image-proofing',
+		'#modula-licenses': 'image-licensing',
+	};
 
-	$('body').on(
-		'click',
-		'#adminmenu #menu-posts-modula-gallery ul li a[href="edit.php?post_type=modula-gallery&page=#gallery-defaults"]',
-		{ upsell: 'gallery-defaults' },
-		modulaOpenModal
-	);
+	const modulaMenuUpsellLink = (fragment) =>
+		'#adminmenu #menu-posts-modula-gallery ul li a[href="edit.php?post_type=modula-gallery&page=' +
+		fragment +
+		'"]';
 
-	$('body').on(
-		'click',
-		'#adminmenu #menu-posts-modula-gallery ul li a[href="edit.php?post_type=modula-gallery&page=#albums-defaults"]',
-		{ upsell: 'albums-defaults' },
-		modulaOpenModal
-	);
+	Object.keys(modulaMenuUpsells).forEach((fragment) => {
+		$('body').on(
+			'click',
+			modulaMenuUpsellLink(fragment),
+			{ upsell: modulaMenuUpsells[fragment] },
+			modulaOpenModal
+		);
+	});
 
-	$('body').on(
-		'click',
-		'#adminmenu #menu-posts-modula-gallery ul li a[href="edit.php?post_type=modula-gallery&page=#image-proofing-upsell"]',
-		{
-			upsell: 'image-proofing',
-		},
-		modulaOpenModal
-	);
+	// An entry followed from a screen without this script arrives here with
+	// its fragment: open its modal, if the menu still has the entry.
+	$(function () {
+		const fragment = window.location.hash;
+		if (
+			!Object.prototype.hasOwnProperty.call(modulaMenuUpsells, fragment) ||
+			!$(modulaMenuUpsellLink(fragment)).length
+		) {
+			return;
+		}
+
+		modulaOpenUpsellModal(modulaMenuUpsells[fragment]);
+	});
 
 	$('body').on(
 		'click',
@@ -132,15 +140,6 @@
 				'_blank'
 			);
 		}
-	);
-
-	$('body').on(
-		'click',
-		'#adminmenu #menu-posts-modula-gallery ul li a[href="edit.php?post_type=modula-gallery&page=#modula-licenses"]',
-		{
-			upsell: 'image-licensing',
-		},
-		modulaOpenModal
 	);
 
 	$('body').on(

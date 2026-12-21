@@ -1,5 +1,4 @@
 import {
-	getDeeplinkGalleryIdFromHash,
 	MODERN_VISITOR_ROOT_PENDING_SELECTOR,
 	observeNearViewport,
 } from 'gallery-shared/loader';
@@ -376,14 +375,36 @@ function observeGallery(element, onVisible) {
 }
 
 /**
+ * The gallery ID the address fragment links into: `#…-<galleryId>-<image>`,
+ * the form of a photo's own link (Pro's module, paid-code-to-pro 35).
+ *
+ * @param {string} hash `location.hash`.
+ * @return {string} The gallery ID, or ''.
+ */
+function galleryIdLinkedFromHash(hash) {
+	const parts = String(hash || '')
+		.replace(/^#/, '')
+		.trim()
+		.split('-');
+	if (parts.length < 3 || !parts[parts.length - 1]) {
+		return '';
+	}
+	return parts[parts.length - 2];
+}
+
+/**
+ * Whether the address links into this gallery, which then mounts at once so
+ * the module that opens it finds it ready. Mount timing only: without such a
+ * module the gallery shows as it would.
+ *
  * @param {HTMLElement} element
  * @return {boolean}
  */
-function shouldEagerMountForDeeplink(element) {
+function shouldEagerMountForHashLink(element) {
 	if (typeof window === 'undefined') {
 		return false;
 	}
-	const hashGalleryId = getDeeplinkGalleryIdFromHash(window.location.hash);
+	const hashGalleryId = galleryIdLinkedFromHash(window.location.hash);
 	if (!hashGalleryId) {
 		return false;
 	}
@@ -411,7 +432,7 @@ function scheduleGallery(element) {
 	showPendingState(element);
 	if (
 		element.dataset.modulaLazyLoad === '0' ||
-		shouldEagerMountForDeeplink(element)
+		shouldEagerMountForHashLink(element)
 	) {
 		void mountWhenVisible(element);
 		return;
@@ -501,7 +522,7 @@ window.addEventListener('hashchange', () => {
 	document
 		.querySelectorAll(MODERN_VISITOR_ROOT_PENDING_SELECTOR)
 		.forEach((element) => {
-			if (shouldEagerMountForDeeplink(element)) {
+			if (shouldEagerMountForHashLink(element)) {
 				void mountWhenVisible(element);
 			}
 		});

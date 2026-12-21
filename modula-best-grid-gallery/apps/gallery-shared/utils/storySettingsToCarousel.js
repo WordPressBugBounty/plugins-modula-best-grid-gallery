@@ -1,5 +1,5 @@
 /**
- * Fancyapps Carousel options for the “story” layout (single full-bleed slides, no dots/arrows).
+ * Carousel options for the “story” layout (single full-bleed slides, no dots/arrows).
  *
  * @package
  */

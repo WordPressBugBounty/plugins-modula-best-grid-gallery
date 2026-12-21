@@ -74,7 +74,8 @@ class Shortcode {
 	 * @return string Gallery HTML.
 	 */
 	public function render( $atts ) {
-		$atts = $this->parse_attributes( $atts );
+		$given_atts = is_array( $atts ) ? $atts : array();
+		$atts       = $this->parse_attributes( $given_atts );
 
 		$gallery_id = $this->validate_gallery_id( $atts['id'] );
 		if ( ! $gallery_id ) {
@@ -103,7 +104,7 @@ class Shortcode {
 			return \Modula_Helper::visitor_shortcode_unavailable_message( $gallery );
 		}
 
-		$settings = $this->get_gallery_settings( $gallery_id, $atts['align'] );
+		$settings = $this->get_gallery_settings( $gallery_id, $atts['align'], true, $given_atts );
 		if ( empty( $settings ) ) {
 			\Modula_Debug_Log::log_failure(
 				\Modula_Debug_Log::CHANNEL_SHORTCODE_BOOTSTRAP,
@@ -115,7 +116,6 @@ class Shortcode {
 			);
 			return esc_html__( 'Gallery not found.', 'modula-best-grid-gallery' );
 		}
-
 		$pre_output = $this->check_pre_output_filter( $settings['flat'], $gallery );
 		if ( false !== $pre_output ) {
 			return $pre_output;
@@ -151,22 +151,25 @@ class Shortcode {
 		$this->enqueue_content_block_google_fonts_for_images( $images );
 		\Modula_Frontend_Adapter::prime_embedded_content_block_assets( $images );
 
-		$gallery_data    = $this->build_gallery_data( $gallery_id, $settings, $images, 'public', $shuffle_seed );
+		$gallery_data    = $this->build_gallery_data( $gallery_id, $settings, $images, 'public', $shuffle_seed, $given_atts );
 		$images_for_html = $images;
-		if (
-			! empty( $gallery_data['metadata']['catalogPaged'] )
-			&& \Modula\V2\Modern_Gallery::is_pagination_mode_enabled( $settings['flat'] )
-		) {
-			$images_for_html = $this->slice_images_for_first_page(
-				$images,
-				$gallery_data['pagination']['perPage'] ?? 12
-			);
+		if ( ! empty( $gallery_data['metadata']['catalogPaged'] ) && is_array( $images ) ) {
+			// Pro sent the first page: the markup holds as many images as the payload.
+			$images_for_html = array_slice( array_values( $images ), 0, count( $gallery_data['items'] ) );
 		}
 
 		return $this->render_output( $gallery_id, $settings, $gallery_data, $images_for_html );
 	}
 
-	private function parse_attributes( $atts ) {
+	/**
+	 * Shortcode attributes with their defaults. Others, such as Pro's
+	 * `default_active_filter`, reach the catalog step as the embed gave them
+	 * (`shortcodeAtts`).
+	 *
+	 * @param array<string, mixed> $atts Shortcode attributes as given.
+	 * @return array{id: mixed, align: mixed}
+	 */
+	private function parse_attributes( array $atts ) {
 		return wp_parse_args(
 			$atts,
 			array(
@@ -224,12 +227,21 @@ class Shortcode {
 	 * @param int    $gallery_id      Gallery ID.
 	 * @param string $align           Alignment attribute.
 	 * @param bool   $repair_settings Whether reading may repair the stored settings (a write).
+	 * @param array  $shortcode_atts  Shortcode attributes as the embed gave them, for the legacy
+	 *                                modula_backwards_compatibility_front filter (Pro reads
+	 *                                default_active_filter there). Empty outside a shortcode.
 	 * @return array{grouped: array, flat: array, type: string, align: string, gallery_id: string}
 	 */
-	private function get_gallery_settings( $gallery_id, $align, $repair_settings = true ) {
+	private function get_gallery_settings( $gallery_id, $align, $repair_settings = true, array $shortcode_atts = array() ) {
 		$grouped = \Modula\V2\Meta_Sync::get_settings_v2( $gallery_id, $repair_settings );
 
+		/*
+		 * Every payload route reads its settings here, so this is where stored values of settings
+		 * nobody registered (a moved feature without Pro) are left out, before anything is derived
+		 * from them (ADR 0062, part 1).
+		 */
 		if ( \Modula\V2\Meta_Sync::settings_v2_is_usable( $grouped ) ) {
+			$grouped = \Modula\V2\Settings\Registry::registered_only( $grouped );
 			\Modula\V2\Settings\Adapter::enrich_video_media_urls( $grouped );
 			$flat = \Modula\V2\Settings\Adapter::to_flat( $grouped );
 			$flat = $this->normalize_flat( $flat, $gallery_id, $align );
@@ -243,12 +255,14 @@ class Shortcode {
 			);
 		}
 
+		// Classic meta is reduced as flat settings: the flat copy is not rebuilt from the grouped one, which would lose unmapped keys.
 		$raw     = apply_filters(
 			'modula_backwards_compatibility_front',
-			get_post_meta( $gallery_id, 'modula-settings', true )
+			get_post_meta( $gallery_id, 'modula-settings', true ),
+			$shortcode_atts
 		);
-		$flat    = $this->normalize_flat( is_array( $raw ) ? $raw : array(), $gallery_id, $align );
-		$grouped = \Modula\V2\Settings\Adapter::to_grouped( $flat, array( 'legacy_import' => true ) );
+		$flat    = \Modula\V2\Settings\Registry::registered_only_flat( $this->normalize_flat( is_array( $raw ) ? $raw : array(), $gallery_id, $align ) );
+		$grouped = \Modula\V2\Settings\Registry::registered_only( \Modula\V2\Settings\Adapter::to_grouped( $flat, array( 'legacy_import' => true ) ) );
 
 		return array(
 			'grouped'    => $grouped,
@@ -287,7 +301,7 @@ class Shortcode {
 		$pre_gallery_html = apply_filters( 'modula_pre_output_filter_check', false, $settings, $gallery );
 
 		if ( false !== $pre_gallery_html ) {
-			return apply_filters( 'modula_pre_output_filter', '', $settings, $gallery );
+			return Pre_Output_Html::sanitize( apply_filters( 'modula_pre_output_filter', '', $settings, $gallery ) );
 		}
 
 		return false;
@@ -311,13 +325,7 @@ class Shortcode {
 			$images = \Modula\V2\Meta_Sync::ensure_embedded_rows_in_gallery_images_list( $gallery_id, $images );
 		}
 
-		if ( ! is_array( $images ) ) {
-			$images = array();
-		}
-
-		if ( class_exists( '\Modula\Bound_Gallery\Bound_Gallery', false ) ) {
-			$images = \Modula\Bound_Gallery\Bound_Gallery::apply_derived_catalog( $gallery_id, $images );
-		}
+		$images = Gallery_Pipeline::item_rows( $images, $gallery_id, array( 'reader' => 'shortcode' ) );
 
 		if ( empty( $images ) ) {
 			return array();
@@ -493,76 +501,83 @@ class Shortcode {
 		\Modula_Frontend_Adapter::enqueue_content_block_font_stylesheets_for_presets( $presets );
 	}
 
-	private function build_gallery_data( $gallery_id, $settings, $images, $context = 'public', $shuffle_seed = null ) {
+	/**
+	 * The page payload every route embeds or returns (shortcode, block, REST
+	 * bootstrap, editor preview).
+	 *
+	 * @param int                  $gallery_id     Gallery post ID.
+	 * @param array                $settings       Settings bag from get_gallery_settings().
+	 * @param array<int, mixed>    $images         The gallery's rows, in display order.
+	 * @param string               $context        `public` or `settings_editor`.
+	 * @param int|null             $shuffle_seed   Shuffle seed of this render, if any.
+	 * @param array<string, mixed> $shortcode_atts The embed's attributes as given (Pro's filters read
+	 *                                             `default_active_filter`); empty outside a shortcode.
+	 * @return array<string, mixed>
+	 */
+	private function build_gallery_data( $gallery_id, $settings, $images, $context = 'public', $shuffle_seed = null, array $shortcode_atts = array() ) {
 		$context        = is_string( $context ) ? $context : 'public';
 		$editor_preview = ( 'settings_editor' === $context );
 
 		$flat    = $settings['flat'];
 		$grouped = $settings['grouped'];
-		if ( ! $editor_preview && ! current_user_can( 'edit_post', $gallery_id ) ) {
+		// By capability alone: the editor preview context is the caller's word, not a permission.
+		// The settings nobody registered are already out (get_gallery_settings()); this is the credential rule.
+		if ( ! current_user_can( 'edit_post', $gallery_id ) ) {
 			$grouped = \Modula\V2\Rest\Settings_Controller::redact_settings_for_public( $grouped );
 		}
 		$type         = $settings['type'];
-		$total_images = is_array( $images ) ? count( $images ) : 0;
-
-		$server_catalog = \Modula\V2\Modern_Gallery::gallery_needs_server_item_catalog(
-			absint( $gallery_id ),
-			$total_images,
-			$flat
-		);
-
-		$effective_catalog = $server_catalog && ! $editor_preview;
-
-		$pagination_cfg = $this->build_pagination_config( $grouped, $flat, $total_images, $effective_catalog );
-		$filtering_cfg  = $this->build_filtering_config(
-			$grouped,
-			$effective_catalog,
-			is_array( $images ) ? $images : array(),
-			\Modula\V2\Modern_Gallery::is_pagination_mode_enabled( $flat )
-		);
-
+		$all_rows     = is_array( $images ) ? array_values( $images ) : array();
 		$skips_chrome = \Modula\V2\Modern_Gallery::is_type_without_filter_pagination_chrome( (string) $type );
+
+		/*
+		 * The catalog step Pro's filters and pagination hook into (Gallery_Pipeline, ADR 0062
+		 * part 4): the whole catalog, so a filter narrows the gallery and counts its tags over
+		 * every image, and pagination slices the first page. Both are Pro's (paid-code-to-pro
+		 * 36, 37): without Pro no filter bar shows and every image is sent and shown.
+		 */
+		$catalog = Gallery_Pipeline::catalog(
+			$all_rows,
+			array(
+				'galleryId'     => absint( $gallery_id ),
+				'settings'      => $grouped,
+				'activeFilters' => array(),
+				'page'          => 1,
+				'context'       => $context,
+				'shortcodeAtts' => $shortcode_atts,
+			)
+		);
+
+		$row_count      = count( $catalog['rows'] );
+		$filtering_cfg  = self::catalog_payload_part( $catalog, 'filtering', self::no_filtering() );
+		$pagination_cfg = self::catalog_payload_part( $catalog, 'pagination', self::no_pagination( $row_count ) );
+		// The type and editor rules below decide the filter bar and the pages after the hook.
+		unset( $catalog['payload']['filtering'], $catalog['payload']['pagination'] );
 
 		if ( $editor_preview ) {
 			$filtering_cfg['activeFilters'] = array();
 		}
 
+		if ( $editor_preview || $skips_chrome ) {
+			$pagination_cfg = self::no_pagination( $row_count );
+			unset( $catalog['payload']['catalogApi'] );
+		}
+
 		if ( ! $editor_preview && $skips_chrome ) {
-			$filtering_cfg['enabled']       = false;
-			$filtering_cfg['type']          = 'client';
-			$filtering_cfg['activeFilters'] = array();
-
-			$pagination_cfg['enabled']     = false;
-			$pagination_cfg['type']        = 'client';
-			$pagination_cfg['mode']        = 'page';
-			$pagination_cfg['currentPage'] = 1;
-			$pagination_cfg['totalPages']  = 1;
-			$pagination_cfg['totalItems']  = $total_images;
-			$effective_catalog             = false;
+			$filtering_cfg = self::no_filtering();
 		}
 
-		$images_for_items   = $images;
-		$pagination_mode_on = $skips_chrome
-			? false
-			: \Modula\V2\Modern_Gallery::is_pagination_mode_enabled( $flat );
-		if ( $effective_catalog && $pagination_mode_on && is_array( $images ) ) {
-			// Use the same catalog matcher as later REST filter actions, before paging.
-			$images_for_items = \Modula\V2\Images\Catalog_Service::apply_filters_to_rows( $images, $filtering_cfg['activeFilters'] );
-			$pagination_cfg   = $this->build_pagination_config( $grouped, $flat, count( $images_for_items ), true );
-			$images_for_items = $this->slice_images_for_first_page( $images_for_items, $pagination_cfg['perPage'] ?? 12 );
-		}
-
-		$items = $this->build_converted_items_list( $gallery_id, $flat, $images_for_items, $images, $context );
+		$items = $this->build_converted_items_list( $gallery_id, $flat, $catalog['rows'], $images, $context );
 
 		$metadata = array(
 			'galleryId'              => $gallery_id,
 			'galleryTitle'           => $this->resolve_bootstrap_gallery_title( $gallery_id ),
 			'hoverCustomCursorUrl'   => $this->resolve_hover_custom_cursor_url( $flat, $grouped ),
 			'outputSchema'           => \Modula\V2\Modern_Gallery::OUTPUT_SCHEMA_VERSION,
-			'catalogPaged'           => $effective_catalog,
+			// Pro's pagination answers a later-pages route when it sent only the first page.
+			'catalogPaged'           => isset( $catalog['payload']['catalogApi'] ),
 			'imageSizeDimensions'    => \Modula_Helper::get_image_sizes( false ),
-			'zoomExtensionActive'    => \Modula\V2\Modern_Gallery::is_zoom_extension_active(),
 			'fallbackToDefaultTypes' => \Modula\V2\Modern_Gallery::fallback_to_default_types(),
+			'hoverPresets'           => $this->registered_hover_runtime( $grouped, $editor_preview ),
 			'blockAlign'             => is_string( $settings['align'] ?? null ) ? (string) $settings['align'] : '',
 		);
 		if ( ! $editor_preview && null !== $shuffle_seed && (int) $shuffle_seed > 0 ) {
@@ -585,45 +600,28 @@ class Shortcode {
 			),
 			'pagination'     => $pagination_cfg,
 			'filtering'      => $filtering_cfg,
+			// Visitor runtime modules the gallery needs; Pro adds their ids below.
+			'modules'        => array(),
 		);
 
 		if ( ! $editor_preview ) {
 			$gallery_data['shareButtons'] = \Modula_Helper::render_lightbox_share_template();
 		}
 
-		if ( $effective_catalog ) {
-			$gallery_data['catalogApi'] = array(
-				'itemsUrl' => rest_url( 'modula/v2/gallery/' . absint( $gallery_id ) . '/items' ),
-			);
-		}
+		$gallery_data = array_merge( $gallery_data, $catalog['payload'] );
 
-		$gallery_data = apply_filters( 'modula_modern_shortcode_data', $gallery_data, $flat, $gallery_id );
+		/*
+		 * The 4th argument (since paid-code-to-pro 23): `public` or `settings_editor`, so a
+		 * Pro module can be listed for every editor preview. Callbacks taking 3 ignore it.
+		 */
+		$gallery_data            = apply_filters( 'modula_modern_shortcode_data', $gallery_data, $flat, $gallery_id, $context );
+		$gallery_data['modules'] = Gallery_Pipeline::module_ids( $gallery_data['modules'] ?? array() );
 
 		if ( ! $editor_preview ) {
 			return $gallery_data;
 		}
 
 		return $this->apply_editor_preview_bootstrap( $gallery_data, $gallery_id, $type );
-	}
-
-	/**
-	 * First-page slice for server-catalog HTML / bootstrap items.
-	 *
-	 * @param array<int, mixed> $images   Full gallery rows.
-	 * @param int               $per_page Items per page.
-	 * @return array<int, mixed>
-	 */
-	private function slice_images_for_first_page( $images, $per_page ) {
-		if ( ! is_array( $images ) ) {
-			return array();
-		}
-
-		$per = (int) $per_page;
-		if ( $per < 1 ) {
-			$per = 12;
-		}
-
-		return array_slice( $images, 0, $per );
 	}
 
 	/**
@@ -655,7 +653,7 @@ class Shortcode {
 		$gallery_data['metadata']['catalogPaged']   = false;
 		$gallery_data['metadata']['displayContext'] = 'settings-editor-preview';
 		/*
-		 * Story: never rely on Fancyapps Carousel in the settings-editor preview bootstrap.
+		 * Story: never rely on the carousel in the settings-editor preview bootstrap.
 		 * Carousel init reparents DOM and breaks React-controlled admin toolbars; the app
 		 * renders a static slide stack instead (see StoryLayout staticStoryLayout branch).
 		 */
@@ -683,17 +681,13 @@ class Shortcode {
 	}
 
 	/**
-	 * The gallery's raw `modula-images` rows (a bound gallery's derived rows when bound).
+	 * The gallery's `modula-images` rows as its readers see them (Gallery_Pipeline::item_rows()).
 	 *
 	 * @param int $gallery_id Gallery post ID.
 	 * @return array<int, mixed>
 	 */
 	private function get_canonical_modula_rows( $gallery_id ) {
-		$canonical_rows = class_exists( '\Modula\Bound_Gallery\Bound_Gallery', false )
-			? \Modula\Bound_Gallery\Bound_Gallery::get_image_rows( $gallery_id )
-			: get_post_meta( $gallery_id, 'modula-images', true );
-
-		return is_array( $canonical_rows ) ? $canonical_rows : array();
+		return Gallery_Pipeline::item_rows( get_post_meta( $gallery_id, 'modula-images', true ), $gallery_id, array( 'reader' => 'canonical' ) );
 	}
 
 	/**
@@ -788,7 +782,8 @@ class Shortcode {
 	 * @param int                              $gallery_id Gallery post ID.
 	 * @param array<int, array<string, mixed>> $rows       Gallery rows, in order.
 	 * @param string                           $type       The editor's working layout type; '' keeps the stored one.
-	 * @return array<int, array<string, mixed>|null> One item per row, same keys; null for a row the editor cannot show.
+	 * @return array<int, array<string, mixed>|null> One item per row, same keys. An attachment row the editor
+	 *         cannot show is the row flagged `unavailable`; any other such row is null.
 	 */
 	public function build_settings_editor_items( $gallery_id, array $rows, $type = '' ) {
 		$settings = $this->get_gallery_settings( $gallery_id, '', false );
@@ -800,7 +795,7 @@ class Shortcode {
 
 		$items = array();
 		foreach ( $rows as $index => $row ) {
-			// One row at a time: the converter drops rows it cannot show, which would shift the list.
+			// One row at a time: the converter drops rows it cannot show (other than attachment rows), which would shift the list.
 			$converted       = $this->build_converted_items_list( $gallery_id, $flat, array( $row ), $rows, 'settings_editor' );
 			$items[ $index ] = isset( $converted[0] ) && is_array( $converted[0] ) ? $converted[0] : null;
 		}
@@ -816,14 +811,18 @@ class Shortcode {
 	private function build_converted_items_list( $gallery_id, array $flat, array $rows_to_convert, array $full_images, $context = 'public' ) {
 		$flat                           = \Modula\V2\Motion\Motion_Settings::with_played_hover_builder( $flat );
 		$flat['modula_display_context'] = $context;
-		$skip_image_guardian = is_string( $context ) && 'settings_editor' === $context;
-		$items               = array();
+		$skip_image_guardian            = is_string( $context ) && 'settings_editor' === $context;
+		$items                          = array();
 
 		if ( $skip_image_guardian ) {
 			add_filter( 'modula_apply_image_guardian_item_data', '__return_false' );
 		}
 
 		foreach ( $rows_to_convert as $image ) {
+			// Visitor items leave out item fields nobody registered; the editor keeps them, as it saves its rows back.
+			if ( is_array( $image ) && 'public' === $context ) {
+				$image = \Modula\V2\Settings\Registry::registered_item( $image );
+			}
 			if ( is_array( $image ) && \Modula\V2\Images\Adapter::is_embedded_gallery_item( $image ) ) {
 				$embedded = \Modula_Frontend_Adapter::convert_embedded_gallery_item_for_json( $image, $flat, $context );
 				if ( empty( $embedded ) || ! is_array( $embedded ) ) {
@@ -836,40 +835,112 @@ class Shortcode {
 				continue;
 			}
 
-			if ( ! $this->is_valid_image( $image ) ) {
-				continue;
+			$converted_item = $this->convert_image_row( $gallery_id, $flat, $image, $full_images, $context );
+			if ( null === $converted_item && 'settings_editor' === $context ) {
+				// The editor keeps a row it cannot show, so a save does not erase it.
+				$converted_item = $this->unavailable_editor_item( $image );
 			}
-
-			$image     = apply_filters( 'modula_shortcode_image_data', $image, $flat );
-			$item_data = $this->item_processor->process( $image, $flat, $gallery_id, $full_images );
-			$item_data = apply_filters( 'modula_shortcode_item_data', $item_data, $image, $flat, $full_images );
-
-			if ( 'public' === $context && is_array( $item_data ) ) {
-				/**
-				 * V2 bootstrap: same licensing ld+json hook surface as legacy per-item render.
-				 *
-				 * @hook modula_v2_shortcode_after_item
-				 */
-				do_action( 'modula_v2_shortcode_after_item', $flat, $item_data );
-			}
-
-			$converted_item = \Modula_Frontend_Adapter::convert_item_from_item_data( $item_data, $image, $flat, $full_images );
-			if ( ! $converted_item ) {
+			if ( null === $converted_item ) {
 				continue;
 			}
 
 			$items[] = $converted_item;
-			if ( isset( $image['freeformId'] ) ) {
-				$items[ count( $items ) - 1 ]['freeformId'] = $image['freeformId'];
-			}
 		}
 
 		if ( $skip_image_guardian ) {
 			remove_filter( 'modula_apply_image_guardian_item_data', '__return_false' );
 			$items = $this->apply_settings_editor_media_cache_bust( $items, $flat );
+			$items = $this->add_on_storage_flags( $items );
 		}
 
 		return $this->with_full_image_size( $items, $flat, $context );
+	}
+
+	/**
+	 * One image row as a frontend item, through the item filters and processor.
+	 *
+	 * @param int                              $gallery_id  Gallery post ID.
+	 * @param array<string, mixed>             $flat        Flat settings with the display context.
+	 * @param mixed                            $image       Stored row.
+	 * @param array<int, array<string, mixed>> $full_images Full gallery rows for filters/hooks context.
+	 * @param string                           $context     `public` or `settings_editor`.
+	 * @return array<string, mixed>|null Null when the row cannot be shown (no attachment, no file URL).
+	 */
+	private function convert_image_row( $gallery_id, array $flat, $image, array $full_images, $context ) {
+		if ( ! $this->is_valid_image( $image ) ) {
+			return null;
+		}
+
+		$image     = apply_filters( 'modula_shortcode_image_data', $image, $flat );
+		$item_data = $this->item_processor->process( $image, $flat, $gallery_id, $full_images );
+		$item_data = apply_filters( 'modula_shortcode_item_data', $item_data, $image, $flat, $full_images );
+
+		if ( 'public' === $context && is_array( $item_data ) ) {
+			/**
+			 * V2 bootstrap: same licensing ld+json hook surface as legacy per-item render.
+			 *
+			 * @hook modula_v2_shortcode_after_item
+			 */
+			do_action( 'modula_v2_shortcode_after_item', $flat, $item_data );
+		}
+
+		$converted_item = \Modula_Frontend_Adapter::convert_item_from_item_data( $item_data, $image, $flat, $full_images );
+		if ( ! $converted_item ) {
+			return null;
+		}
+
+		if ( isset( $image['freeformId'] ) ) {
+			$converted_item['freeformId'] = $image['freeformId'];
+		}
+		return $converted_item;
+	}
+
+	/**
+	 * The settings editor's item for an attachment row it cannot show (the
+	 * attachment was deleted, is no image any more, or has no file URL): the
+	 * stored row as it is, flagged `unavailable` (bootstrap-only, stripped
+	 * before persistence), so the editor shows it as unavailable and a save
+	 * stores the row unchanged. Visitor items leave such a row out.
+	 *
+	 * @param mixed $image Stored row.
+	 * @return array<string, mixed>|null Null for a row without an attachment id (a video row, a malformed row).
+	 */
+	private function unavailable_editor_item( $image ) {
+		$is_attachment_row = is_array( $image )
+			&& isset( $image['id'] )
+			&& is_numeric( $image['id'] )
+			&& absint( $image['id'] ) > 0
+			&& ! \Modula\V2\Images\Adapter::is_video_template_row( $image );
+		if ( ! $is_attachment_row ) {
+			return null;
+		}
+
+		$image['unavailable'] = true;
+		return $image;
+	}
+
+	/**
+	 * Flag the settings editor's items whose attachment file is on storage
+	 * (`onStorage`, bootstrap-only, stripped before persistence). The editor
+	 * notes what such images do not get (Modula crops, download, URL
+	 * protection, EXIF); only flagged items carry the key.
+	 *
+	 * @param array<int, mixed> $items Bootstrap items.
+	 * @return array<int, mixed>
+	 */
+	private function add_on_storage_flags( array $items ) {
+		if ( ! class_exists( 'Modula_Storage_Image', false ) ) {
+			return $items;
+		}
+
+		foreach ( $items as $index => $item ) {
+			$attachment_id = is_array( $item ) && empty( $item['unavailable'] ) && isset( $item['id'] ) && is_numeric( $item['id'] ) ? absint( $item['id'] ) : 0;
+			if ( $attachment_id > 0 && \Modula_Storage_Image::is_on_storage( $attachment_id ) ) {
+				$items[ $index ]['onStorage'] = true;
+			}
+		}
+
+		return $items;
 	}
 
 	/**
@@ -975,7 +1046,9 @@ class Shortcode {
 	 * The canvas preview places the mark in this frame, then maps it onto the
 	 * served size, as WordPress derives every size from the burned original.
 	 * The metadata holds the original's size unless WordPress scaled a big
-	 * upload (`original_image`); only then is the original's header read.
+	 * upload (`original_image`); only then is the original's header read. An
+	 * original that is not on this server (offloaded media) cannot be read: the
+	 * scaled full size stands in, as it has the same proportions.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 * @return array{width: int, height: int}|null Null when the size is unknown.
@@ -990,9 +1063,9 @@ class Shortcode {
 		$height = isset( $meta['height'] ) ? absint( $meta['height'] ) : 0;
 		if ( ! empty( $meta['original_image'] ) ) {
 			$original = wp_get_original_image_path( $attachment_id );
-			$size     = is_string( $original ) && '' !== $original ? wp_getimagesize( $original ) : false;
-			$width    = is_array( $size ) ? absint( $size[0] ) : 0;
-			$height   = is_array( $size ) ? absint( $size[1] ) : 0;
+			$size     = is_string( $original ) && file_exists( $original ) ? wp_getimagesize( $original ) : false;
+			$width    = is_array( $size ) ? absint( $size[0] ) : $width;
+			$height   = is_array( $size ) ? absint( $size[1] ) : $height;
 		}
 
 		if ( $width <= 0 || $height <= 0 ) {
@@ -1115,12 +1188,7 @@ class Shortcode {
 			return '';
 		}
 
-		$auto_draft = __( 'Auto Draft', 'default' ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- match core auto-draft title.
-		if ( $auto_draft === $title ) {
-			return '';
-		}
-
-		return $title;
+		return \Modula\V2\Gallery_Post::is_core_auto_draft_title( $title ) ? '' : $title;
 	}
 
 	/**
@@ -1162,6 +1230,27 @@ class Shortcode {
 	}
 
 	/**
+	 * The hover presets Pro registered that the gallery runtime may play, which
+	 * its compiled runtime JSON lacks (ticket 38): every one in the editor
+	 * preview, where the hover choice changes live; a visitor gallery only the
+	 * one it plays (its grouped settings are already reduced, so an
+	 * unregistered choice plays `auto`).
+	 *
+	 * @param array<string, mixed> $grouped        Grouped settings.
+	 * @param bool                 $editor_preview Settings editor preview.
+	 * @return array<string, array<string, mixed>> Animation_Catalog::registered_hover_runtime().
+	 */
+	private function registered_hover_runtime( array $grouped, $editor_preview ) {
+		if ( $editor_preview ) {
+			return \Modula\V2\Motion\Animation_Catalog::registered_hover_runtime();
+		}
+		$choice = $grouped['motion']['hover'] ?? '';
+		$type   = $grouped['general']['type'] ?? '';
+		$played = \Modula\V2\Motion\Motion_Settings::resolve( 'hover', is_string( $choice ) ? $choice : '', is_string( $type ) ? $type : '' );
+		return \Modula\V2\Motion\Animation_Catalog::registered_hover_runtime( $played );
+	}
+
+	/**
 	 * Licensing catalog + author/company for the React gallery bootstrap.
 	 *
 	 * Gallery flat `image_licensing_author` / `image_licensing_company` override
@@ -1196,239 +1285,64 @@ class Shortcode {
 		$gallery_company = isset( $flat['image_licensing_company'] ) ? trim( (string) $flat['image_licensing_company'] ) : '';
 
 		return array(
-			'licensingGlobal'               => array(
+			'licensingGlobal' => array(
 				'author'  => '' !== $gallery_author ? $gallery_author : $global_author,
 				'company' => '' !== $gallery_company ? $gallery_company : $global_company,
 			),
-			'licenseCatalog'                => $public_catalog,
-			'imageLicensingExtensionActive' => $this->is_image_licensing_extension_active(),
+			'licenseCatalog'  => $public_catalog,
+			// The box under the gallery without the extension, as on classic galleries.
+			'siteLicense'     => class_exists( 'Modula_Licensing' ) ? \Modula_Licensing::site_license_under_galleries() : '',
 		);
 	}
 
 	/**
-	 * Whether the Image Licensing Pro extension is active.
+	 * A part of the payload the catalog step answered, over Lite's own: the
+	 * keys Pro gives replace Lite's, the rest stay.
 	 *
-	 * @return bool
+	 * @param array<string, mixed> $catalog  The catalog step's answer.
+	 * @param string               $key      `filtering` or `pagination`.
+	 * @param array<string, mixed> $fallback Lite's own part.
+	 * @return array<string, mixed>
 	 */
-	private function is_image_licensing_extension_active() {
-		if ( ! class_exists( 'Modula_Extensions_Base' ) ) {
-			return false;
-		}
-		$extensions = \Modula_Extensions_Base::get_instance();
-		if ( ! method_exists( $extensions, 'extension_enabled' ) ) {
-			return false;
-		}
-		return (bool) $extensions->extension_enabled( 'modula-image-licensing' );
+	private static function catalog_payload_part( array $catalog, $key, array $fallback ) {
+		$given = $catalog['payload'][ $key ] ?? null;
+		return is_array( $given ) ? array_merge( $fallback, $given ) : $fallback;
 	}
 
 	/**
-	 * Pagination block for JSON bootstrap (client vs server).
+	 * The payload's `pagination` when the gallery is not paged: one page of
+	 * every row. Lite's own, and what Pro's answer at the catalog step is
+	 * completed with (paid-code-to-pro 37); the visitor store reads its shape.
 	 *
-	 * @param array<string, mixed> $grouped         Grouped v2 settings.
-	 * @param array<string, mixed> $flat              Flat settings.
-	 * @param int                  $total_images      Count after load (before Pro slice skip).
-	 * @param bool                 $server_catalog    Server-side pages active.
-	 * @return array<string, mixed>
+	 * @param int $row_count The rows the payload carries.
+	 * @return array{enabled: bool, mode: string, type: string, perPage: int, currentPage: int, totalItems: int, totalPages: int}
 	 */
-	private function build_pagination_config( array $grouped, array $flat, $total_images, $server_catalog ) {
-		$pg = isset( $grouped['pagination'] ) && is_array( $grouped['pagination'] ) ? $grouped['pagination'] : array();
-
-		$per_page = \Modula\V2\Modern_Gallery::resolve_per_page_from_flat( $flat );
-		if ( $per_page <= 0 ) {
-			$per_page = 12;
-		}
-
-		$enabled = \Modula\V2\Modern_Gallery::is_pagination_mode_enabled( $flat );
-
-		$type = '';
-		if ( isset( $grouped['general']['type'] ) && is_string( $grouped['general']['type'] ) ) {
-			$type = $grouped['general']['type'];
-		} elseif ( isset( $flat['type'] ) ) {
-			$type = (string) $flat['type'];
-		}
-
-		$mode = $this->resolve_pagination_mode( $enabled, $type, $pg, $grouped, $flat );
-		$type = ( $server_catalog && $enabled ) ? 'server' : 'client';
-
-		$total_pages = ( $enabled && $per_page > 0 ) ? (int) ceil( $total_images / $per_page ) : 1;
-		if ( $total_pages < 1 ) {
-			$total_pages = 1;
-		}
-
+	private static function no_pagination( $row_count ) {
 		return array(
-			'enabled'     => $enabled,
-			'mode'        => $mode,
-			'type'        => $type,
-			'perPage'     => $per_page,
+			'enabled'     => false,
+			'mode'        => 'page',
+			'type'        => 'client',
+			'perPage'     => max( 1, (int) $row_count ),
 			'currentPage' => 1,
-			'totalItems'  => $total_images,
-			'totalPages'  => $total_pages,
+			'totalItems'  => (int) $row_count,
+			'totalPages'  => 1,
 		);
 	}
 
 	/**
-	 * Resolve pagination UI mode: page | infinite-scroll | load-more.
+	 * The payload's `filtering` when no filter bar shows: Lite's own, and what
+	 * Pro's answer at the catalog step is completed with (paid-code-to-pro 36).
 	 *
-	 * @param bool                 $enabled Pagination enabled.
-	 * @param string               $type    Gallery type slug.
-	 * @param array<string, mixed> $pg      Grouped pagination settings.
-	 * @param array<string, mixed> $grouped Grouped v2 settings.
-	 * @param array<string, mixed> $flat    Flat settings.
-	 * @return string
+	 * @return array{enabled: bool, type: string, activeFilters: array, availableFilters: array, usageCounts: array, filterableImageCount: int}
 	 */
-	private function resolve_pagination_mode( $enabled, $type, array $pg, array $grouped, array $flat ) {
-		if ( ! $enabled ) {
-			return 'page';
-		}
-
-		if (
-			$this->is_infinite_scroll_allowed_for_type( $type, $grouped, $flat )
-			&& $this->is_truthy_setting( $pg['enableInfiniteScroll'] ?? null )
-		) {
-			return 'infinite-scroll';
-		}
-
-		if ( $this->is_truthy_setting( $pg['enableLoadMore'] ?? null ) ) {
-			return 'load-more';
-		}
-
-		return 'page';
-	}
-
-	/**
-	 * Whether infinite scroll is allowed for this gallery type. Every type that
-	 * grows with appended items allows it (Bento included); only fixed-height
-	 * packery layouts refuse it. Mirrors isInfiniteScrollSupportedForGalleryType()
-	 * in galleryLayoutEditorSupport.js.
-	 *
-	 * @param string               $type    Gallery type slug.
-	 * @param array<string, mixed> $grouped Grouped v2 settings.
-	 * @param array<string, mixed> $flat    Flat settings.
-	 * @return bool
-	 */
-	private function is_infinite_scroll_allowed_for_type( $type, array $grouped, array $flat ) {
-		if ( 'creative-gallery' === $type ) {
-			return $this->is_creative_mosaic_engine( $grouped, $flat );
-		}
-
-		if ( 'polaroid' !== $type ) {
-			return true;
-		}
-
-		return $this->is_polaroid_uniform_size_on( $grouped, $flat );
-	}
-
-	/**
-	 * Creative on the Mosaic engine flows rows and can append; Classic tiles
-	 * (the schema default, so a missing key) is a fixed-height canvas and cannot.
-	 * Mirrors isInfiniteScrollSupportedForGalleryType() in galleryLayoutEditorSupport.js.
-	 *
-	 * @param array<string, mixed> $grouped Grouped v2 settings.
-	 * @param array<string, mixed> $flat    Flat settings.
-	 * @return bool
-	 */
-	private function is_creative_mosaic_engine( array $grouped, array $flat ) {
-		$engine = null;
-		if ( isset( $grouped['general']['creativeEngine'] ) ) {
-			$engine = $grouped['general']['creativeEngine'];
-		} elseif ( isset( $flat['creative_engine'] ) ) {
-			$engine = $flat['creative_engine'];
-		}
-
-		return 'mosaic' === $engine;
-	}
-
-	/**
-	 * Polaroid uniform size defaults on; explicit off disables infinite scroll.
-	 *
-	 * @param array<string, mixed> $grouped Grouped v2 settings.
-	 * @param array<string, mixed> $flat    Flat settings.
-	 * @return bool
-	 */
-	private function is_polaroid_uniform_size_on( array $grouped, array $flat ) {
-		$polaroid_uniform = null;
-		if ( isset( $grouped['polaroid']['uniformSize'] ) ) {
-			$polaroid_uniform = $grouped['polaroid']['uniformSize'];
-		} elseif ( isset( $flat['polaroid_uniform_size'] ) ) {
-			$polaroid_uniform = $flat['polaroid_uniform_size'];
-		}
-
-		return ! (
-			false === $polaroid_uniform
-			|| 0 === $polaroid_uniform
-			|| '0' === $polaroid_uniform
-		);
-	}
-
-	/**
-	 * Truthy check for mixed schema flags (bool|int|string).
-	 *
-	 * @param mixed $value Setting value.
-	 * @return bool
-	 */
-	private function is_truthy_setting( $value ) {
-		return true === $value || 1 === $value || '1' === $value;
-	}
-
-	/**
-	 * Filtering config; server mode when catalog is paged and visitor pagination is on.
-	 * Always embeds full-catalog usage counts so the filter bar is not capped at perPage.
-	 *
-	 * @param array<string, mixed>             $grouped            Grouped settings.
-	 * @param bool                             $server_catalog     Whether bootstrap uses server pages.
-	 * @param array<int, array<string, mixed>> $images             Full gallery rows (pre-slice).
-	 * @param bool                             $pagination_mode_on Whether visitor pagination is enabled.
-	 * @return array<string, mixed>
-	 */
-	private function build_filtering_config( array $grouped, $server_catalog, array $images = array(), $pagination_mode_on = false ) {
-		$fg    = isset( $grouped['filters'] ) && is_array( $grouped['filters'] ) ? $grouped['filters'] : array();
-		$names = isset( $fg['filters'] ) && is_array( $fg['filters'] ) ? $fg['filters'] : array();
-
-		$available = array();
-		foreach ( $names as $name ) {
-			if ( ! is_string( $name ) ) {
-				continue;
-			}
-			$name = trim( $name );
-			if ( '' === $name ) {
-				continue;
-			}
-			$available[] = array(
-				'key'   => 'category',
-				'label' => $name,
-				'value' => $name,
-			);
-		}
-
-		$enabled = count( $available ) > 0;
-		if ( array_key_exists( 'showFilterBar', $fg ) ) {
-			$show    = $fg['showFilterBar'];
-			$show_on = ( true === $show || 1 === $show || '1' === (string) $show );
-			$enabled = $enabled && $show_on;
-		}
-		// Server filter fetches only when the grid is page-limited; with pagination off the
-		// bootstrap embeds the full list (or filter apply uses `all`), so prefer client when off.
-		$type = ( $enabled && $server_catalog && $pagination_mode_on ) ? 'server' : 'client';
-
-		$active  = array();
-		$default = isset( $fg['defaultActiveFilter'] ) && is_string( $fg['defaultActiveFilter'] ) ? trim( $fg['defaultActiveFilter'] ) : '';
-		if ( $enabled && '' !== $default && 0 !== strcasecmp( $default, 'All' ) ) {
-			foreach ( $available as $entry ) {
-				if ( 0 === strcasecmp( $entry['value'], $default ) ) {
-					$active[] = array( 'key' => $entry['key'], 'value' => $entry['value'] );
-					break;
-				}
-			}
-		}
-		$stats = \Modula\V2\Images\Catalog_Service::build_filter_usage_stats( $images );
-
+	private static function no_filtering() {
 		return array(
-			'enabled'              => $enabled,
-			'type'                 => $type,
-			'activeFilters'        => $active,
-			'availableFilters'     => $available,
-			'usageCounts'          => $stats['usageCounts'],
-			'filterableImageCount' => $stats['filterableImageCount'],
+			'enabled'              => false,
+			'type'                 => 'client',
+			'activeFilters'        => array(),
+			'availableFilters'     => array(),
+			'usageCounts'          => array(),
+			'filterableImageCount' => 0,
 		);
 	}
 
@@ -1570,19 +1484,35 @@ class Shortcode {
 		return $data;
 	}
 
+	/**
+	 * Tiles the layout shows when it mounts: the bootstrap's items (Pro's
+	 * pagination sends only the first page). A default active filter with
+	 * client-side filtering can show fewer; the bootstrap does not say how many.
+	 *
+	 * @param array<string, mixed> $gallery_data Bootstrap payload.
+	 * @return int
+	 */
+	private function count_tiles_at_mount( array $gallery_data ): int {
+		return isset( $gallery_data['items'] ) && is_array( $gallery_data['items'] ) ? count( $gallery_data['items'] ) : 0;
+	}
+
 	private function render_output( $gallery_id, $settings, $gallery_data, $images ) {
-		$classes         = $this->get_container_classes(
+		$grouped = isset( $settings['grouped'] ) && is_array( $settings['grouped'] ) ? $settings['grouped'] : array();
+		$classes = $this->get_container_classes(
 			$settings['align'],
 			isset( $settings['flat'] ) && is_array( $settings['flat'] ) ? $settings['flat'] : array(),
-			isset( $settings['grouped'] ) && is_array( $settings['grouped'] ) ? $settings['grouped'] : array()
+			$grouped
 		);
-		$shell_declarations = $this->gallery_hover_dim_style_value( $settings['flat'] );
-		// Parallax's viewfinder is viewport-height even before its lazy layout mounts.
-		// Reserve that space in the HTML so loading the detector/CSS cannot move
-		// the content below the gallery. Keep other layouts' sizing unchanged.
-		if ( 'parallax-masonry' === ( $settings['grouped']['general']['type'] ?? '' ) ) {
-			$shell_declarations .= ';min-height:max(400px,100vh)';
-		}
+		// The shell reserves the mounted layout's height where its type can know it,
+		// so mounting the gallery does not move the content below it.
+		$height_reserve = Shell_Height_Reserve::for_shell(
+			'modula-' . $gallery_id,
+			$grouped,
+			$this->count_tiles_at_mount( is_array( $gallery_data ) ? $gallery_data : array() ),
+			// Read-only: `modula_uniform_mode` only picks a cell sizing mode, as the layout does from the same URL.
+			$_GET // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		);
+		$shell_declarations = $this->gallery_hover_dim_style_value( $settings['flat'] ) . ';' . $height_reserve['declarations'];
 
 		ob_start();
 
@@ -1592,6 +1522,7 @@ class Shortcode {
 		<noscript>
 			<style>
 				.modula.modula-gallery{opacity:1!important;visibility:visible!important}
+				.modula.modula-gallery.modula-gallery-modern::before{content:none!important}
 				.modula.modula-gallery:not(.modula-gallery-initialized) .modula-items,
 				.modula.modula-gallery:not(.modula-gallery-initialized) .filters,
 				.modula.modula-gallery:not(.modula-gallery-initialized) .modula-pagination,
@@ -1607,6 +1538,10 @@ class Shortcode {
 		// plugins' output). A callback whose output the React tree draws itself (such as Pro's gallery
 		// title and Download all) skips Beta, by the 'beta' display context these pass or by its own check.
 		do_action( 'modula_shortcode_before_items', $settings['flat'], null, $images, 'beta' );
+		if ( '' !== $height_reserve['css'] ) {
+			// Built by Shell_Height_Reserve from numbers and fixed tokens only; no stored text reaches it.
+			echo '<style>' . $height_reserve['css'] . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 		?>
 		<div id="modula-<?php echo esc_attr( $gallery_id ); ?>" class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>" style="<?php echo esc_attr( $shell_style ); ?>" data-modula-lazy-load="<?php echo false === ( $settings['grouped']['performance']['lazyLoad'] ?? true ) ? '0' : '1'; ?>">
 			<div class="modula-items">
@@ -1719,9 +1654,9 @@ class Shortcode {
 							<div class="modula-embedded-block__description"><?php echo wp_kses_post( wpautop( $desc ) ); ?></div>
 						<?php endif; ?>
 						<?php
-						$body_out = isset( $json_item['blockBodyHtmlRendered'] ) && '' !== (string) $json_item['blockBodyHtmlRendered']
+						$body_out = isset( $json_item['blockBodyHtmlRendered'] )
 							? (string) $json_item['blockBodyHtmlRendered']
-							: ( isset( $json_item['blockBodyHtml'] ) ? (string) $json_item['blockBodyHtml'] : '' );
+							: \Modula_Frontend_Adapter::render_content_block_body_html( isset( $json_item['blockBodyHtml'] ) ? (string) $json_item['blockBodyHtml'] : '' );
 						?>
 						<div class="modula-embedded-block__body"><?php echo \Modula_Frontend_Adapter::kses_embedded_rendered_html( $body_out ); ?></div>
 					<?php elseif ( \Modula\V2\Images\Adapter::ITEM_KIND_SHORTCODE === $kind ) : ?>
@@ -1781,17 +1716,17 @@ class Shortcode {
 			return $images;
 		}
 
-		mt_srand( (int) $seed );
+		mt_srand( (int) $seed ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rand_seeding_mt_srand -- The shuffle must repeat for one seed across REST pages; wp_rand() cannot be seeded.
 
 		$keys        = array_keys( $images );
 		$random_keys = array();
 		foreach ( $keys as $key ) {
-			$random_keys[ $key ] = mt_rand();
+			$random_keys[ $key ] = mt_rand(); // phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand -- Drawn from the seed set above, so the order repeats; wp_rand() ignores it.
 		}
 
 		array_multisort( $random_keys, $images );
 
-		mt_srand();
+		mt_srand(); // phpcs:ignore WordPress.WP.AlternativeFunctions.rand_seeding_mt_srand -- Reseeds randomly so later mt_rand() calls on this request are not predictable.
 
 		return $images;
 	}

@@ -5,12 +5,15 @@ import {
 	arrowRight,
 	backup,
 	copy,
-	edit,
+	gallery,
 	layout,
+	moveTo,
 	moreVertical,
 	pages,
+	pencil,
 	reusableBlock,
 	seen,
+	symbol,
 	trash,
 	undo,
 } from '@wordpress/icons';
@@ -30,7 +33,14 @@ import {
 	getListingDestructiveConfirmTitle,
 	isListingDestructiveConfirmAction,
 } from './listingDestructiveConfirm';
-import { getListingRowMenuGroups } from './listingRowActions';
+import {
+	LISTING_ROW_ACTION_DEFS,
+	getListingRowMenuGroups,
+} from './listingRowActions';
+import { openListingBulkEditor } from './listingBulkEditor';
+import { useListingRowHiddenShortcuts } from './listingHiddenShortcuts';
+import { listingSelectionItemId } from './listingSelection';
+import { ListingMoveToFolderItems } from './ListingMoveToFolderItems';
 import {
 	getViewOnSiteClickTarget,
 	isStandaloneEntitled,
@@ -38,14 +48,18 @@ import {
 
 /** @type {Record<string, import('@wordpress/icons').IconType>} */
 const ACTION_ICONS = {
-	edit,
+	edit: pencil,
+	'quick-edit': pencil,
 	'try-new-editor': layout,
 	'convert-new-editor': arrowRight,
 	'restore-classic-editor': backup,
 	view: seen,
 	'copy-shortcode': copy,
 	duplicate: pages,
+	'move-to-folder': moveTo,
+	'bulk-editor': gallery,
 	'apply-preset': reusableBlock,
+	'save-as-preset': symbol,
 	trash,
 	restore: undo,
 	'delete-permanently': trash,
@@ -95,17 +109,20 @@ function RowActionItems({ item, groups, disabled, onRun }) {
 }
 
 /**
- * @param {Object}                                                      props
- * @param {Object}                                                      props.item
- * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>} [props.duplicateListingRow]
- * @param {(items: Object[]) => Promise<unknown>}                       [props.trashListingRows]
- * @param {(items: Object[]) => Promise<unknown>}                       [props.restoreListingRows]
- * @param {(items: Object[]) => Promise<unknown>}                       [props.deleteListingRows]
- * @param {(items: Object[]) => Promise<unknown>}                       [props.applyListingPreset]
- * @param {(item: Object) => void}                                      [props.requestGalleryEdit]
- * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>} [props.tryBetaGallery]
- * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>} [props.convertBetaGallery]
- * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>} [props.restoreClassicEditor]
+ * @param {Object}                                                        props
+ * @param {Object}                                                        props.item
+ * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>}   [props.duplicateListingRow]
+ * @param {(items: Object[]) => Promise<unknown>}                         [props.trashListingRows]
+ * @param {(items: Object[]) => Promise<unknown>}                         [props.restoreListingRows]
+ * @param {(items: Object[]) => Promise<unknown>}                         [props.deleteListingRows]
+ * @param {(items: Object[]) => Promise<unknown>}                         [props.applyListingPreset]
+ * @param {(item: Object) => void}                                        [props.requestGalleryEdit]
+ * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>}   [props.tryBetaGallery]
+ * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>}   [props.convertBetaGallery]
+ * @param {(item: Object) => Promise<{ id: number, editUrl?: string }>}   [props.restoreClassicEditor]
+ * @param {import('./ListingMoveToFolderItems').ListingFolderFiling|null} [props.folderFiling]         Adds Move to folder on a gallery while galleries can be filed.
+ * @param {(item: Object) => void}                                        [props.requestQuickEdit]     Quick Edit, while the row's line hides it.
+ * @param {() => void}                                                    [props.onSaveAsPresetUpsell] Save as preset (Lite upsell), while the row's line hides it.
  */
 export function ListingRowActionsMenu({
 	item,
@@ -118,8 +135,13 @@ export function ListingRowActionsMenu({
 	tryBetaGallery,
 	convertBetaGallery,
 	restoreClassicEditor,
+	folderFiling = null,
+	requestQuickEdit,
+	onSaveAsPresetUpsell,
 }) {
 	const [open, setOpen] = useState(false);
+	// Move to folder turns this menu into the folder menu, under the same ⋮.
+	const [showsFolders, setShowsFolders] = useState(false);
 	const [busyId, setBusyId] = useState(/** @type {string|null} */ (null));
 	const [pendingConfirm, setPendingConfirm] = useState(
 		/** @type {'trash'|'delete-permanently'|'restore-classic-editor'|null} */ (
@@ -129,18 +151,48 @@ export function ListingRowActionsMenu({
 	const [confirmBusy, setConfirmBusy] = useState(false);
 	const listingConfig = getContentPageConfig();
 	const canUseStandalone = isStandaloneEntitled(listingConfig);
+	const rowKey = listingSelectionItemId(item);
+	const hiddenShortcuts = useListingRowHiddenShortcuts(rowKey);
 	const groups = getListingRowMenuGroups(item, {
 		canUseStandalone,
 		canUseApplyPreset: listingConfig.canUseApplyPreset,
 		albumTakeoverAvailable: listingConfig.albumTakeoverAvailable,
+		canMoveToFolder: null !== folderFiling,
+		hiddenShortcuts,
 	});
 
 	if (groups.length === 0) {
 		return null;
 	}
 
+	const changeOpen = (nextOpen) => {
+		setOpen(nextOpen);
+		if (!nextOpen) {
+			setShowsFolders(false);
+		}
+	};
+
+	/** @type {Record<string, () => void>} */
+	const openHiddenShortcut = {
+		'quick-edit': () => requestQuickEdit?.(item),
+		'bulk-editor': () => {
+			openListingBulkEditor(item.id);
+		},
+		'save-as-preset': () => onSaveAsPresetUpsell?.(),
+	};
+
+	// The page reports the move; a failed one is shown by the folders sidebar.
+	const moveToFolder = (view) => {
+		void folderFiling.moveGalleries([item], view);
+	};
+
 	const runAction = async (actionId, close) => {
 		if (busyId || pendingConfirm || confirmBusy) {
+			return;
+		}
+
+		if (LISTING_ROW_ACTION_DEFS[actionId]?.opensFolderMenu) {
+			setShowsFolders(true);
 			return;
 		}
 
@@ -148,6 +200,16 @@ export function ListingRowActionsMenu({
 		if (isListingDestructiveConfirmAction(actionId)) {
 			close();
 			setPendingConfirm(actionId);
+			return;
+		}
+
+		// A shortcut the row's line hides opens its panel or dialog, as on
+		// the line: the menu goes first.
+		if (
+			Object.prototype.hasOwnProperty.call(openHiddenShortcut, actionId)
+		) {
+			close();
+			openHiddenShortcut[actionId]();
 			return;
 		}
 
@@ -269,26 +331,44 @@ export function ListingRowActionsMenu({
 		>
 			<Menu
 				open={open}
-				onOpenChange={setOpen}
-				label={__('Actions', 'modula-best-grid-gallery')}
+				onOpenChange={changeOpen}
+				label={
+					showsFolders
+						? __('Move to folder', 'modula-best-grid-gallery')
+						: __('Actions', 'modula-best-grid-gallery')
+				}
 				align="end"
 				trigger={(triggerProps) => (
 					<button
 						type="button"
 						className="modula-content-page__row-actions-toggle"
 						aria-label={__('Actions', 'modula-best-grid-gallery')}
+						// Quick edit returns focus here when it closes and
+						// the row's line hides Quick Edit.
+						data-quick-edit-key={
+							hiddenShortcuts.includes('quick-edit')
+								? rowKey
+								: undefined
+						}
 						{...triggerProps}
 					>
 						<Icon icon={moreVertical} size={20} />
 					</button>
 				)}
 			>
-				<RowActionItems
-					item={item}
-					groups={groups}
-					disabled={Boolean(busyId || pendingConfirm)}
-					onRun={runAction}
-				/>
+				{showsFolders ? (
+					<ListingMoveToFolderItems
+						filing={folderFiling}
+						onChoose={moveToFolder}
+					/>
+				) : (
+					<RowActionItems
+						item={item}
+						groups={groups}
+						disabled={Boolean(busyId || pendingConfirm)}
+						onRun={runAction}
+					/>
+				)}
 			</Menu>
 			{pendingConfirm ? (
 				<ConfirmDialog

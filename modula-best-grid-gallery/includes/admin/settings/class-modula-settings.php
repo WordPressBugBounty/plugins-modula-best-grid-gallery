@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Modula Settings Class
@@ -1191,7 +1194,7 @@ class Modula_Settings {
 				array(
 					'type'         => 'ia_radio',
 					'name'         => 'image_licensing',
-					'label'        => esc_html__( 'License', 'modula-best-grid-gallery' ),
+					'label'        => esc_html__( 'Site-wide license', 'modula-best-grid-gallery' ),
 					'default'      => isset( $licensing['image_licensing'] ) ? $licensing['image_licensing'] : 'none',
 					'options'      => $licenses,
 					'sanitization' => array( 'enum' => array_column( $licenses, 'value' ) ),
@@ -1201,7 +1204,7 @@ class Modula_Settings {
 					'name'         => 'display_with_description',
 					'label'        => esc_html__( 'Show the license under galleries', 'modula-best-grid-gallery' ),
 					'default'      => isset( $licensing['display_with_description'] ) ? $licensing['display_with_description'] : '',
-					'description'  => esc_html__( 'Enable this option to show image licensing attribution under each gallery for your website visitors. The selected license and the author/company info you add will be displayed below the gallery and included in the gallery’s code, helping visitors know the license conditions and allowing Google to identify images for copyright filtering.', 'modula-best-grid-gallery' ),
+					'description'  => esc_html__( 'Enable this option to show the site-wide license under each gallery for your website visitors. The license and the author/company info you add will be displayed below the gallery and included in the gallery’s code, helping visitors know the license conditions and allowing Google to identify images for copyright filtering.', 'modula-best-grid-gallery' ),
 					'sanitization' => array( 'bool' ),
 				),
 			),

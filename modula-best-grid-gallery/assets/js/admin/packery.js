@@ -2217,7 +2217,8 @@
 
 		// -------------------------- declarative -------------------------- //
 
-		utils.htmlInit(Layout, namespace);
+		// Modula: no declarative init. Instances come only from Modula's
+		// scripts, never from data-* attributes or js-* classes in markup.
 
 		// -------------------------- jQuery bridge -------------------------- //
 

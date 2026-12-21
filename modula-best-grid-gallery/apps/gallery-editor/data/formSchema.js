@@ -2,6 +2,8 @@
  * Generated form schema (`npm run generate:settings-schemas` / `build:gallery-editor`).
  */
 import raw from '../generated/modula-settings-form-schema';
+import { getModulaSettingsEditorConfig } from '../config/modulaSettingsEditorConfig';
+import { mergeContributedFields } from './settingsContributions';
 import {
 	bucketFieldsIntoDisplayRows,
 	enrichField,
@@ -12,12 +14,19 @@ import {
 let groupsById;
 
 /**
+ * Built on first use, after the boot data is in place, so fields Pro registered
+ * on the server (`settingsContributions`) are part of it from the first render.
+ *
  * @return {Map<string, object>} Group id → form schema group object (lazy singleton).
  */
 export function getFormSchemaGroupsById() {
 	if (!groupsById) {
 		groupsById = new Map();
-		for (const g of raw.groups || []) {
+		const groups = mergeContributedFields(
+			raw.groups || [],
+			getModulaSettingsEditorConfig().settingsContributions
+		);
+		for (const g of groups) {
 			if (g && g.id) {
 				groupsById.set(g.id, g);
 			}

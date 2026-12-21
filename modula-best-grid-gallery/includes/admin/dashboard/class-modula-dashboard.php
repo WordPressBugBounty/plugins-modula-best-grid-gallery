@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * The Getting Started page (Getting Started, About us and Partners views).
@@ -166,7 +169,7 @@ class Modula_Dashboard {
 			'useCases' => $this->common_use_cases(),
 		);
 
-		// Only Partners pays for the remote list.
+		// Only Partners checks which partner plugins are active.
 		if ( 'partners' === $data['view'] ) {
 			$data['partners'] = $this->partners();
 		}
@@ -184,80 +187,68 @@ class Modula_Dashboard {
 	 *     image: string,
 	 *     url: string,
 	 *     active: bool
-	 * }>|null The partners in the remote list's order, or null when the list
-	 *   can't be loaded (nothing cached and the request failed) or has no
-	 *   usable entry, so the view shows a notice, not an empty grid. `version`
-	 *   and `url` are empty strings when the list gives none; `image` falls
-	 *   back to the default image.
+	 * }> The partners in the list's order (see partner_list()). `version` is
+	 *   an empty string, which the view leaves out; the app also accepts null
+	 *   (no partners) and shows a notice for it.
 	 */
 	private function partners() {
-		$partner_list = $this->partner_list();
-
-		if ( null === $partner_list ) {
-			return null;
-		}
-
-		$partners = array();
-
-		foreach ( $partner_list as $partner ) {
-			if ( ! $this->is_valid_partner( $partner ) ) {
-				continue;
-			}
-
-			$partners[] = $this->partner_entry( $partner );
-		}
-
-		return $partners ? $partners : null;
+		return array_map( array( $this, 'partner_entry' ), $this->partner_list() );
 	}
 
 	/**
-	 * The remote partner list, cached for a week in `wpchill_all_partners`.
-	 * A failed request isn't cached, so the next visit tries again.
+	 * The partner list. It was requested from wp-modula.com/parteners.json on
+	 * the Partners view; the WordPress.org guidelines allow no such request, so
+	 * it is a copy of that file taken on 2026-11-28, without the version
+	 * numbers, which only stay right while fetched. The icons are copies of the
+	 * plugins' WordPress.org icons and ship in assets/images/dashboard/partners/,
+	 * so the view loads nothing from another host.
 	 *
-	 * @return array|null The decoded list, or null when it can't be loaded.
+	 * @return array<int, array<string, string>>
 	 */
 	private function partner_list() {
-		$cached = get_transient( 'wpchill_all_partners' );
+		$icons = MODULA_URL . 'assets/images/dashboard/partners/';
 
-		if ( is_array( $cached ) && $cached ) {
-			return $cached;
-		}
-
-		$response = wp_remote_get( $this->plugin_link['partners'] );
-
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return null;
-		}
-
-		$partner_list = json_decode( wp_remote_retrieve_body( $response ), true );
-
-		if ( ! is_array( $partner_list ) || ! $partner_list ) {
-			return null;
-		}
-
-		set_transient( 'wpchill_all_partners', $partner_list, 7 * DAY_IN_SECONDS );
-
-		return $partner_list;
+		return array(
+			array(
+				'name'        => 'Strong Testimonials',
+				'description' => 'Strong Testimonials is a powerful testimonial plugin that allows you to display testimonials in a beautiful and professional way. It comes with a variety of features, including multiple layouts, custom fields, and shortcodes.',
+				'slug'        => 'strong-testimonials',
+				'image'       => $icons . 'strong-testimonials.png',
+				'path'        => 'strong-testimonials/strong-testimonials.php',
+				'url'         => 'https://strongtestimonials.com/',
+			),
+			array(
+				'name'        => 'Download Monitor',
+				'description' => 'Download Monitor is a powerful download manager plugin for handling downloadable files, adding download links to your posts or pages, and tracking downloads.',
+				'slug'        => 'download-monitor',
+				'image'       => $icons . 'download-monitor.png',
+				'path'        => 'download-monitor/download-monitor.php',
+				'url'         => 'https://download-monitor.com/',
+			),
+			array(
+				'name'        => 'Kali Forms',
+				'description' => 'Kali Forms makes it easy to create powerful contact forms, payment forms, feedback forms and more for your website without the hassle.',
+				'slug'        => 'kali-forms',
+				'image'       => $icons . 'kali-forms.svg',
+				'path'        => 'kali-forms/kali-forms.php',
+				'url'         => 'https://kaliforms.com/',
+			),
+			array(
+				'name'        => 'FastPixel',
+				'description' => 'Have you ever wished your website scored 90+ on Google PageSpeed Insights, GTMetrix and other website performance analysis tools?',
+				'slug'        => 'fastpixel-website-accelerator',
+				'image'       => $icons . 'fastpixel-website-accelerator.gif',
+				'path'        => 'fastpixel-website-accelerator/fastpixel.php',
+				'url'         => 'https://fastpixel.io',
+			),
+		);
 	}
 
 	/**
-	 * Whether a remote list entry has what a partner card needs: a name and
-	 * a slug (the plugin path derives from it when the entry has none).
+	 * One partner card's data. Text is plain and URLs are escaped, as the app
+	 * prints them.
 	 *
-	 * @param mixed $partner One entry of the remote list.
-	 * @return bool
-	 */
-	private function is_valid_partner( $partner ) {
-		return is_array( $partner )
-			&& ! empty( $partner['name'] ) && is_string( $partner['name'] )
-			&& ! empty( $partner['slug'] ) && is_string( $partner['slug'] );
-	}
-
-	/**
-	 * One partner card's data. Text is plain and URLs are escaped, because
-	 * the list comes from a remote site.
-	 *
-	 * @param array $partner A valid entry of the remote list.
+	 * @param array $partner One entry of partner_list().
 	 * @return array See partners().
 	 */
 	private function partner_entry( $partner ) {

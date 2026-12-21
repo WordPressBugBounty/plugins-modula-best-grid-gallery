@@ -249,6 +249,10 @@ final class Requests {
 			return self::outcome( $request, 'forbidden', 'current_permission_denied', 'Current operation, resource and attachment permissions are required.', $record['operation'] );
 		}
 
+		$contributed = Providers::recovery( $record['operation'] )['recover'];
+		if ( null !== $contributed && 'in_progress' === $record['status'] ) {
+			return self::contributed_recovery( $request, $record, $contributed );
+		}
 		if ( in_array( $record['operation'], array( Transfers::START, Transfers::LIBRARY ), true ) && 'in_progress' === $record['status'] && isset( $record['job_id'] ) ) {
 			return Transfers::recover( $request, $record ); }
 		if ( isset( $record['expires_at'] ) && self::now() >= $record['expires_at'] ) {
@@ -279,6 +283,18 @@ final class Requests {
 		$kind = $record['target'] ? self::target_result( $record['operation'] ) : null;
 		if ( null !== $kind && get_post( $record['target'] ) ) {
 			$outcome[ $kind ] = self::target_summary( $kind, $record['target'] );
+		}
+		return $outcome;
+	}
+
+	/**
+	 * An unfinished request of an accepted protocol 2 operation, answered by the operation's own recover.
+	 * A finished one is answered from its retained result in recover(), so retention stays Lite's.
+	 */
+	private static function contributed_recovery( string $request, array $record, callable $recover ): array {
+		$outcome = call_user_func( $recover, $request, $record );
+		if ( ! is_array( $outcome ) ) {
+			return self::outcome( $request, 'uncertain', 'result_unavailable', 'The retained result is unavailable; reconcile the existing effect.', $record['operation'] );
 		}
 		return $outcome;
 	}
@@ -321,9 +337,13 @@ final class Requests {
 	/**
 	 * Fallback for operations without a registered authorizer. Proofing, Instagram, Watermark and Video
 	 * register theirs in each *_Explanation::boot(), so they never reach this method.
+	 * An accepted protocol 2 operation's own can_recover answers first (Outcomes::authorize() defers to it).
 	 */
 	public static function can_recover_record( array $record ): bool {
-		$operation = $record['operation'];
+		$operation   = $record['operation'];
+		$contributed = Providers::recovery( $operation )['can_recover'];
+		if ( null !== $contributed ) {
+			return true === call_user_func( $contributed, $record ); }
 		if ( Ai_Css::GENERATE === $operation ) {
 			return Ai_Css::can_recover( $record ); }
 		if ( Ai_Text::GENERATE === $operation ) {
@@ -336,12 +356,12 @@ final class Requests {
 			return Storage::can_recover( $record ); }
 		if ( Replacement::WRITE === $operation ) {
 			return Replacement::can_recover( $record ); }
-		if ( in_array( $operation, Diagnostics::mutations(), true ) ) {
+		if ( in_array( $operation, Diagnostics::retired(), true ) ) {
 			return Diagnostics::can_manage(); }
 		if ( in_array( $operation, Intake::operations(), true ) ) {
 			return Intake::can_recover( $record ); }
-		if ( in_array( $operation, Site_Settings::mutations(), true ) ) {
-			return Site_Settings::EXTENSION === $operation ? Site_Settings::can_recover_extension() : Site_Settings::can_manage(); }
+		if ( in_array( $operation, array_merge( Site_Settings::mutations(), Site_Settings::retired() ), true ) ) {
+			return Site_Settings::can_recover( $record ); }
 		if ( in_array( $operation, Attachment_Lifecycle::operations(), true ) ) {
 			return Attachment_Lifecycle::can_recover( $record ); }
 		if ( in_array( $operation, Collections::mutations(), true ) ) {

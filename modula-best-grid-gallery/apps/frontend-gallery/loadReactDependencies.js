@@ -23,7 +23,12 @@ async function prepareDependencies() {
 		typeof React.useSyncExternalStore === 'function' &&
 		typeof ReactDOM.createRoot === 'function'
 	) {
-		window.ModulaGalleryReact = { React, ReactDOM };
+		// A host's ReactDOM global also carries the client API (createRoot).
+		window.ModulaGalleryReact = {
+			React,
+			ReactDOM,
+			ReactDOMClient: ReactDOM,
+		};
 		return;
 	}
 
@@ -36,4 +41,10 @@ async function prepareDependencies() {
 		/* webpackChunkName: "modula-react-dom" */ 'modula-private-react-dom'
 	);
 	window.ModulaGalleryReact.ReactDOM = dom.default;
+	// Loaded after ReactDOM: the client module reads `react-dom` through the
+	// external above.
+	const client = await import(
+		/* webpackChunkName: "modula-react-dom" */ 'modula-private-react-dom-client'
+	);
+	window.ModulaGalleryReact.ReactDOMClient = client.default;
 }

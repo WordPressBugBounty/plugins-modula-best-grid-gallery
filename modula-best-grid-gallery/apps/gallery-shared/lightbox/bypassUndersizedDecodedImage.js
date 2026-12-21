@@ -5,7 +5,7 @@
  * one URL. Safari with an image optimiser that swaps a placeholder into the
  * grid image (ShortPixel Adaptive Images) can keep a thumbnail-sized decoded
  * copy in its in-memory cache under that URL. Every later image with the URL,
- * including the Fancybox slide, then reports thumbnail-sized natural
+ * including the Lightbox slide, then reports thumbnail-sized natural
  * dimensions and opens small. A slightly different URL makes the browser
  * decode the full file again. See support #51396.
  *
@@ -31,7 +31,7 @@ export const MODULA_FRESH_DECODE_PARAM = 'modula-fresh';
 const UNDERSIZED_WIDTH_RATIO = 0.9;
 
 /**
- * @param {Object} slide Sanitized Fancybox slide.
+ * @param {Object} slide Sanitized Lightbox slide.
  * @return {boolean} Whether the slide shows a still image.
  */
 function isImageSlide(slide) {
@@ -146,9 +146,9 @@ function displayFromFreshUrl(slide) {
  * reports a natural width clearly below its rendered file width. Every other
  * slide is returned by reference, and so is the array when nothing changed.
  *
- * @param {Array<Object>}              slides      Sanitized Fancybox slides.
+ * @param {Array<Object>}              slides      Sanitized Lightbox slides.
  * @param {HTMLElement|null|undefined} galleryRoot Gallery host that opened the lightbox.
- * @return {Array<Object>} The slides Fancybox should display.
+ * @return {Array<Object>} The slides Lightbox should display.
  */
 export function bypassUndersizedDecodedImage(slides, galleryRoot) {
 	if (!(galleryRoot instanceof HTMLElement) || !Array.isArray(slides)) {

@@ -47,48 +47,7 @@ class WPChill_Rest_Api {
 			)
 		);
 
-		register_rest_route(
-			$this->namespace,
-			'/activate-plugin',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'plugin_activation' ),
-				'permission_callback' => array( $this, '_permissions_check' ),
-			)
-		);
-
 		do_action( 'modula_rest_api_register_routes', $this );
-	}
-
-	public function process_request( $request ) {
-		$manager = WPChill_Notifications::get_instance();
-		if ( 'DELETE' === $request->get_method() ) {
-			$body    = $request->get_json_params();
-			$post_id = isset( $body['id'] ) ? $body['id'] : false;
-			if ( $post_id ) {
-				$permanent = isset( $body['permanent'] ) ? $body['permanent'] : false;
-				$manager->clear_notification( $post_id, $permanent );
-				return rest_ensure_response( true );
-			}
-			$manager->clear_notifications();
-			return rest_ensure_response( true );
-		}
-
-		$notifications = $manager->get_notifications();
-
-		$is_empty = array_reduce(
-			$notifications,
-			function ( $carry, $item ) {
-				return $carry && empty( $item );
-			},
-			true
-		);
-
-		if ( ! $is_empty ) {
-			return rest_ensure_response( $notifications );
-		}
-
-		return rest_ensure_response( array() );
 	}
 
 	public function delete_notifications() {
@@ -124,46 +83,6 @@ class WPChill_Rest_Api {
 		);
 
 		return rest_ensure_response( $is_empty ? array() : $notifications );
-	}
-
-	public function plugin_activation( $request ) {
-		$plugin_slug = $request->get_param( 'plugin' );
-
-		return rest_ensure_response( $this->activate_plugin( $plugin_slug ) );
-	}
-
-	/**
-	 * Activates an installed plugin, for a notification's action.
-	 *
-	 * @param string $plugin_slug Plugin file relative to the plugins folder.
-	 * @return array{success: bool, message: string}
-	 */
-	private function activate_plugin( $plugin_slug ) {
-
-		if ( ! $plugin_slug ) {
-			return array(
-				'success' => false,
-				'message' => 'Plugin slug is missing.',
-			);
-		}
-
-		if ( ! function_exists( 'activate_plugin' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-
-		$result = activate_plugin( $plugin_slug );
-
-		if ( is_wp_error( $result ) ) {
-			return array(
-				'success' => false,
-				'message' => $result->get_error_message(),
-			);
-		}
-
-		return array(
-			'success' => true,
-			'message' => 'Plugin activated.',
-		);
 	}
 
 	public function _permissions_check() {

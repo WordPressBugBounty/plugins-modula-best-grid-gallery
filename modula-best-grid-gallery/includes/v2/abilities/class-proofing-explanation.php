@@ -9,13 +9,13 @@ final class Proofing_Explanation {
 
 	public static function boot(): void {
 		foreach ( self::names() as $name ) {
-			if ( ! Contract::is_mutation( $name ) ) {
-				continue;
+			if ( Contract::is_mutation( $name ) ) {
+				Outcomes::register_recovery( $name, array( Proofing::class, 'can_recover' ) );
 			}
-			$authorize = in_array( $name, Proofing_Clients::mutations(), true )
-				? array( Proofing_Clients::class, 'can_recover' )
-				: array( Proofing::class, 'can_recover' );
-			Outcomes::register_recovery( $name, $authorize );
+		}
+		// Retired client writes are out of the catalog; their retained outcomes keep their own authorization.
+		foreach ( Proofing_Clients::retired() as $name ) {
+			Outcomes::register_recovery( $name, array( Proofing_Clients::class, 'can_recover' ) );
 		}
 		add_filter( 'modula_ability_provider_contributions', array( self::class, 'contribute' ), 100 );
 	}

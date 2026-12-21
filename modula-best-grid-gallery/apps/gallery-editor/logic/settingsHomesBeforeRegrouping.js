@@ -345,6 +345,8 @@ const KEYS_BY_GROUP = {
  * section is not placed; galleries already on Custom keep playing them.
  * The reduced-motion setting is not placed either: visitors whose device
  * asks for less motion now always get none, so it changes nothing.
+ * Pagination's Infinite scroll and Load more flags are written by its one
+ * Navigation choice (QA 3.0.23 ticket 04), so they have no rows of their own.
  *
  * @type {string[]}
  */
@@ -367,6 +369,8 @@ export const SETTING_KEYS_WITHOUT_HOME = [
 	'loadingEffects.loadedRotate',
 	'loadingEffects.loadedScale',
 	'loadingEffects.loadedVSlide',
+	'pagination.enableInfiniteScroll',
+	'pagination.enableLoadMore',
 	'video.useCustomIcon',
 	'watermark.watermarkImageDimensionHeight',
 ];

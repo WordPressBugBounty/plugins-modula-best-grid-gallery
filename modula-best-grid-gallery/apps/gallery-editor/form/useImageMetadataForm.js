@@ -16,33 +16,22 @@ import {
 	ITEM_CSS_CLASS_KEY,
 	ITEM_HOVER_PRESET_KEY,
 } from '../utils/galleryItemFields';
+import { imageEditSectionFieldKeys } from '../utils/imageEditSectionFields';
+import { EMPTY_IMAGE_METADATA_VALUES } from './imageMetadataFields';
 
-const EMPTY_VALUES = {
-	title: '',
-	alt: '',
-	description: '',
-	link: '',
-	target: '0',
-	halign: 'center',
-	valign: 'middle',
-	filters: '',
-	togglelightbox: '0',
-	hide_title: '0',
-	video_url: '',
-	video_thumbnail: '',
-	autoplay_thumbnail: 'inherit',
-	autoplay_lightbox: 'inherit',
-	loop_video: 'inherit',
-	exif_camera: '',
-	exif_lens: '',
-	exif_focal_length: '',
-	exif_shutter_speed: '',
-	exif_aperture: '',
-	exif_iso: '',
-	exif_date: '',
-	[ITEM_HOVER_PRESET_KEY]: '',
-	[ITEM_CSS_CLASS_KEY]: '',
-};
+/**
+ * The empty values: the panel's own fields and those its Pro sections name
+ * (`imageEditSection` `fields`, such as EXIF's).
+ *
+ * @return {Object} Form values.
+ */
+function emptyValues() {
+	const values = { ...EMPTY_IMAGE_METADATA_VALUES };
+	for (const key of imageEditSectionFieldKeys()) {
+		values[key] = '';
+	}
+	return values;
+}
 
 function triStateFromItem(v, fallback) {
 	if (v === undefined || v === null || v === '') {
@@ -57,22 +46,29 @@ function triStateFromItem(v, fallback) {
 
 /**
  * @param {Object|null} item Redux gallery row.
- * @return {typeof EMPTY_VALUES}
+ * @return {Object} Form values.
  */
 export function defaultImageMetadataValuesFromItem(item) {
 	if (!item) {
-		return { ...EMPTY_VALUES };
+		return emptyValues();
 	}
 	return buildValuesFromItem(item);
 }
 
 /**
  * @param {Object} item
- * @return {typeof EMPTY_VALUES}
+ * @return {Object} Form values: the panel's own fields, then its sections'
+ *                  as the row stores them.
  */
 function buildValuesFromItem(item) {
+	const sectionValues = {};
+	for (const key of imageEditSectionFieldKeys()) {
+		sectionValues[key] =
+			item[key] === undefined || item[key] === null ? '' : item[key];
+	}
 	return {
-		...EMPTY_VALUES,
+		...emptyValues(),
+		...sectionValues,
 		title: captionToPlainString(item.title),
 		alt: item.alt || '',
 		description:
@@ -83,7 +79,6 @@ function buildValuesFromItem(item) {
 		target: String(item.target ?? '0'),
 		halign: item.halign || 'center',
 		valign: item.valign || 'middle',
-		filters: item.filters || '',
 		togglelightbox: String(item.togglelightbox ?? '0'),
 		hide_title: String(item.hide_title ?? '0'),
 		video_url: item.video_url || '',
@@ -98,23 +93,16 @@ function buildValuesFromItem(item) {
 		),
 		autoplay_lightbox: triStateFromItem(item.autoplay_lightbox, 'inherit'),
 		loop_video: triStateFromItem(item.loop_video, 'inherit'),
-		exif_camera: item.exif_camera || '',
-		exif_lens: item.exif_lens || '',
-		exif_focal_length: item.exif_focal_length || '',
-		exif_shutter_speed: item.exif_shutter_speed || '',
-		exif_aperture: item.exif_aperture || '',
-		exif_iso: item.exif_iso || '',
-		exif_date: item.exif_date || '',
 		[ITEM_HOVER_PRESET_KEY]: item[ITEM_HOVER_PRESET_KEY] || '',
 		[ITEM_CSS_CLASS_KEY]: item[ITEM_CSS_CLASS_KEY] || '',
 	};
 }
 
 /**
- * @param {typeof EMPTY_VALUES} prev
- * @param {Object}              m    WP media REST object.
- * @param {Object|null}         item
- * @return {typeof EMPTY_VALUES}
+ * @param {Object}      prev Form values.
+ * @param {Object}      m    WP media REST object.
+ * @param {Object|null} item
+ * @return {Object} Form values.
  */
 function mergeWpMediaTitleAltDescription(prev, m, item) {
 	const titleFromItem = captionToPlainString(item?.title);
@@ -156,7 +144,7 @@ export function useImageMetadataForm(isOpen, storeIndex, item, attachmentId) {
 
 	const valuesFromItem = useMemo(() => {
 		if (!itemFingerprint || !item) {
-			return { ...EMPTY_VALUES };
+			return emptyValues();
 		}
 		return buildValuesFromItem(item);
 	}, [itemFingerprint, item]);
@@ -201,7 +189,7 @@ export function useImageMetadataForm(isOpen, storeIndex, item, attachmentId) {
 		}
 		// Base must come from the gallery row, not form.state: `reset` from the
 		// fingerprint effect may not have flushed before this effect runs, so
-		// `form.state.values` can still be EMPTY_VALUES and would wipe toggles.
+		// `form.state.values` can still be the empty values and would wipe toggles.
 		const base = defaultImageMetadataValuesFromItem(itemRef.current);
 		const merged = mergeWpMediaTitleAltDescription(
 			base,

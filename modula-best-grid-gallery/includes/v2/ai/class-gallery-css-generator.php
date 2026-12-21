@@ -7,9 +7,6 @@ final class Gallery_Css_Generator {
 	/** Return a provider proposal; never mutate gallery settings or shared media. */
 	public static function generate( int $gallery_id, string $prompt, array $settings ) {
 		$gallery_context = Gallery_Css_Context::build( $gallery_id, $settings );
-		$capabilities    = array(
-			'isPro' => modula_is_compatible_pro(),
-		);
 
 		$response = wp_remote_post(
 			trailingslashit( MODULA_AI_ENDPOINT ) . 'gallery-css-contract/generate',
@@ -21,7 +18,6 @@ final class Gallery_Css_Generator {
 					array(
 						'userPrompt'     => $prompt,
 						'galleryContext' => $gallery_context,
-						'capabilities'   => $capabilities,
 					)
 				),
 				'timeout' => 60,

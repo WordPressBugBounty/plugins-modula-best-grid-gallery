@@ -29,8 +29,6 @@ const ROW_KEYS = [
 	ITEM_CSS_CLASS_KEY,
 ];
 
-const FILTER_KEYS = ['filters'];
-
 const VIDEO_KEYS = [
 	'video_url',
 	'video_thumbnail',
@@ -39,24 +37,13 @@ const VIDEO_KEYS = [
 	'loop_video',
 ];
 
-const EXIF_KEYS = [
-	'exif_camera',
-	'exif_lens',
-	'exif_focal_length',
-	'exif_shutter_speed',
-	'exif_aperture',
-	'exif_iso',
-	'exif_date',
-];
-
 /** Row keys stored as numbers, as the per-item write sent them. */
 const NUMERIC_KEYS = new Set(['target', 'togglelightbox', 'hide_title']);
 
 /**
  * @typedef {Object} ImageMetadataEditableGroups
- * @property {boolean} filters Pro: the image's filters.
- * @property {boolean} video   Video extension: video URL, thumbnail, autoplay, loop.
- * @property {boolean} exif    EXIF extension with EXIF enabled for the gallery.
+ * @property {boolean}  video           Video extension: video URL, thumbnail, autoplay, loop.
+ * @property {string[]} [sectionFields] The fields of the Pro sections shown for the image (`imageEditSection` `fields`, such as EXIF's and the filters).
  */
 
 /**
@@ -67,9 +54,8 @@ function editableKeys(groups) {
 	return [
 		...ATTACHMENT_TEXT_KEYS,
 		...ROW_KEYS,
-		...(groups.filters ? FILTER_KEYS : []),
 		...(groups.video ? VIDEO_KEYS : []),
-		...(groups.exif ? EXIF_KEYS : []),
+		...(groups.sectionFields || []),
 	];
 }
 

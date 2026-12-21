@@ -1,20 +1,37 @@
+import { isNonDefaultLightboxChrome } from '../../gallery-shared/utils/lightboxChromeId';
 import formRules from '../data/form-rules.json';
+import { contributedVisibilityRules } from '../data/settingsContributions';
 import { getModulaSettingsEditorConfig } from '../config/modulaSettingsEditorConfig';
 import { getEffectiveGroupedPathValue } from './effectiveSettingsValue';
 import { resolveProGateLock } from './proGateLock';
 import { getLiveGalleryPhotoCount } from './liveGalleryPhotoCount';
+import { getLiveGalleryStorageImageCount } from './liveGalleryStorageImageCount';
 import { isWpTruthy } from './wpTruthy';
 
 /**
  * Editor state outside the settings that a rule can test with `fact` instead
  * of `path`. A fact must be followed by the views that show its fields (see
- * `useLiveGalleryPhotoCount`).
+ * `useLiveGalleryPhotoCount`, `useLiveGalleryStorageImageCount`).
  *
  * @type {Record<string, () => unknown>}
  */
 const EDITOR_FACTS = {
 	galleryPhotoCount: getLiveGalleryPhotoCount,
+	galleryStorageImageCount: getLiveGalleryStorageImageCount,
 };
+
+/**
+ * The current value of an editor fact, for a row that shows it (an info
+ * callout's `countFact`).
+ *
+ * @param {string} name Fact name from `EDITOR_FACTS`.
+ * @return {unknown} Its value; undefined for an unlisted fact.
+ */
+export function readEditorFact(name) {
+	return Object.prototype.hasOwnProperty.call(EDITOR_FACTS, name)
+		? EDITOR_FACTS[name]()
+		: undefined;
+}
 
 /**
  * @param {{ path?: string, fact?: string }}        when    Leaf condition.
@@ -95,7 +112,7 @@ export function evaluateWhen(when, grouped) {
  *
  * @param {Object|null|undefined}                   schemaObj Field schema from form export.
  * @param {Record<string, Record<string, unknown>>} grouped   Current grouped settings.
- * @return {boolean}
+ * @return {boolean} True when the control should be disabled.
  */
 export function isEditorDisabledWhen(schemaObj, grouped) {
 	if (!schemaObj || typeof schemaObj !== 'object') {
@@ -113,7 +130,7 @@ export function isEditorDisabledWhen(schemaObj, grouped) {
  *
  * @param {Object|null|undefined}                   schemaObj Field schema from form export.
  * @param {Record<string, Record<string, unknown>>} grouped   Current grouped settings.
- * @return {boolean}
+ * @return {boolean} True when the row should show.
  */
 export function isEditorVisibleWhen(schemaObj, grouped) {
 	if (!schemaObj || typeof schemaObj !== 'object') {
@@ -124,6 +141,68 @@ export function isEditorVisibleWhen(schemaObj, grouped) {
 		return true;
 	}
 	return evaluateWhen(when, grouped);
+}
+
+/** @type {{ contributions: unknown, rules: object[] } | null} */
+let visibilityRulesCache = null;
+
+/**
+ * `form-rules.json` with the rules of fields Pro registered in front: each of
+ * those targets only its own field. Built once per boot-data contributions.
+ *
+ * @param {unknown} contributions `settingsContributions` boot data.
+ * @return {object[]} Visibility rules, first match wins.
+ */
+function getVisibilityRules(contributions) {
+	if (
+		visibilityRulesCache === null ||
+		visibilityRulesCache.contributions !== contributions
+	) {
+		visibilityRulesCache = {
+			contributions,
+			rules: [
+				...contributedVisibilityRules(contributions),
+				...(Array.isArray(formRules.visibility)
+					? formRules.visibility
+					: []),
+			],
+		};
+	}
+	return visibilityRulesCache.rules;
+}
+
+/**
+ * Lite rows that still hide for an exact non-default lightbox chrome. That
+ * chrome places the caption and the thumbnails itself, and its shell has no
+ * thumbnails toggle and no comments sidebar. Pro's form rules hide the same rows.
+ */
+const LITE_DEFAULT_CHROME_ONLY_PATHS = new Set([
+	'lightbox.captionPosition',
+	'lightbox.thumbsPosition',
+	'lightbox.thumbs',
+	'comments.commentStatus',
+]);
+
+/**
+ * Lite visibility for a field that declares `editorShowInLite`.
+ *
+ * `false` hides the row. `true` shows it and skips `visibleWhen` and form
+ * rules. The rows only the default lightbox chrome uses are the exception:
+ * they hide for an exact non-default lightbox chrome.
+ *
+ * @param {Object}                                            schemaObj Field schema.
+ * @param {string}                                            path      Grouped path.
+ * @param {Record<string, Record<string, unknown>>|undefined} grouped   Current editor state.
+ * @return {boolean} Whether the row shows in Lite.
+ */
+function isLiteDeclaredFieldVisible(schemaObj, path, grouped) {
+	if (schemaObj.editorShowInLite !== true) {
+		return false;
+	}
+	if (!LITE_DEFAULT_CHROME_ONLY_PATHS.has(path)) {
+		return true;
+	}
+	return !isNonDefaultLightboxChrome(grouped?.lightbox?.chrome);
 }
 
 /**
@@ -144,15 +223,14 @@ export function isFieldVisible(field, grouped) {
 
 	const editor = getModulaSettingsEditorConfig();
 	const isPro = Boolean(editor?.isPro);
-	// Lite: only fields that declare `editorShowInLite` in the v2 document are gated.
-	// Absent key = visible in Lite (default). `false` = hidden, `true` = shown.
+	// Lite: a declared `editorShowInLite` decides the row here, before
+	// `visibleWhen` and form rules. A field without the key stays eligible.
 	if (
 		!isPro &&
-		field.schema &&
-		typeof field.schema === 'object' &&
-		Object.prototype.hasOwnProperty.call(field.schema, 'editorShowInLite')
+		schemaObj &&
+		Object.prototype.hasOwnProperty.call(schemaObj, 'editorShowInLite')
 	) {
-		return field.schema.editorShowInLite === true;
+		return isLiteDeclaredFieldVisible(schemaObj, path, grouped);
 	}
 
 	// Pro: hide dependent settings when the extension is off-plan or disabled (e.g. Speed Up).
@@ -173,8 +251,8 @@ export function isFieldVisible(field, grouped) {
 		return false;
 	}
 
-	const rules = formRules.visibility;
-	if (!Array.isArray(rules) || rules.length === 0) {
+	const rules = getVisibilityRules(editor.settingsContributions);
+	if (rules.length === 0) {
 		return true;
 	}
 	for (const rule of rules) {

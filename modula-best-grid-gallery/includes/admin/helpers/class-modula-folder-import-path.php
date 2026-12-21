@@ -15,6 +15,80 @@ class Modula_Folder_Import_Path {
 	const STAGING_SUBDIR = 'modula_folder_import';
 
 	/**
+	 * User meta holding the ZIP extraction directories the user's own unzip created:
+	 * array<string, int> of realpath => expiry timestamp.
+	 */
+	const ZIP_DIRS_META = 'modula_zip_import_dirs';
+
+	/** How long an extraction directory stays importable (one day, in seconds). */
+	const ZIP_DIR_TTL = 86400;
+
+	/** Most extraction directories kept per user; the oldest are dropped first. */
+	const ZIP_DIRS_MAX = 20;
+
+	/** Formats an optimizer writes next to an image (`photo.jpg.webp`, `photo.webp`). */
+	const SIBLING_EXTENSIONS = array( 'webp', 'avif' );
+
+	/** A Modula crop suffix as recorded in `image_meta.resized_images` (`1024x768_c`, `640x480_wp`). */
+	const CROP_SUFFIX_PATTERN = '/^[0-9]+x[0-9]+(?:_[a-z]+)*$/D';
+
+	/**
+	 * Whether a source may be imported or deleted: under uploads and under one of the
+	 * roots the request may read from (the browse root, the user's own ZIP extraction dirs).
+	 *
+	 * @param string   $real_path         Absolute, realpath'd source.
+	 * @param string   $uploads_base_real Absolute, realpath'd uploads basedir.
+	 * @param string[] $allowed_roots     Absolute, realpath'd roots.
+	 * @return bool
+	 */
+	public static function is_allowed_source( $real_path, $uploads_base_real, $allowed_roots ) {
+		if ( ! self::is_path_under_root( $real_path, $uploads_base_real ) ) {
+			return false;
+		}
+		foreach ( (array) $allowed_roots as $root ) {
+			if ( self::is_path_under_root( $real_path, $root ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The unexpired ZIP extraction records, malformed entries dropped.
+	 *
+	 * @param mixed $records Stored ZIP_DIRS_META value.
+	 * @param int   $now     Current timestamp.
+	 * @return array<string, int> Realpath => expiry.
+	 */
+	public static function unexpired_zip_dirs( $records, $now ) {
+		$dirs = array();
+		if ( ! is_array( $records ) ) {
+			return $dirs;
+		}
+		foreach ( $records as $dir => $expires ) {
+			if ( is_string( $dir ) && '' !== $dir && is_int( $expires ) && $expires > $now ) {
+				$dirs[ $dir ] = $expires;
+			}
+		}
+		return $dirs;
+	}
+
+	/**
+	 * Add an extraction directory to the records, pruning expired ones and keeping the newest ZIP_DIRS_MAX.
+	 *
+	 * @param mixed  $records Stored ZIP_DIRS_META value.
+	 * @param string $dir     Realpath of the new extraction directory.
+	 * @param int    $now     Current timestamp.
+	 * @return array<string, int> Realpath => expiry.
+	 */
+	public static function record_zip_dir( $records, $dir, $now ) {
+		$dirs = self::unexpired_zip_dirs( $records, $now );
+		unset( $dirs[ $dir ] );
+		$dirs[ $dir ] = $now + self::ZIP_DIR_TTL;
+		return array_slice( $dirs, -self::ZIP_DIRS_MAX, null, true );
+	}
+
+	/**
 	 * Default folder import browse root: staging subdirectory under uploads (filter-overridable at the call site).
 	 *
 	 * @param string $uploads_basedir wp_upload_dir()['basedir'].
@@ -156,6 +230,79 @@ class Modula_Folder_Import_Path {
 			return $matches[0];
 		}
 		return 'ambiguous';
+	}
+
+	/**
+	 * Files derived from an attachment that WordPress does not catalog: its Modula crops and
+	 * the sibling formats of every owned file and crop (`x.jpg.webp`, `x.webp`). Same directory only.
+	 *
+	 * @param string[] $owned          Owned uploads-relative paths (owned_uploads_relatives()).
+	 * @param string[] $crop_relatives Uploads-relative crop paths of the attachment.
+	 * @return string[] Derived paths, none of them in $owned.
+	 */
+	public static function derived_uploads_relatives( $owned, $crop_relatives ) {
+		$owned   = array_map( array( __CLASS__, 'normalize_uploads_relative' ), (array) $owned );
+		$sources = array_merge( $owned, array_map( array( __CLASS__, 'normalize_uploads_relative' ), (array) $crop_relatives ) );
+		$derived = $sources;
+		foreach ( $sources as $file ) {
+			$extension = strtolower( pathinfo( $file, PATHINFO_EXTENSION ) );
+			$stem      = self::strip_extension( $file );
+			foreach ( array_diff( self::SIBLING_EXTENSIONS, array( $extension ) ) as $sibling ) {
+				$derived[] = $file . '.' . $sibling;
+				$derived[] = $stem . '.' . $sibling;
+			}
+		}
+		return array_values( array_diff( array_unique( array_filter( $derived ) ), $owned ) );
+	}
+
+	/**
+	 * Uploads-relative stems (no extension) of the files this path may derive from:
+	 * itself, without a sibling-format extension, without a crop or size suffix, and the
+	 * `-scaled` / `-rotated` file WordPress attaches in place of a big original.
+	 *
+	 * @param string $uploads_relative Uploads-relative path.
+	 * @return string[]
+	 */
+	public static function derivative_lookup_stems( $uploads_relative ) {
+		$path  = self::normalize_uploads_relative( $uploads_relative );
+		$stems = array( self::strip_extension( $path ) );
+		if ( in_array( strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ), self::SIBLING_EXTENSIONS, true ) ) {
+			$stems[] = self::strip_extension( $stems[0] );
+		}
+		foreach ( $stems as $stem ) {
+			$stems[] = (string) preg_replace( '/-[0-9]+x[0-9]+(?:_[a-z]+)*$/D', '', $stem );
+		}
+		foreach ( $stems as $stem ) {
+			$stems[] = $stem . '-scaled';
+			$stems[] = $stem . '-rotated';
+		}
+		return array_values( array_unique( array_filter( $stems, 'strlen' ) ) );
+	}
+
+	/**
+	 * Owner of an uploads-relative path: a registered file wins; a derivative resolves to
+	 * its attachment only when no attachment registers the path itself.
+	 *
+	 * @param string               $uploads_relative Uploads-relative path.
+	 * @param array<int, string[]> $registered_by_id Attachment ID => owned_uploads_relatives().
+	 * @param array<int, string[]> $derived_by_id    Attachment ID => derived_uploads_relatives().
+	 * @return int|string|null Attachment ID, 'ambiguous', or null when no owner (orphan).
+	 */
+	public static function resolve_owner( $uploads_relative, $registered_by_id, $derived_by_id ) {
+		$registered = self::resolve_attachment_id( $uploads_relative, $registered_by_id );
+		if ( null !== $registered ) {
+			return $registered;
+		}
+		return self::resolve_attachment_id( $uploads_relative, $derived_by_id );
+	}
+
+	/**
+	 * @param string $path Path or file name.
+	 * @return string The path without its last extension.
+	 */
+	private static function strip_extension( $path ) {
+		$extension = pathinfo( $path, PATHINFO_EXTENSION );
+		return '' === $extension ? $path : substr( $path, 0, -strlen( $extension ) - 1 );
 	}
 
 	/**

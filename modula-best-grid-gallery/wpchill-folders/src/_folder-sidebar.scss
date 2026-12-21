@@ -1,0 +1,73 @@
+// What every organizer sidebar draws around admin-ui's trees: the Media
+// Library sidebar and the organizer sidebar of a folder scope. The toolbar
+// with New folder, the tree search, the error, the sections and their
+// status lines, a row's mark, and a host section's search (artboard 22; the
+// content-folders artboards 2 and 6). A row's ⋮ button and colour swatches
+// are in _folder-row.scss, which the Folders page loads too.
+@use "folder-row";
+
+.wpchill-folders-sidebar__toolbar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 0 0 auto;
+	padding: 0 4px 10px;
+}
+
+.wpchill-folders-sidebar__new-folder {
+	flex-grow: 1;
+	justify-content: center;
+	height: 38px;
+}
+
+.wpchill-folders-sidebar__search {
+	flex: 0 0 auto;
+	padding: 0 4px 10px;
+}
+
+.wpchill-folders-sidebar__error {
+	flex: 0 0 auto;
+	margin: 0 4px 10px;
+}
+
+// Sections: the library rows, then the folders and the host sections under
+// their headings.
+.wpchill-folders-sidebar__library {
+	padding: 0 4px;
+}
+
+.wpchill-folders-sidebar__section {
+	padding: 0 4px;
+}
+
+.wpchill-folders-sidebar__status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 6px 10px 10px;
+	color: var(--modula-admin-ink-soft);
+	font-size: var(--modula-admin-text-help);
+}
+
+.wpchill-folders-sidebar__mark {
+	display: inline-flex;
+	flex-shrink: 0;
+	color: var(--modula-admin-ink);
+}
+
+// A host section's own search, under its heading.
+// As wide as the rows under it, and clear of the first one.
+.wpchill-folders-sidebar__host-search {
+	padding: 4px 0 6px;
+}
+
+.wpchill-folders-sidebar__host-search-count {
+	margin: 4px 6px 6px;
+	color: var(--modula-admin-ink-soft);
+	font-size: var(--modula-admin-text-help);
+
+	// Kept rendered (not display: none): screen readers announce the first count.
+	&:empty {
+		margin: 0;
+	}
+}

@@ -12,12 +12,15 @@
 
 import { useCallback, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { useTakeoverToast } from 'editor-shell';
 import { useGallerySettingsFormBundle } from '../form/GallerySettingsFormContext';
 import { applyGroupedSettingsAsUnsavedChange } from '../form/applyGroupedSettingsAsUnsavedChange';
-import { presetSettingsForWorkingCatalog } from '../logic/presetFreeformPlacements';
+import { presetSettingsForCanvas } from '../logic/presetCanvasSettings';
+import { listEditorSlot } from '../platform/editorSlotsRegistry';
+import { addAttachmentsToGallery } from '../utils/addAttachmentsToGallery';
 import {
-	addAttachmentsToPreviewCatalog,
 	addBuiltItemsToPreviewCatalog,
+	unavailableFilesMessage,
 	workingTileLayout,
 } from '../utils/galleryItemRowsCommit';
 import { getGalleryPreviewReduxStore } from '../utils/previewReduxStoreRef';
@@ -31,17 +34,23 @@ import { useModulaSettingsEditorConfig } from './useModulaSettingsEditorConfig';
  *
  * @typedef {{
  *   addItems: (items: Object[], options?: GalleryItemsChangeOptions) => number,
- *   addAttachments: (attachmentIds: number[], options?: GalleryItemsChangeOptions) => Promise<number>,
+ *   addAttachments: (attachmentIds: number[], options?: GalleryItemsChangeOptions & { newFiles?: boolean }) => Promise<number>,
  *   applySettings: (settings: Record<string, Record<string, unknown>>, options: { label: string, sorting?: string, layoutSlots?: Object[] }) => number,
  * }} GalleryEditorChanges
  * - `addItems`: rows built in the browser (video rows), as stored rows; returns how many were added.
  * - `addAttachments`: Media Library attachments; the server builds their rows
  *   (`item-rows`, writes nothing); rejects when that read fails, changing nothing.
+ *   Attachments the gallery cannot show (no file URL) are left out, and the
+ *   editor tells the user how many ("2 files could not be added: unavailable.").
+ *   On a bound gallery the attachments are added to its bind target at once
+ *   (a write), and those that arrived join the canvas at the end; the user is
+ *   asked first when files would be moved, unless `newFiles` says the caller
+ *   created them for this add (an import). Rejects when none could be added.
  * - `applySettings`: grouped settings onto the form; fields left out keep their values.
  *   A valid `sorting` also becomes the working sort mode (not an undo step, as
- *   choosing a mode is not). A preset's Freeform layout (`layoutSlots`) is
- *   mapped onto the working catalog, not the server's stored one; without
- *   one the working placements stay.
+ *   choosing a mode is not). The `presetSettings` of the preset's type's
+ *   `canvasLayout` entry maps its layout (`layoutSlots`) onto the working
+ *   catalog, not the server's stored one (Pro's Freeform; ADR 0062 part 5).
  * Items go to `position`, else the form's "New images go to" value.
  */
 
@@ -51,6 +60,7 @@ import { useModulaSettingsEditorConfig } from './useModulaSettingsEditorConfig';
 export function useGalleryEditorChanges() {
 	const { form, undoRedo } = useGallerySettingsFormBundle();
 	const config = useModulaSettingsEditorConfig();
+	const toast = useTakeoverToast();
 	const galleryId = useMemo(
 		() => resolveGalleryAdminPostId(config),
 		[config]
@@ -96,16 +106,24 @@ export function useGalleryEditorChanges() {
 			if (!Array.isArray(attachmentIds) || attachmentIds.length === 0) {
 				return 0;
 			}
-			return addAttachmentsToPreviewCatalog({
+			return addAttachmentsToGallery({
+				editor: config,
 				store,
 				galleryId,
 				attachmentIds,
 				position,
 				layout: workingTileLayout(form.state.values),
 				commitItemsStep: undoRedo.commitItemsStep,
+				onUnavailable: (count) =>
+					toast?.show({
+						message: unavailableFilesMessage(count),
+						tone: 'error',
+					}),
+				newFiles: options.newFiles === true,
+				notify: (notice) => toast?.show(notice),
 			});
 		},
-		[form, galleryId, readTarget, undoRedo]
+		[config, form, galleryId, readTarget, toast, undoRedo]
 	);
 
 	const applySettings = useCallback(
@@ -114,7 +132,8 @@ export function useGalleryEditorChanges() {
 			const changed = applyGroupedSettingsAsUnsavedChange({
 				form,
 				undoRedo,
-				settings: presetSettingsForWorkingCatalog(
+				settings: presetSettingsForCanvas(
+					listEditorSlot('canvasLayout'),
 					settings,
 					layoutSlots,
 					store?.getState().items.items ?? []

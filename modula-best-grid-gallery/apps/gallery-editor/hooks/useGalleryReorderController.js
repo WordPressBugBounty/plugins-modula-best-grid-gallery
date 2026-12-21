@@ -2,6 +2,8 @@
  * The canvas Sort popover's sort mode and the Reorder dialog. Both change the
  * preview store only: the catalog order and the working sort mode are
  * unsaved changes of the gallery's items until the editor save (ADR 0059).
+ * Custom order is Lite's; the automatic modes are the `sortMode` editor
+ * slot's entries (Pro's, paid-code-to-pro 61).
  */
 import {
 	asGalleryItemList,
@@ -10,20 +12,16 @@ import {
 } from 'gallery-shared/preview';
 import {
 	useCallback,
+	useMemo,
 	useState,
 	useSyncExternalStore,
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { useReorderDraft, useTakeoverToast } from 'editor-shell';
 import { useGalleryItemEditSidebar } from '../context/GalleryItemEditSidebarContext';
-import { useModulaSettingsEditorConfig } from './useModulaSettingsEditorConfig';
-import {
-	bootstrapRowsForSorting,
-	computeSortedAttachmentOrder,
-	fetchAttachmentSortFields,
-	isGallerySortMode,
-} from '../utils/gallerySortingApply';
+import { MANUAL_SORT_MODE } from '../utils/gallerySortingApply';
 import { getSortingMenuDefinition } from '../utils/gallerySortingMenuDefinition';
+import { useEditorSlot } from './useEditorSlot';
 import {
 	isContentBlockGalleryItemRow,
 	reanchorEmbeddedRowsInMergedList,
@@ -76,54 +74,93 @@ function usePreviewSortingMode() {
 }
 
 /**
+ * The automatic modes' `order` functions, by mode, from the `sortMode` slot.
+ *
+ * @return {Map<string, (ctx: { items: Object[] }) => Promise<number[]>>} Mode → order.
+ */
+function useAutomaticSortModes() {
+	const entries = useEditorSlot('sortMode');
+	return useMemo(
+		() => new Map(entries.map((entry) => [entry.id, entry.order])),
+		[entries]
+	);
+}
+
+/**
  * The gallery's sort mode (the canvas toolbar's Sort popover).
  * `onManualSorting` runs once "Drag and drop reorder" is chosen; it opens the
  * Reorder view.
  *
+ * A stored mode no entry supplies (Pro is away) shows as Custom order. The
+ * store keeps it, so a save that does not reorder keeps it too; Save order in
+ * the Reorder view stores Custom order.
+ *
  * @param {{ galleryId: number, onManualSorting: () => void }} args
+ * @return {{
+ *   currentMode: string,
+ *   sortRows: { id: string, label: string, toolbarLabel: string }[],
+ *   hasAutomaticModes: boolean,
+ *   handleSortOptionClick: (rowId: string) => void,
+ * }} The shown mode, the modes on offer (Custom order and the registered ones, in Lite's order), whether any automatic mode is registered, and the choice handler.
  */
 export function useGallerySortMode({ galleryId, onManualSorting }) {
-	const editor = useModulaSettingsEditorConfig();
-	const pro = Boolean(editor.isPro);
-	const currentMode = usePreviewSortingMode();
+	const storedMode = usePreviewSortingMode();
 	const toast = useTakeoverToast();
+	const orderByMode = useAutomaticSortModes();
+	const currentMode = orderByMode.has(storedMode)
+		? storedMode
+		: MANUAL_SORT_MODE;
+
+	const sortRows = useMemo(
+		() =>
+			getSortingMenuDefinition().filter(
+				(row) => row.id === MANUAL_SORT_MODE || orderByMode.has(row.id)
+			),
+		[orderByMode]
+	);
 
 	/**
-	 * Sort the canvas for `mode`. Only the attachments' dates, titles and
-	 * file names are read from the server; the order is computed here.
+	 * Sort the canvas for `mode`: its entry answers the order, which is
+	 * committed here with the mode.
 	 */
-	const applySortMode = useCallback(async (mode) => {
-		const store = getGalleryPreviewReduxStore();
-		if (!store || !isGallerySortMode(mode)) {
-			return;
-		}
-		if (mode === 'manual') {
-			setPreviewSortingMode(store, mode);
-			return;
-		}
-		const catalog = asGalleryItemList(store.getState().items.items);
-		const imageRows = bootstrapRowsForSorting(catalog);
-		const media = await fetchAttachmentSortFields(
-			imageRows.map((r) => r.id)
-		);
-		const order = computeSortedAttachmentOrder(imageRows, mode, media);
-		// The catalog may have changed while the dates and titles loaded.
-		const latest = asGalleryItemList(store.getState().items.items);
-		commitPreviewOrder(
-			store,
-			reorderCoreItemsByAttachmentIds(latest, order),
-			mode
-		);
-	}, []);
+	const applySortMode = useCallback(
+		async (mode) => {
+			const store = getGalleryPreviewReduxStore();
+			if (!store) {
+				return;
+			}
+			if (mode === MANUAL_SORT_MODE) {
+				// Already shown as Custom order: a stored mode Pro does not supply stays stored.
+				if (currentMode !== MANUAL_SORT_MODE) {
+					setPreviewSortingMode(store, mode);
+				}
+				return;
+			}
+			const catalog = asGalleryItemList(store.getState().items.items);
+			const order = await orderByMode.get(mode)({ items: catalog });
+			// The catalog may have changed while the dates and titles loaded.
+			const latest = asGalleryItemList(store.getState().items.items);
+			commitPreviewOrder(
+				store,
+				reorderCoreItemsByAttachmentIds(latest, order),
+				mode
+			);
+		},
+		[currentMode, orderByMode]
+	);
 
 	const handleSortOptionClick = useCallback(
 		(rowId) => {
-			if (!pro || !galleryId || !isGallerySortMode(rowId)) {
+			const offered =
+				rowId === MANUAL_SORT_MODE || orderByMode.has(rowId);
+			if (!galleryId || !offered) {
 				return;
 			}
 			const applied = applySortMode(rowId);
 			const done =
-				rowId === 'manual' ? applied.then(onManualSorting) : applied;
+				rowId === MANUAL_SORT_MODE
+					? applied.then(onManualSorting)
+					: applied;
 			// The mode is unchanged and the canvas keeps its order: say why.
 			done.catch((error) => {
 				toast?.show({
@@ -140,12 +177,13 @@ export function useGallerySortMode({ galleryId, onManualSorting }) {
 				});
 			});
 		},
-		[applySortMode, galleryId, onManualSorting, pro, toast]
+		[applySortMode, galleryId, onManualSorting, orderByMode, toast]
 	);
 
 	return {
 		currentMode,
-		sortRows: getSortingMenuDefinition(),
+		sortRows,
+		hasAutomaticModes: orderByMode.size > 0,
 		handleSortOptionClick,
 	};
 }
@@ -178,7 +216,7 @@ export function useGalleryReorderController({ onClose }) {
 		if (!store || !ordered.length) {
 			return;
 		}
-		commitPreviewOrder(store, ordered, 'manual');
+		commitPreviewOrder(store, ordered, MANUAL_SORT_MODE);
 	}, [orderedRows]);
 
 	const openContentBlockEdit = useCallback(

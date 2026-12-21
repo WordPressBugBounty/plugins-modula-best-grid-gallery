@@ -168,6 +168,8 @@ const BOOTSTRAP_ONLY_ROW_SAVE_KEYS = [
 	'watermarkApplied',
 	'watermarkSourceSize',
 	'fullImageSize',
+	'unavailable',
+	'onStorage',
 ];
 
 /**

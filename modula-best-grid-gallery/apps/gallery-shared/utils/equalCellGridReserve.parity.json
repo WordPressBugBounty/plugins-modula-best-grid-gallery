@@ -1,0 +1,152 @@
+{
+	"description": "Uniform Grid / Fit Grid sizing inputs per breakpoint. The visitor layout reads them through settingsToConfig and the responsive resolvers (equalCellGridReserve.test.js); the server reads them for the shell's height reserve (tests/test-shell-height-reserve.php). Both must give `expected` for `settings`.",
+	"cases": [
+		{
+			"name": "reporter's gallery: 3:4 cells, 2 phone columns",
+			"settings": {
+				"general": { "type": "uniform-grid", "height": [800, 800, 800] },
+				"layout": {
+					"gridType": "4",
+					"gutter": 10,
+					"tabletGutter": 10,
+					"mobileGutter": 10,
+					"uniformGridTileAspect": "portrait"
+				},
+				"responsive": {
+					"enableResponsive": true,
+					"tabletColumns": 3,
+					"mobileColumns": 2,
+					"treatAsTabletUnder": 1024,
+					"treatAsPhoneUnder": 600
+				}
+			},
+			"expected": {
+				"responsive": true,
+				"desktop": { "columns": 4, "gutter": 10 },
+				"tablet": { "columns": 3, "gutter": 10 },
+				"mobile": { "columns": 2, "gutter": 10 },
+				"tabletUnder": 1024,
+				"phoneUnder": 600,
+				"aspectCss": "3 / 4",
+				"cellHeight": 800
+			}
+		},
+		{
+			"name": "fit grid, responsive off: one column count and gutter everywhere",
+			"settings": {
+				"general": { "type": "fit-grid", "height": [300, 200, 100] },
+				"layout": {
+					"gridType": "6",
+					"gutter": 24,
+					"tabletGutter": 12,
+					"mobileGutter": 6,
+					"uniformGridTileAspect": "landscape"
+				},
+				"responsive": {
+					"enableResponsive": false,
+					"tabletColumns": 3,
+					"mobileColumns": 1
+				}
+			},
+			"expected": {
+				"responsive": false,
+				"desktop": { "columns": 6, "gutter": 24 },
+				"tablet": { "columns": 6, "gutter": 24 },
+				"mobile": { "columns": 6, "gutter": 24 },
+				"tabletUnder": 1024,
+				"phoneUnder": 600,
+				"aspectCss": "4 / 3",
+				"cellHeight": 300
+			}
+		},
+		{
+			"name": "one desktop column becomes two; custom breakpoints and gutters",
+			"settings": {
+				"general": { "type": "uniform-grid", "height": [20, 20, 20] },
+				"layout": {
+					"gridType": "1",
+					"gutter": 0,
+					"tabletGutter": 8,
+					"mobileGutter": 4,
+					"uniformGridTileAspect": "custom",
+					"uniformGridTileAspectCustom": { "width": 16, "height": 9 }
+				},
+				"responsive": {
+					"enableResponsive": true,
+					"tabletColumns": 5,
+					"mobileColumns": 1,
+					"treatAsTabletUnder": 900,
+					"treatAsPhoneUnder": 480
+				}
+			},
+			"expected": {
+				"responsive": true,
+				"desktop": { "columns": 2, "gutter": 0 },
+				"tablet": { "columns": 5, "gutter": 8 },
+				"mobile": { "columns": 1, "gutter": 4 },
+				"tabletUnder": 900,
+				"phoneUnder": 480,
+				"aspectCss": "16 / 9",
+				"cellHeight": 40
+			}
+		},
+		{
+			"name": "missing and unreadable values take the layout's defaults",
+			"settings": {
+				"general": { "type": "uniform-grid" },
+				"layout": {
+					"gridType": "automatic",
+					"tabletGutter": "wide",
+					"uniformGridTileAspect": "custom",
+					"uniformGridTileAspectCustom": { "width": 0, "height": 45 }
+				},
+				"responsive": {
+					"enableResponsive": 1,
+					"tabletColumns": 0,
+					"mobileColumns": "",
+					"treatAsTabletUnder": 0,
+					"treatAsPhoneUnder": "none"
+				}
+			},
+			"expected": {
+				"responsive": true,
+				"desktop": { "columns": 4, "gutter": 10 },
+				"tablet": { "columns": 2, "gutter": 10 },
+				"mobile": { "columns": 1, "gutter": 10 },
+				"tabletUnder": 1024,
+				"phoneUnder": 600,
+				"aspectCss": "16 / 20",
+				"cellHeight": 800
+			}
+		},
+		{
+			"name": "numeric strings and a square default; oversized fixed height is capped",
+			"settings": {
+				"general": { "type": "fit-grid", "height": ["2600", 500, 400] },
+				"layout": {
+					"gridType": 12,
+					"gutter": "16",
+					"tabletGutter": "",
+					"mobileGutter": null
+				},
+				"responsive": {
+					"enableResponsive": "1",
+					"tabletColumns": "4",
+					"mobileColumns": "2",
+					"treatAsTabletUnder": "1100",
+					"treatAsPhoneUnder": "640"
+				}
+			},
+			"expected": {
+				"responsive": true,
+				"desktop": { "columns": 12, "gutter": 16 },
+				"tablet": { "columns": 4, "gutter": 0 },
+				"mobile": { "columns": 2, "gutter": 0 },
+				"tabletUnder": 1100,
+				"phoneUnder": 640,
+				"aspectCss": "1 / 1",
+				"cellHeight": 2000
+			}
+		}
+	]
+}

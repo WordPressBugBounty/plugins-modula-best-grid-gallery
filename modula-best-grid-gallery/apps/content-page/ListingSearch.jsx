@@ -40,8 +40,27 @@ export function ListingSearch({ view, onChangeView, placeholder }) {
 		}
 	}, [debouncedSearch]);
 
-	const hasValue = Boolean(searchValue);
+	return (
+		<ListingSearchField
+			value={searchValue}
+			onChange={setSearchValue}
+			placeholder={placeholder}
+		/>
+	);
+}
 
+/**
+ * The toolbar's search field: the icon, the input named by its placeholder,
+ * and Clear search while it holds text. Also "Find a photo…" in a gallery's
+ * photos pane.
+ *
+ * @param {{
+ *   value: string,
+ *   onChange: (value: string) => void,
+ *   placeholder: string,
+ * }} props
+ */
+export function ListingSearchField({ value, onChange, placeholder }) {
 	return (
 		<div className="modula-content-page__search">
 			<span className="modula-content-page__search-icon-wrap" aria-hidden>
@@ -50,16 +69,16 @@ export function ListingSearch({ view, onChangeView, placeholder }) {
 			<input
 				type="search"
 				className="modula-content-page__search-input"
-				value={searchValue}
-				onChange={(event) => setSearchValue(event.target.value)}
+				value={value}
+				onChange={(event) => onChange(event.target.value)}
 				placeholder={placeholder}
 				aria-label={placeholder}
 			/>
-			{hasValue ? (
+			{value ? (
 				<button
 					type="button"
 					className="modula-content-page__search-clear"
-					onClick={() => setSearchValue('')}
+					onClick={() => onChange('')}
 					aria-label={__('Clear search', 'modula-best-grid-gallery')}
 				>
 					<Icon icon={closeSmall} size={20} />

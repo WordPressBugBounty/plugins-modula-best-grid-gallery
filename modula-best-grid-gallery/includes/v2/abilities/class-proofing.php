@@ -201,9 +201,6 @@ final class Proofing {
 
 	/** Capture only resources referenced by a refused operation, without any Proofing effect. */
 	public static function rejection_context( string $name, array $input ): ?array {
-		if ( in_array( $name, Proofing_Clients::mutations(), true ) ) {
-			return isset( $input['user_id'] ) ? array( 'client_id' => $input['user_id'] ) : array();
-		}
 		$users = array();
 		if ( isset( $input['user_id'] ) ) {
 			$users[] = $input['user_id'];

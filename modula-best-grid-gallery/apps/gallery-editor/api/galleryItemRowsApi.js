@@ -13,6 +13,9 @@ const MAX_IDS_PER_REQUEST = 50;
 /**
  * @typedef {{ row: Record<string, unknown>, item: Record<string, unknown> }} GalleryItemRowsEntry
  * `row` is what the gallery stores; `item` is that row as the editor bootstrap shows it.
+ * @typedef {{ entries: GalleryItemRowsEntry[], unavailableIds: number[] }} GalleryItemRowsResult
+ * `entries` for the attachments the gallery can show, in order; `unavailableIds`
+ * for those it cannot (no file URL), which get no entry.
  * @typedef {{ type?: string, columns?: number }} GalleryTileLayout The editor's working layout.
  */
 
@@ -36,7 +39,7 @@ function layoutQueryArgs(layout) {
  * @param {number}            galleryId
  * @param {number[]}          ids       Attachment ids, in order.
  * @param {GalleryTileLayout} layout
- * @return {Promise<GalleryItemRowsEntry[]>} One entry per attachment, in order.
+ * @return {Promise<GalleryItemRowsResult>} The rows that can be shown, and the ids that cannot.
  */
 export async function fetchGalleryItemRows(galleryId, ids, layout) {
 	const id = Number(galleryId);
@@ -45,6 +48,7 @@ export async function fetchGalleryItemRows(galleryId, ids, layout) {
 	}
 	const query = layoutQueryArgs(layout);
 	const entries = [];
+	const unavailableIds = [];
 	// One batch at a time: the order of the answers is the order of the ids.
 	for (let start = 0; start < ids.length; start += MAX_IDS_PER_REQUEST) {
 		const batch = ids.slice(start, start + MAX_IDS_PER_REQUEST);
@@ -65,6 +69,10 @@ export async function fetchGalleryItemRows(galleryId, ids, layout) {
 			);
 		}
 		entries.push(...response.images);
+		// An older server answers without the list: every id it answered can be shown.
+		if (Array.isArray(response.unavailable)) {
+			unavailableIds.push(...response.unavailable.map(Number));
+		}
 	}
-	return entries;
+	return { entries, unavailableIds };
 }

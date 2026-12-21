@@ -14,7 +14,8 @@ import {
 
 import {
 	COMPACT_CAPTION_MIN_SIDE_PX,
-	isCompactCaptionTileSize,
+	OPEN_COMPACT_CAPTION_TILE_STATE,
+	nextCompactCaptionTileState,
 	readElementContentBox,
 	resolveCompactCaptionMinSize,
 } from '../utils/compactCaptionTile';
@@ -37,12 +38,8 @@ export function useCompactCaptionTile(enabled, slotHint = {}) {
 		width: hintWidth,
 		height: hintHeight,
 	}));
-	const stickyCompactRef = useRef(false);
-	const previousMinSizeRef = useRef(minSize);
-	if (previousMinSizeRef.current !== minSize) {
-		previousMinSizeRef.current = minSize;
-		stickyCompactRef.current = false;
-	}
+	// The last committed decision: a render React throws away must not move it.
+	const committedStateRef = useRef(OPEN_COMPACT_CAPTION_TILE_STATE);
 
 	const measureRef = useCallback((node) => {
 		setElement(node);
@@ -50,7 +47,6 @@ export function useCompactCaptionTile(enabled, slotHint = {}) {
 
 	useLayoutEffect(() => {
 		if (!enabled) {
-			stickyCompactRef.current = false;
 			setMeasured({ width: hintWidth, height: hintHeight });
 			return undefined;
 		}
@@ -98,18 +94,21 @@ export function useCompactCaptionTile(enabled, slotHint = {}) {
 			? measured.height
 			: hintHeight;
 
-	const nextCompact = Boolean(
-		enabled &&
-			isCompactCaptionTileSize(width, height, {
-				stickyCompact: stickyCompactRef.current,
-				minSize,
-			})
-	);
-	stickyCompactRef.current = nextCompact;
+	const tileState = enabled
+		? nextCompactCaptionTileState(
+				committedStateRef.current,
+				{ width, height },
+				{ minSize }
+			)
+		: OPEN_COMPACT_CAPTION_TILE_STATE;
+
+	useLayoutEffect(() => {
+		committedStateRef.current = tileState;
+	}, [tileState]);
 
 	return {
 		measureRef,
-		isCompact: nextCompact,
+		isCompact: tileState.compact,
 	};
 }
 

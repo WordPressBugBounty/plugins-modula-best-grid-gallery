@@ -3,15 +3,19 @@
  * top bar, rail + settings panel, canvas toolbar, live preview, device pill.
  */
 import { useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import { useStore } from '@tanstack/react-form';
-import { EditorRecoveryNotice, TakeoverLayout } from 'editor-shell';
+import {
+	EditorRecoveryNotice,
+	EditorSaveConflictDialog,
+	TakeoverLayout,
+} from 'editor-shell';
 import { SETTINGS_EDITOR_CATEGORIES } from '../../constants/editorStructure';
 import { useModulaSettingsEditorConfig } from '../../hooks/useModulaSettingsEditorConfig';
 import { getTakeoverStateFromLocationHash } from '../../logic/settingsEditorHash';
 import { useTakeoverAuxiliaryPanel } from '../../context/TakeoverAuxiliaryPanelContext';
 import { useSettingsPanelSections } from '../../context/SettingsPanelSectionsContext';
 import { HoverEffectBuilderProvider } from '../../context/HoverEffectBuilderContext';
-import { BulkEditProvider } from '../../context/BulkEditContext';
 import { useGalleryPostFieldsPart } from '../../hooks/useGalleryPostFieldsPart';
 import { useTakeoverSidebarStateSync } from '../../hooks/useTakeoverSidebarStateSync';
 import { useTakeoverAuxiliarySync } from '../../hooks/useTakeoverAuxiliarySync';
@@ -25,7 +29,7 @@ import { isPaginationSettingsPreviewActive } from '../../utils/isPaginationSetti
 import GallerySidebarRail from '../sidebar/GallerySidebarRail';
 import GalleryTakeoverLivePreviewLazy from '../preview/GalleryTakeoverLivePreviewLazy';
 import GalleryPreviewCanvasToolbar from '../preview/GalleryPreviewCanvasToolbar';
-import BulkEditModalLazy from '../bulk-edit/BulkEditModalLazy';
+import { CanvasSelectionDialogs } from '../canvas-selection/CanvasSelectionSlot';
 import AddMediaDialogLazy from '../add-media/AddMediaDialogLazy';
 import GalleryTakeoverTopBar from './GalleryTakeoverTopBar';
 import TakeoverAuxiliaryPanelHost from './TakeoverAuxiliaryPanelHost';
@@ -87,84 +91,91 @@ export default function GalleryTakeoverShell() {
 	});
 
 	return (
-		<BulkEditProvider>
-			<HoverEffectBuilderProvider
-				activeCategory={activeCategory}
-				hoverEffectBuilderActive={hoverEffectBuilderActive}
+		<HoverEffectBuilderProvider
+			activeCategory={activeCategory}
+			hoverEffectBuilderActive={hoverEffectBuilderActive}
+		>
+			<TakeoverLayout
+				previewViewport={previewViewport}
+				onPreviewViewportChange={setPreviewViewport}
+				topBar={
+					<GalleryTakeoverTopBar
+						galleryId={galleryId}
+						postTitle={postFields.title}
+						onPostTitleChange={postFields.setTitle}
+						onPostTitleCommit={postFields.commitTitle}
+						adminUrl={adminUrl}
+						newGalleryUrl={getNewGalleryUrl(config)}
+						history={undoRedo}
+						documentStatus={postFields.status}
+						documentStatusLabel={postFields.statusLabel}
+						documentStatusChoices={config.postStatusChoices || []}
+						onDocumentStatusChange={postFields.setStatus}
+						documentNeverSaved={postFields.neverSaved}
+						canEditDocumentStatus={Boolean(
+							config.canEditGalleryStatus
+						)}
+					/>
+				}
+				sidebar={
+					<GallerySidebarRail
+						activeCategory={activeCategory}
+						setActiveCategory={setActiveCategory}
+					/>
+				}
+				toolbar={
+					<form.Subscribe
+						selector={(s) =>
+							typeof s.values?.general?.type === 'string'
+								? s.values.general.type
+								: ''
+						}
+					>
+						{(galleryType) => (
+							<>
+								<GalleryPreviewCanvasToolbar
+									galleryId={galleryId}
+									galleryType={galleryType}
+								/>
+								<ProUpdateNotice />
+								<LicenseExpiredBanner />
+								<EditorRecoveryNotice />
+							</>
+						)}
+					</form.Subscribe>
+				}
+				auxiliary={
+					isAuxiliaryOpen ? (
+						<TakeoverAuxiliaryPanelHost galleryId={galleryId} />
+					) : null
+				}
+				canvas={
+					<GalleryTakeoverLivePreviewLazy
+						galleryId={galleryId}
+						postTitle={postFields.title}
+						previewViewport={previewViewport}
+						activeCategory={activeCategory}
+						hoverEffectBuilderActive={hoverEffectBuilderActive}
+						lightboxPreviewActive={lightboxPreviewActive}
+						filtersPreviewActive={filtersPreviewActive}
+						paginationPreviewActive={paginationPreviewActive}
+					/>
+				}
 			>
-				<TakeoverLayout
-					previewViewport={previewViewport}
-					onPreviewViewportChange={setPreviewViewport}
-					topBar={
-						<GalleryTakeoverTopBar
-							galleryId={galleryId}
-							postTitle={postFields.title}
-							onPostTitleChange={postFields.setTitle}
-							onPostTitleCommit={postFields.commitTitle}
-							adminUrl={adminUrl}
-							newGalleryUrl={getNewGalleryUrl(config)}
-							history={undoRedo}
-							documentStatus={postFields.status}
-							documentStatusLabel={postFields.statusLabel}
-							documentStatusChoices={
-								config.postStatusChoices || []
-							}
-							onDocumentStatusChange={postFields.setStatus}
-							canEditDocumentStatus={Boolean(
-								config.canEditGalleryStatus
-							)}
-						/>
-					}
-					sidebar={
-						<GallerySidebarRail
-							activeCategory={activeCategory}
-							setActiveCategory={setActiveCategory}
-						/>
-					}
-					toolbar={
-						<form.Subscribe
-							selector={(s) =>
-								typeof s.values?.general?.type === 'string'
-									? s.values.general.type
-									: ''
-							}
-						>
-							{(galleryType) => (
-								<>
-									<GalleryPreviewCanvasToolbar
-										galleryId={galleryId}
-										galleryType={galleryType}
-									/>
-									<ProUpdateNotice />
-									<LicenseExpiredBanner />
-									<EditorRecoveryNotice />
-								</>
-							)}
-						</form.Subscribe>
-					}
-					auxiliary={
-						isAuxiliaryOpen ? (
-							<TakeoverAuxiliaryPanelHost galleryId={galleryId} />
-						) : null
-					}
-					canvas={
-						<GalleryTakeoverLivePreviewLazy
-							galleryId={galleryId}
-							postTitle={postFields.title}
-							previewViewport={previewViewport}
-							activeCategory={activeCategory}
-							hoverEffectBuilderActive={hoverEffectBuilderActive}
-							lightboxPreviewActive={lightboxPreviewActive}
-							filtersPreviewActive={filtersPreviewActive}
-							paginationPreviewActive={paginationPreviewActive}
-						/>
-					}
-				>
-					<GallerySettingsSavePart />
-				</TakeoverLayout>
-				<BulkEditModalLazy />
-				<AddMediaDialogLazy />
-			</HoverEffectBuilderProvider>
-		</BulkEditProvider>
+				<GallerySettingsSavePart />
+			</TakeoverLayout>
+			<CanvasSelectionDialogs />
+			<AddMediaDialogLazy />
+			<EditorSaveConflictDialog
+				title={__(
+					'Your changes were not saved',
+					'modula-best-grid-gallery'
+				)}
+				message={__(
+					'This gallery was changed somewhere else since you opened it. Reload to discard your changes and load the saved gallery, or keep editing (nothing is saved).',
+					'modula-best-grid-gallery'
+				)}
+			/>
+		</HoverEffectBuilderProvider>
 	);
 }

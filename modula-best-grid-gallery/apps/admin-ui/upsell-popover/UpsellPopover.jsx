@@ -13,7 +13,9 @@ import { placeUpsellPopover } from './placeUpsellPopover';
 /**
  * The small upsell a locked row or option opens (canvas "5 · Editor –
  * Lite"): a lock, what is locked and the plan line, then "Not now" and the
- * call to action, a link that opens in a new tab. It sits next to `anchor`
+ * call to action, a link that opens in a new tab. A control that is not
+ * otherwise explained adds `text`, a sentence or two on what the feature
+ * does. It sits next to `anchor`
  * (`placeUpsellPopover`) with no dim, and the page stays usable.
  *
  * Opening moves focus to Close. Escape, Close and "Not now" return focus to
@@ -24,6 +26,7 @@ import { placeUpsellPopover } from './placeUpsellPopover';
  * @param {boolean}          props.open
  * @param {HTMLElement|null} props.anchor   The row or pill that opened it.
  * @param {string}           props.title    What is locked, e.g. "Zoom is part of Modula Business".
+ * @param {string}           [props.text]   What the feature does, between the title and the plan line.
  * @param {string}           [props.line]   The plan line, e.g. "Included in Business".
  * @param {string}           props.ctaLabel
  * @param {string}           props.ctaHref
@@ -33,6 +36,7 @@ export function UpsellPopover({
 	open,
 	anchor,
 	title,
+	text = '',
 	line = '',
 	ctaLabel,
 	ctaHref,
@@ -42,6 +46,7 @@ export function UpsellPopover({
 	const [position, setPosition] = useState(null);
 	const id = useId();
 	const titleId = `modula-admin-upsell-title-${id}`;
+	const textId = `modula-admin-upsell-text-${id}`;
 	const lineId = `modula-admin-upsell-line-${id}`;
 	// The document listeners live while it is open; they read the latest callback.
 	const onCloseRef = useRef(onClose);
@@ -75,7 +80,7 @@ export function UpsellPopover({
 			view.removeEventListener('scroll', place, true);
 		};
 		// New text changes its height, so it is placed again.
-	}, [open, anchor, title, line]);
+	}, [open, anchor, title, text, line]);
 
 	const placed = position !== null;
 
@@ -111,6 +116,10 @@ export function UpsellPopover({
 		return null;
 	}
 
+	const describedBy = [text ? textId : '', line ? lineId : '']
+		.filter(Boolean)
+		.join(' ');
+
 	const dismiss = () => {
 		if (anchor?.isConnected) {
 			anchor.focus();
@@ -144,7 +153,7 @@ export function UpsellPopover({
 			open
 			ref={panelRef}
 			aria-labelledby={titleId}
-			aria-describedby={line ? lineId : undefined}
+			aria-describedby={describedBy || undefined}
 			className="modula-admin-upsell-popover"
 			style={position ?? { visibility: 'hidden' }}
 			onKeyDown={onKeyDown}
@@ -164,6 +173,14 @@ export function UpsellPopover({
 					>
 						{title}
 					</h2>
+					{text ? (
+						<p
+							id={textId}
+							className="modula-admin-upsell-popover__description"
+						>
+							{text}
+						</p>
+					) : null}
 					{line ? (
 						<p
 							id={lineId}

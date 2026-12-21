@@ -111,7 +111,8 @@
 		.modula-admin-color__button,
 		.modula-admin-preset-tiles__tile.is-active,
 		.modula-admin-plan-badge.is-action,
-		.modula-admin-reset {
+		.modula-admin-reset,
+		.modula-admin-section-heading__button {
 			@include mixins.focus-ring;
 		}
 
@@ -324,5 +325,82 @@
 		flex-direction: column;
 		gap: var(--modula-admin-section-gap);
 		max-width: 860px;
+	}
+
+	// Organizer sidebar (artboard 22): a 300px white column.
+	.modula-admin-demo__organizer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 28px;
+	}
+
+	.modula-admin-demo__sidebar,
+	.modula-admin-demo__tree-frame {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		box-sizing: border-box;
+		width: 300px;
+		max-width: 100%;
+		padding: 16px 10px;
+		border: 1px solid var(--modula-admin-border);
+		border-radius: var(--modula-admin-radius-md);
+		background: var(--modula-admin-surface);
+	}
+
+	.modula-admin-demo__tree-frame {
+		width: 260px;
+		padding: 10px;
+	}
+
+	.modula-admin-demo__organizer-side {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 10px;
+		color: var(--modula-admin-ink-muted);
+		font-size: var(--modula-admin-text-help);
+
+		p {
+			margin: 0;
+		}
+	}
+
+	.modula-admin-demo__drag-file {
+		padding: 10px 14px;
+		border: 1px dashed var(--modula-admin-border-field);
+		border-radius: var(--modula-admin-radius-md);
+		background: var(--modula-admin-surface-sunken);
+		color: var(--modula-admin-ink);
+		cursor: grab;
+	}
+
+	.modula-admin-demo__row-menu {
+		@include mixins.button-reset;
+		width: 26px;
+		height: 26px;
+		border-radius: var(--modula-admin-radius-sm);
+		color: var(--modula-admin-ink-soft);
+
+		&:hover {
+			background: var(--modula-admin-surface-hover-strong);
+		}
+
+		&:focus-visible {
+			@include mixins.focus-ring;
+		}
+	}
+
+	.modula-admin-demo__locked-note,
+	.modula-admin-demo__empty {
+		margin: 4px 10px 8px;
+		color: var(--modula-admin-ink-muted);
+		font-size: var(--modula-admin-text-help);
+	}
+
+	.modula-admin-demo__bar-frame {
+		width: 640px;
+		max-width: 100%;
 	}
 }

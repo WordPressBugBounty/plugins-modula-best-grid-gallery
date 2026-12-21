@@ -1,6 +1,6 @@
 <?php
 /**
- * Pure seam: Fancybox + Custom URL → hybrid Image click eligibility and flat settings transform.
+ * Pure seam: Lightbox + Custom URL → hybrid Image click eligibility and flat settings transform.
  *
  * No WordPress I/O. Persistence, notice, and Diagnostics call these then write meta.
  *
@@ -42,9 +42,9 @@ function modula_custom_url_hybrid_images_have_custom_url( $images ) {
 /**
  * Whether flat gallery settings + images are eligible for hybrid Image click migration.
  *
- * Beta only: classic galleries keep the pre-3.0 Fancybox + Custom URL tile redirect
+ * Beta only: classic galleries keep the pre-3.0 Lightbox + Custom URL tile redirect
  * habit and are never rewritten by this tool. Eligible when the gallery is Beta,
- * coerced Image click mode is Fancybox, and at least one image has a Custom URL.
+ * coerced Image click mode is Lightbox, and at least one image has a Custom URL.
  *
  * @param mixed $settings Flat modula-settings.
  * @param mixed $images   modula-images list.

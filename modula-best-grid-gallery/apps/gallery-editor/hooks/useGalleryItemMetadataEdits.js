@@ -14,33 +14,34 @@ import {
 	storeIndexToCoreIndex,
 } from 'gallery-shared/preview';
 import { useCallback, useEffect, useRef } from '@wordpress/element';
-import { parseFiltersField } from '../components/bulk-edit/bulkEditUtils';
-import { mergeTagsIntoGalleryFilterSettings } from '../components/bulk-edit/bulkEditSave';
 import { useGallerySettingsFormBundle } from '../form/GallerySettingsFormContext';
 import { resolveProGateLock } from '../logic/proGateLock';
 import { useModulaSettingsEditorConfig } from './useModulaSettingsEditorConfig';
 import { collectImageMetadataEditValues } from '../utils/galleryItemEditDirtyState';
 import { applyImageMetadataEditToCatalog } from '../utils/galleryItemMetadataEdit';
 import { getGalleryPreviewReduxStore } from '../utils/previewReduxStoreRef';
+import { imageEditSectionFieldKeys } from '../utils/imageEditSectionFields';
 
 /**
  * @param {{
  *   storeIndex: number,
  *   attachmentId: number,
  *   form: import('@tanstack/react-form').ReactFormExtendedApi<any>,
+ *   item?: Object,
+ *   onStorage?: boolean,
  *   enabled?: boolean,
- * }} args
+ * }} args `item`, `onStorage`: the image and whether its file is on storage, for the Pro sections' `isShown`.
  * @return {{
  *   flush: () => Promise<void>,
- *   filtersGate: { allowed: boolean },
  *   videoGate: { allowed: boolean },
- *   exifGate: { allowed: boolean },
  * }} `flush` applies what the store does not have yet (the caption editor's live text).
  */
 export function useGalleryItemMetadataEdits({
 	storeIndex,
 	attachmentId,
 	form,
+	item,
+	onStorage = false,
 	enabled = true,
 }) {
 	const { form: gallerySettingsForm } = useGallerySettingsFormBundle();
@@ -50,11 +51,6 @@ export function useGalleryItemMetadataEdits({
 		{ kind: 'requiresExtension', extensionSlug: 'modula-video' },
 		editor
 	);
-	const exifGate = resolveProGateLock(
-		{ kind: 'requiresExtension', extensionSlug: 'modula-exif' },
-		editor
-	);
-	const filtersGate = resolveProGateLock({ kind: 'requiresPro' }, editor);
 
 	const argsRef = useRef(null);
 	argsRef.current = {
@@ -62,13 +58,17 @@ export function useGalleryItemMetadataEdits({
 		attachmentId,
 		form,
 		enabled,
-		gallerySettingsForm,
 		groups: {
-			filters: filtersGate.allowed,
 			video: videoGate.allowed,
-			exif:
-				exifGate.allowed &&
-				Boolean(gallerySettingsForm.state.values?.exif?.enableExif),
+			// The fields of the Pro sections shown for this image
+			// (`imageEditSection`), such as EXIF's and the filters.
+			sectionFields: imageEditSectionFieldKeys({
+				item,
+				attachmentId,
+				form,
+				settings: gallerySettingsForm.state.values,
+				onStorage,
+			}),
 		},
 	};
 
@@ -99,12 +99,6 @@ export function useGalleryItemMetadataEdits({
 		if (next === catalog) {
 			return;
 		}
-		if (next[coreIndex].filters !== catalog[coreIndex].filters) {
-			mergeTagsIntoGalleryFilterSettings(
-				args.gallerySettingsForm,
-				parseFiltersField(next[coreIndex].filters)
-			);
-		}
 		commitPreviewCatalog(store, next);
 	}, []);
 
@@ -120,5 +114,5 @@ export function useGalleryItemMetadataEdits({
 		return Promise.resolve();
 	}, [applyEdits]);
 
-	return { flush, filtersGate, videoGate, exifGate };
+	return { flush, videoGate };
 }

@@ -8,6 +8,7 @@ import { SettingSearch as ShellSettingSearch } from 'editor-shell';
 import { SETTINGS_EDITOR_CATEGORIES } from '../../../constants/editorStructure';
 import { useGallerySettingsFormBundle } from '../../../form/GallerySettingsFormContext';
 import { useLiveGalleryPhotoCount } from '../../../hooks/useLiveGalleryPhotoCount';
+import { useLiveGalleryStorageImageCount } from '../../../hooks/useLiveGalleryStorageImageCount';
 import { useModulaSettingsEditorConfig } from '../../../hooks/useModulaSettingsEditorConfig';
 import {
 	buildSettingSearchIndex,
@@ -32,6 +33,7 @@ export default function SettingSearch({
 	const values = useStore(form.store, (state) => state.values);
 	// Rows gated on the photo count leave or join the results as photos change.
 	const photoCount = useLiveGalleryPhotoCount();
+	const storageImageCount = useLiveGalleryStorageImageCount();
 
 	const groupLabels = editor.formUi?.groupLabels;
 	const index = useMemo(
@@ -40,9 +42,9 @@ export default function SettingSearch({
 	);
 	const listShown = useCallback(
 		() => listShownSettings(index, values, editor),
-		// photoCount is read through the form rules, not passed in.
+		// The counts are read through the form rules, not passed in.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[index, values, editor, photoCount]
+		[index, values, editor, photoCount, storageImageCount]
 	);
 
 	return (

@@ -6,13 +6,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class Ai_Compatibility {
+
+	/** The former Modula ImageSEO add-on, whose features are now in Modula. */
+	const IMAGESEO_PLUGIN = 'modula-imageseo/modula-imageseo.php';
+
+	/** Notification that asks the user to deactivate the add-on. */
+	const IMAGESEO_NOTICE = 'modula-imageseo-active';
+
 	public function __construct() {
-		// Check for ImageSEO plugin on every page load
 		add_action( 'admin_init', array( $this, 'check_imageseo_plugin' ) );
 	}
 
 	/**
-	 * Check if Modula ImageSEO plugin is active and deactivate it
+	 * While Modula ImageSEO is active, carry its API key over and ask the user to
+	 * deactivate it. Modula never deactivates it itself: only the user changes
+	 * which plugins are active (WordPress.org plugin guidelines).
 	 *
 	 * @return void
 	 */
@@ -25,24 +33,39 @@ class Ai_Compatibility {
 			require_once MODULA_PATH . 'includes/admin/notifications/class-modula-notifications.php';
 		}
 
-		if ( ! is_plugin_active( 'modula-imageseo/modula-imageseo.php' ) ) {
+		if ( ! is_plugin_active( self::IMAGESEO_PLUGIN ) ) {
+			\WPChill_Notifications::remove_notification( self::IMAGESEO_NOTICE );
 			return;
 		}
 
-		deactivate_plugins( 'modula-imageseo/modula-imageseo.php' );
+		self::copy_imageseo_key();
 
-		$key = get_option( 'imageseo_api_key', null );
-
-		if ( ! empty( $key ) ) {
-			update_option( 'modula_ai_api_key', $key );
+		// The notice is stored once; checking first keeps admin_init free of a write per page load.
+		if ( false !== get_option( \WPChill_Notifications::$notification_prefix . self::IMAGESEO_NOTICE ) ) {
+			return;
 		}
 
 		$notice = array(
-			'title'   => __( 'Modula ImageSEO Deactivated', 'modula-best-grid-gallery' ),
-			'message' => __( 'Modula ImageSEO plugin has been automatically deactivated as its functionality is now included in Modula. You can safely delete the Modula ImageSEO plugin.', 'modula-best-grid-gallery' ),
+			'title'   => __( 'Modula ImageSEO is no longer needed', 'modula-best-grid-gallery' ),
+			'message' => __( 'Its features are now included in Modula. Please deactivate the Modula ImageSEO plugin from the Plugins page; you can then delete it.', 'modula-best-grid-gallery' ),
 			'status'  => 'warning',
 		);
 
-		\Modula_Notifications::add_notification( 'modula-imageseo-deactivated', $notice );
+		\Modula_Notifications::add_notification( self::IMAGESEO_NOTICE, $notice );
+	}
+
+	/**
+	 * Copy the ImageSEO API key into Modula when Modula has none, so a key the
+	 * user saved in Modula is never overwritten.
+	 *
+	 * @return void
+	 */
+	private static function copy_imageseo_key() {
+		$key = get_option( 'imageseo_api_key', null );
+		if ( empty( $key ) || ! empty( get_option( 'modula_ai_api_key', '' ) ) ) {
+			return;
+		}
+
+		update_option( 'modula_ai_api_key', $key );
 	}
 }

@@ -1,10 +1,10 @@
 /**
- * Resolve the item list used for Fancybox when “Show all images in lightbox” is on.
+ * Resolve the item list used for Lightbox when “Show all images in lightbox” is on.
  * Never mutates gallery display items — fetch/cache is lightbox-only.
  *
  * @package
  */
-import { isLightboxToggleOn } from '../utils/lightboxSettingsToFancyboxOpts';
+import { isLightboxToggleOn } from '../utils/lightboxSettingsToLightboxOpts';
 
 /** @type {Map<string, unknown[]>} */
 const catalogCache = new Map();

@@ -1,0 +1,30 @@
+// A media folder row's parts that every sidebar draws the same way: the
+// Media Library sidebar, the Folders page and a folder scope's organizer.
+// Each entry stylesheet loads this once, through `folder-sidebar` or itself.
+
+// A row's ⋮ menu button (SidebarRowMenu). 32px, in the 36px row, so it is
+// easy to hit without choosing the row instead.
+.wpchill-folders-sidebar__row-menu {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--modula-admin-radius-sm);
+	background: transparent;
+	color: var(--modula-admin-ink-soft);
+	cursor: pointer;
+
+	&:hover {
+		background: var(--modula-admin-surface-hover-strong);
+		color: var(--modula-admin-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--modula-admin-ink);
+		outline-offset: 2px;
+	}
+}

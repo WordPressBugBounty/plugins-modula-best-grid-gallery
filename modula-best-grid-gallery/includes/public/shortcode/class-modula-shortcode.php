@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  *
@@ -65,16 +68,16 @@ class Modula_Shortcode {
 	public function add_gallery_scripts() {
 		$suffix = ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) ? '' : '.min';
 
-		wp_register_style( 'modula-fancybox', MODULA_URL . 'assets/css/front/fancybox' . $suffix . '.css', null, MODULA_LITE_VERSION );
+		wp_register_style( 'modula-fancybox', MODULA_URL . 'assets/css/front/modula-lightbox.min.css', null, MODULA_LITE_VERSION );
 		wp_register_style( 'modula', MODULA_URL . 'assets/css/front.css', null, MODULA_LITE_VERSION );
 
 		// Scripts necessary for some galleries
-		wp_register_script( 'dompurify', MODULA_URL . 'assets/js/front/purify.min.js', array(), MODULA_LITE_VERSION, true );
+		Modula_Helper::register_dompurify_script();
 		wp_register_script( 'modula-isotope', MODULA_URL . 'assets/js/front/isotope' . $suffix . '.js', array( 'jquery' ), MODULA_LITE_VERSION, true );
 		wp_register_script( 'modula-isotope-packery', MODULA_URL . 'assets/js/front/isotope-packery' . $suffix . '.js', array( 'jquery', 'modula-isotope' ), MODULA_LITE_VERSION, true );
 		wp_register_script( 'modula-grid-justified-gallery', MODULA_URL . 'assets/js/front/justifiedGallery' . $suffix . '.js', array( 'jquery' ), MODULA_LITE_VERSION, true );
-		wp_register_script( 'modula-fancybox', MODULA_URL . 'assets/js/front/fancybox' . $suffix . '.js', array( 'jquery', 'modulaFancybox' ), MODULA_LITE_VERSION, true );
-		wp_register_script( 'modulaFancybox', MODULA_URL . 'assets/js/front/modula-fancybox' . $suffix . '.js', array( 'dompurify' ), MODULA_LITE_VERSION, true );
+		wp_register_script( 'modula-fancybox', MODULA_URL . 'assets/js/front/modula-lightbox.min.js', array( 'jquery', 'modulaFancybox' ), MODULA_LITE_VERSION, true );
+		wp_register_script( 'modulaFancybox', MODULA_URL . 'assets/js/front/modula-lightbox-classic' . $suffix . '.js', array( Modula_Helper::DOMPURIFY_SCRIPT_HANDLE ), MODULA_LITE_VERSION, true );
 		Modula_Helper::add_lightbox_share_buttons_inline_script( 'modulaFancybox' );
 		wp_register_script( 'modula-lazysizes', MODULA_URL . 'assets/js/front/lazysizes' . $suffix . '.js', array( 'jquery' ), MODULA_LITE_VERSION, true );
 
@@ -232,6 +235,11 @@ class Modula_Shortcode {
 
 		$default = Modula_CPT_Fields_Helper::get_defaults();
 
+		// A Pro-owned type nothing draws here (Parallax; Slider, Video, BnB without Pro) renders as Grid.
+		if ( isset( $settings['type'] ) ) {
+			$settings['type'] = Modula_CPT_Fields_Helper::classic_gallery_type( $settings['type'] );
+		}
+
 		// Check "grid_type" before parsing and unset so defaults could be used.
 		if ( isset( $settings['type'] ) && 'grid' === $settings['type'] && empty( $settings['grid_type'] ) ) {
 			unset( $settings['grid_type'] );
@@ -253,7 +261,7 @@ class Modula_Shortcode {
 
 			// If there is HTML, then we stop trying to display the gallery and return THAT HTML.
 			$pre_output = apply_filters( 'modula_pre_output_filter', '', $settings, $gallery );
-			return $pre_output;
+			return \Modula\V2\Shortcode\Pre_Output_Html::sanitize( $pre_output );
 		}
 
 		/* Get gallery images */
@@ -566,7 +574,7 @@ class Modula_Shortcode {
 
 
 	/**
-	 * Create our options for Fancybox
+	 * Create our options for Lightbox
 	 *
 	 * @param $settings
 	 *

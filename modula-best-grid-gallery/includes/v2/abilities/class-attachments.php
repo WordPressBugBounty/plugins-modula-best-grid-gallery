@@ -7,6 +7,7 @@ use WPChill\Folders\Rest\Folders_Controller;
 use WPChill\Folders\Usage\Usage_Service;
 use Modula\V2\Meta_Sync;
 use Modula\V2\Beta_Settings;
+use Modula\V2\Shortcode\Gallery_Pipeline;
 defined( 'ABSPATH' ) || exit;
 final class Attachments {
 	public const UPDATE = 'modula/update-attachment-text';
@@ -291,7 +292,7 @@ final class Attachments {
 					continue;
 				}
 				$items = Beta_Settings::is_beta_gallery( $gallery_id ) ? Meta_Sync::get_images_v2( $gallery_id ) : get_post_meta( $gallery_id, 'modula-images', true );
-				if ( \Modula\Bound_Gallery\Bound_Gallery::references_attachment( $gallery_id, $id, is_array( $items ) ? $items : array() ) ) {
+				if ( array() !== Gallery_Pipeline::used_attachment_ids( $items, (int) $gallery_id, array( $id ), $query->posts ) ) {
 					$rows[] = array(
 						'id'          => $gallery_id,
 						'object_type' => 'modula-gallery',

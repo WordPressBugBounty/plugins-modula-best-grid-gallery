@@ -38,8 +38,8 @@ class Modula_WP_Core_Gallery_Importer {
 		global $wpdb;
 		$empty_galleries = array();
 
-		$post_in    = "'post','page'";
-		$post_types = get_post_types(
+		$searched_types = array( 'post', 'page' );
+		$post_types     = get_post_types(
 			array(
 				'show_in_menu' => true,
 				'public'       => true,
@@ -49,12 +49,13 @@ class Modula_WP_Core_Gallery_Importer {
 		foreach ( $post_types as $post_type ) {
 			// exclude previous set and attachment from sql query
 			if ( $post_type != 'post' && $post_type != 'page' && $post_type != 'attachment' ) {
-				$post_in .= ",'" . $post_type . "'";
+				$searched_types[] = $post_type;
 			}
 		}
 
-		$sql       = $wpdb->prepare( "SELECT ID, post_title, post_content FROM {$wpdb->posts} WHERE post_type IN ({$post_in}) AND post_content LIKE %s", '%[gallery%' );
-		$galleries = $wpdb->get_results( $sql );
+		$type_placeholders = implode( ',', array_fill( 0, count( $searched_types ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $type_placeholders is one %s per post type, built above, where the sniff cannot see them.
+		$galleries = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_title, post_content FROM {$wpdb->posts} WHERE post_type IN ({$type_placeholders}) AND post_content LIKE %s", array_merge( $searched_types, array( '%[gallery%' ) ) ) );
 		$core_gal  = array();
 		$return_galleries = array();
 		if ( count( $galleries ) != 0 ) {
@@ -121,6 +122,11 @@ class Modula_WP_Core_Gallery_Importer {
 
 			// Run a security check first.
 			check_ajax_referer( 'modula-importer', 'nonce' );
+
+			// The nonce is handed out with the settings tabs, which ask for this capability; the nonce alone is not a permission.
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_die( -1, 403 );
+			}
 
 			if ( ! isset( $_POST['id'] ) ) {
 				$this->modula_import_result( false, esc_html__( 'No gallery was selected', 'modula-best-grid-gallery' ) );
@@ -191,12 +197,13 @@ class Modula_WP_Core_Gallery_Importer {
 				$modula_shortcode  = '[modula id="' . $modula_gallery_id . '"]';
 
 				// Replace Gallery PhotoBlocks shortcode with Modula Shortcode in Posts, Pages and CPTs
-				$sql = $wpdb->prepare(
-					'UPDATE ' . $wpdb->prefix . "posts SET post_content = REPLACE(post_content, '%s', '%s')",
-					$wp_core_shortcode,
-					$modula_shortcode
+				$wpdb->query(
+					$wpdb->prepare(
+						"UPDATE {$wpdb->posts} SET post_content = REPLACE(post_content, %s, %s)",
+						$wp_core_shortcode,
+						$modula_shortcode
+					)
 				);
-				$wpdb->query( $sql );
 			}
 		}
 

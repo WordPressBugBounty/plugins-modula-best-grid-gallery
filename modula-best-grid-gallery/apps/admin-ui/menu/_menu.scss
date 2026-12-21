@@ -30,6 +30,18 @@
 	color: var(--modula-admin-ink-muted);
 }
 
+// A menu opened from a Tree row renders inside the row's `[role="treeitem"]`,
+// where wp-admin's common.css draws every `span[aria-hidden]` as an absolute
+// dashicon (see _tree.scss): the icon, box and check left the item's line
+// and covered the label. Under `.modula-admin-ui` this selector outranks
+// that rule and undoes each of its properties (every part is a flex box).
+.modula-admin-menu__item > [aria-hidden] {
+	position: static;
+	display: flex;
+	font: inherit;
+	pointer-events: auto;
+}
+
 // Move to trash, Delete permanently: label and icon in the danger colour.
 .modula-admin-menu__item.is-destructive,
 .modula-admin-menu__item.is-destructive .modula-admin-menu__icon {
@@ -78,10 +90,86 @@
 	}
 }
 
+// A row of colour swatches (a folder's Color group): one line, the menu
+// widens rather than wrap it (nine 22px swatches fit the 360px cap).
+.modula-admin-menu__swatches {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 6px;
+	padding: 4px 14px 8px;
+}
+
+// Drawn like ColorField's preset swatches.
+.modula-admin-menu__swatch {
+	@include mixins.button-reset;
+	flex: 0 0 auto;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--modula-admin-swatch-color);
+	box-shadow: inset 0 0 0 1px var(--modula-admin-border-strong);
+
+	// No colour: an empty, dashed circle.
+	&.is-default {
+		border: 1.5px dashed var(--modula-admin-ink-muted);
+		background: none;
+	}
+
+	&[aria-checked="true"] {
+		box-shadow:
+			inset 0 0 0 1px var(--modula-admin-border-strong),
+			0 0 0 2px var(--modula-admin-surface),
+			0 0 0 4px var(--modula-admin-ink);
+	}
+
+	&:focus-visible {
+		@include mixins.focus-ring;
+		outline-offset: 5px;
+	}
+
+	// Forced colours drop box-shadows and backgrounds: keep the colours,
+	// and mark the chosen swatch with an outline.
+	@media (forced-colors: active) {
+		forced-color-adjust: none;
+		border: 1px solid canvastext;
+
+		&.is-default {
+			border-style: dashed;
+		}
+
+		&[aria-checked="true"] {
+			outline: 2px solid highlight;
+			outline-offset: 2px;
+		}
+	}
+}
+
 .modula-admin-menu__group + .modula-admin-menu__group {
 	margin-top: 4px;
 	padding-top: 4px;
 	border-top: 1px solid var(--modula-admin-border-divider);
+}
+
+// The search field first in a long menu (Move to folder). It stays at the
+// top while the items scroll under it.
+.modula-admin-menu__search {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding: 6px 8px;
+	background: var(--modula-admin-surface);
+}
+
+.modula-admin-menu__search-field {
+	@include mixins.field;
+	width: 100%;
+	min-height: 36px;
+}
+
+.modula-admin-menu__empty {
+	margin: 6px 6px 2px;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-caption);
 }
 
 .modula-admin-menu__group-label {

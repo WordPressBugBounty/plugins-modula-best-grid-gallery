@@ -1,111 +1,5 @@
 /******/ (() => { // webpackBootstrap
 /******/ 	"use strict";
-/******/ 	var __webpack_modules__ = ({
-
-/***/ 20:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
-
-var __webpack_unused_export__;
-/**
- * @license React
- * react-jsx-runtime.production.min.js
- *
- * Copyright (c) Facebook, Inc. and its affiliates.
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- */
-var f=__webpack_require__(540),k=Symbol.for("react.element"),l=Symbol.for("react.fragment"),m=Object.prototype.hasOwnProperty,n=f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner,p={key:!0,ref:!0,__self:!0,__source:!0};
-function q(c,a,g){var b,d={},e=null,h=null;void 0!==g&&(e=""+g);void 0!==a.key&&(e=""+a.key);void 0!==a.ref&&(h=a.ref);for(b in a)m.call(a,b)&&!p.hasOwnProperty(b)&&(d[b]=a[b]);if(c&&c.defaultProps)for(b in a=c.defaultProps,a)void 0===d[b]&&(d[b]=a[b]);return{$$typeof:k,type:c,key:e,ref:h,props:d,_owner:n.current}}__webpack_unused_export__=l;exports.jsx=q;__webpack_unused_export__=q;
-
-
-/***/ }),
-
-/***/ 287:
-/***/ ((__unused_webpack_module, exports) => {
-
-/**
- * @license React
- * react.production.min.js
- *
- * Copyright (c) Facebook, Inc. and its affiliates.
- *
- * This source code is licensed under the MIT license found in the
- * LICENSE file in the root directory of this source tree.
- */
-var l=Symbol.for("react.element"),n=Symbol.for("react.portal"),p=Symbol.for("react.fragment"),q=Symbol.for("react.strict_mode"),r=Symbol.for("react.profiler"),t=Symbol.for("react.provider"),u=Symbol.for("react.context"),v=Symbol.for("react.forward_ref"),w=Symbol.for("react.suspense"),x=Symbol.for("react.memo"),y=Symbol.for("react.lazy"),z=Symbol.iterator;function A(a){if(null===a||"object"!==typeof a)return null;a=z&&a[z]||a["@@iterator"];return"function"===typeof a?a:null}
-var B={isMounted:function(){return!1},enqueueForceUpdate:function(){},enqueueReplaceState:function(){},enqueueSetState:function(){}},C=Object.assign,D={};function E(a,b,e){this.props=a;this.context=b;this.refs=D;this.updater=e||B}E.prototype.isReactComponent={};
-E.prototype.setState=function(a,b){if("object"!==typeof a&&"function"!==typeof a&&null!=a)throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");this.updater.enqueueSetState(this,a,b,"setState")};E.prototype.forceUpdate=function(a){this.updater.enqueueForceUpdate(this,a,"forceUpdate")};function F(){}F.prototype=E.prototype;function G(a,b,e){this.props=a;this.context=b;this.refs=D;this.updater=e||B}var H=G.prototype=new F;
-H.constructor=G;C(H,E.prototype);H.isPureReactComponent=!0;var I=Array.isArray,J=Object.prototype.hasOwnProperty,K={current:null},L={key:!0,ref:!0,__self:!0,__source:!0};
-function M(a,b,e){var d,c={},k=null,h=null;if(null!=b)for(d in void 0!==b.ref&&(h=b.ref),void 0!==b.key&&(k=""+b.key),b)J.call(b,d)&&!L.hasOwnProperty(d)&&(c[d]=b[d]);var g=arguments.length-2;if(1===g)c.children=e;else if(1<g){for(var f=Array(g),m=0;m<g;m++)f[m]=arguments[m+2];c.children=f}if(a&&a.defaultProps)for(d in g=a.defaultProps,g)void 0===c[d]&&(c[d]=g[d]);return{$$typeof:l,type:a,key:k,ref:h,props:c,_owner:K.current}}
-function N(a,b){return{$$typeof:l,type:a.type,key:b,ref:a.ref,props:a.props,_owner:a._owner}}function O(a){return"object"===typeof a&&null!==a&&a.$$typeof===l}function escape(a){var b={"=":"=0",":":"=2"};return"$"+a.replace(/[=:]/g,function(a){return b[a]})}var P=/\/+/g;function Q(a,b){return"object"===typeof a&&null!==a&&null!=a.key?escape(""+a.key):b.toString(36)}
-function R(a,b,e,d,c){var k=typeof a;if("undefined"===k||"boolean"===k)a=null;var h=!1;if(null===a)h=!0;else switch(k){case "string":case "number":h=!0;break;case "object":switch(a.$$typeof){case l:case n:h=!0}}if(h)return h=a,c=c(h),a=""===d?"."+Q(h,0):d,I(c)?(e="",null!=a&&(e=a.replace(P,"$&/")+"/"),R(c,b,e,"",function(a){return a})):null!=c&&(O(c)&&(c=N(c,e+(!c.key||h&&h.key===c.key?"":(""+c.key).replace(P,"$&/")+"/")+a)),b.push(c)),1;h=0;d=""===d?".":d+":";if(I(a))for(var g=0;g<a.length;g++){k=
-a[g];var f=d+Q(k,g);h+=R(k,b,e,f,c)}else if(f=A(a),"function"===typeof f)for(a=f.call(a),g=0;!(k=a.next()).done;)k=k.value,f=d+Q(k,g++),h+=R(k,b,e,f,c);else if("object"===k)throw b=String(a),Error("Objects are not valid as a React child (found: "+("[object Object]"===b?"object with keys {"+Object.keys(a).join(", ")+"}":b)+"). If you meant to render a collection of children, use an array instead.");return h}
-function S(a,b,e){if(null==a)return a;var d=[],c=0;R(a,d,"","",function(a){return b.call(e,a,c++)});return d}function T(a){if(-1===a._status){var b=a._result;b=b();b.then(function(b){if(0===a._status||-1===a._status)a._status=1,a._result=b},function(b){if(0===a._status||-1===a._status)a._status=2,a._result=b});-1===a._status&&(a._status=0,a._result=b)}if(1===a._status)return a._result.default;throw a._result;}
-var U={current:null},V={transition:null},W={ReactCurrentDispatcher:U,ReactCurrentBatchConfig:V,ReactCurrentOwner:K};function X(){throw Error("act(...) is not supported in production builds of React.");}
-exports.Children={map:S,forEach:function(a,b,e){S(a,function(){b.apply(this,arguments)},e)},count:function(a){var b=0;S(a,function(){b++});return b},toArray:function(a){return S(a,function(a){return a})||[]},only:function(a){if(!O(a))throw Error("React.Children.only expected to receive a single React element child.");return a}};exports.Component=E;exports.Fragment=p;exports.Profiler=r;exports.PureComponent=G;exports.StrictMode=q;exports.Suspense=w;
-exports.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED=W;exports.act=X;
-exports.cloneElement=function(a,b,e){if(null===a||void 0===a)throw Error("React.cloneElement(...): The argument must be a React element, but you passed "+a+".");var d=C({},a.props),c=a.key,k=a.ref,h=a._owner;if(null!=b){void 0!==b.ref&&(k=b.ref,h=K.current);void 0!==b.key&&(c=""+b.key);if(a.type&&a.type.defaultProps)var g=a.type.defaultProps;for(f in b)J.call(b,f)&&!L.hasOwnProperty(f)&&(d[f]=void 0===b[f]&&void 0!==g?g[f]:b[f])}var f=arguments.length-2;if(1===f)d.children=e;else if(1<f){g=Array(f);
-for(var m=0;m<f;m++)g[m]=arguments[m+2];d.children=g}return{$$typeof:l,type:a.type,key:c,ref:k,props:d,_owner:h}};exports.createContext=function(a){a={$$typeof:u,_currentValue:a,_currentValue2:a,_threadCount:0,Provider:null,Consumer:null,_defaultValue:null,_globalName:null};a.Provider={$$typeof:t,_context:a};return a.Consumer=a};exports.createElement=M;exports.createFactory=function(a){var b=M.bind(null,a);b.type=a;return b};exports.createRef=function(){return{current:null}};
-exports.forwardRef=function(a){return{$$typeof:v,render:a}};exports.isValidElement=O;exports.lazy=function(a){return{$$typeof:y,_payload:{_status:-1,_result:a},_init:T}};exports.memo=function(a,b){return{$$typeof:x,type:a,compare:void 0===b?null:b}};exports.startTransition=function(a){var b=V.transition;V.transition={};try{a()}finally{V.transition=b}};exports.unstable_act=X;exports.useCallback=function(a,b){return U.current.useCallback(a,b)};exports.useContext=function(a){return U.current.useContext(a)};
-exports.useDebugValue=function(){};exports.useDeferredValue=function(a){return U.current.useDeferredValue(a)};exports.useEffect=function(a,b){return U.current.useEffect(a,b)};exports.useId=function(){return U.current.useId()};exports.useImperativeHandle=function(a,b,e){return U.current.useImperativeHandle(a,b,e)};exports.useInsertionEffect=function(a,b){return U.current.useInsertionEffect(a,b)};exports.useLayoutEffect=function(a,b){return U.current.useLayoutEffect(a,b)};
-exports.useMemo=function(a,b){return U.current.useMemo(a,b)};exports.useReducer=function(a,b,e){return U.current.useReducer(a,b,e)};exports.useRef=function(a){return U.current.useRef(a)};exports.useState=function(a){return U.current.useState(a)};exports.useSyncExternalStore=function(a,b,e){return U.current.useSyncExternalStore(a,b,e)};exports.useTransition=function(){return U.current.useTransition()};exports.version="18.3.1";
-
-
-/***/ }),
-
-/***/ 540:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-
-
-if (true) {
-  module.exports = __webpack_require__(287);
-} else {}
-
-
-/***/ }),
-
-/***/ 848:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
-
-
-
-if (true) {
-  module.exports = __webpack_require__(20);
-} else {}
-
-
-/***/ })
-
-/******/ 	});
-/************************************************************************/
-/******/ 	// The module cache
-/******/ 	var __webpack_module_cache__ = {};
-/******/ 	
-/******/ 	// The require function
-/******/ 	function __webpack_require__(moduleId) {
-/******/ 		// Check if module is in cache
-/******/ 		var cachedModule = __webpack_module_cache__[moduleId];
-/******/ 		if (cachedModule !== undefined) {
-/******/ 			return cachedModule.exports;
-/******/ 		}
-/******/ 		// Create a new module (and put it into the cache)
-/******/ 		var module = __webpack_module_cache__[moduleId] = {
-/******/ 			// no module.id needed
-/******/ 			// no module.loaded needed
-/******/ 			exports: {}
-/******/ 		};
-/******/ 	
-/******/ 		// Execute the module function
-/******/ 		__webpack_modules__[moduleId](module, module.exports, __webpack_require__);
-/******/ 	
-/******/ 		// Return the exports of the module
-/******/ 		return module.exports;
-/******/ 	}
-/******/ 	
-/************************************************************************/
-var __webpack_exports__ = {};
 
 ;// ./node_modules/@babel/runtime/helpers/esm/extends.js
 function _extends() {
@@ -117,11 +11,8 @@ function _extends() {
     return n;
   }, _extends.apply(null, arguments);
 }
-
-// EXTERNAL MODULE: ./node_modules/react/index.js
-var react = __webpack_require__(540);
+;
 ;// ./assets/src/js/components/ModulaGallerySearch.js
-
 const {
   useEffect,
   useRef
@@ -205,7 +96,6 @@ const ModulaGallerySearch = props => {
 ;// ./assets/src/js/components/inspector.js
 
 
-
 /**
  * WordPress dependencies
  */
@@ -235,7 +125,7 @@ const Inspector = props => {
   } = props;
   const {
     id,
-    currentSelectize
+    currentSelectize = []
   } = attributes;
   return /*#__PURE__*/React.createElement(Fragment, null, /*#__PURE__*/React.createElement(InspectorControls, null, /*#__PURE__*/React.createElement(PanelBody, {
     title: __('Gallery Settings', 'modula-best-grid-gallery'),
@@ -251,11 +141,33 @@ const Inspector = props => {
     target: "_blank",
     href: modulaVars.adminURL + 'post.php?post=' + id + '&action=edit',
     isSecondary: true
-  }, __('Edit gallery'))))));
+  }, __('Edit gallery', 'modula-best-grid-gallery'))))));
 };
 /* harmony default export */ const inspector = (wp.components.withFilters('modula.ModulaInspector')(Inspector));
-;// ./assets/src/js/utils/icons.js
+;// ./assets/src/js/utils/captionPlainText.js
+/**
+ * An image caption as plain text: captions may hold HTML (links, bold text),
+ * and the block's editor preview prints text only.
+ *
+ * @param {string|null|undefined} html Caption HTML.
+ * @return {string} Its text, entities decoded, on one line.
+ */
+function captionPlainText(html) {
+  if (!html) {
+    return '';
+  }
 
+  // DOMParser builds an inert document: nothing in the caption runs or loads.
+  const doc = new window.DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script, style').forEach(element => element.remove());
+  // Text on separate lines would otherwise join into one word.
+  doc.querySelectorAll('br, p, div, li').forEach(element => {
+    element.before(' ');
+    element.after(' ');
+  });
+  return doc.body.textContent.replace(/\s+/g, ' ').trim();
+}
+;// ./assets/src/js/utils/icons.js
 const icons = {};
 icons.modula = /*#__PURE__*/React.createElement("svg", {
   xmlns: "http://www.w3.org/2000/svg",
@@ -446,27 +358,27 @@ const ModulaGalleryImageInner = props => {
     className: legacyHover && jtgBody.includes(settings.effect) ? 'modula-body' : ''
   }, '0' == settings.hide_description && !hideDescription && /*#__PURE__*/React.createElement("p", {
     className: "description"
-  }, ' ', 0 != img.description.length && img.description, ' '), !hideSocial && '1' == settings.enableSocial && /*#__PURE__*/React.createElement("div", {
+  }, ' ', captionPlainText(img.description), ' '), !hideSocial && '1' == settings.enableSocial && /*#__PURE__*/React.createElement("div", {
     className: "modula-social"
   }, '1' == settings.enableTwitter && /*#__PURE__*/React.createElement("a", {
     className: "modula-icon-twitter",
     href: "#"
-  }, ' ', "$", utils_icons.twitter, ' '), '1' == settings.enableFacebook && /*#__PURE__*/React.createElement("a", {
+  }, ' ', utils_icons.twitter, ' '), '1' == settings.enableFacebook && /*#__PURE__*/React.createElement("a", {
     className: "modula-icon-facebook",
     href: "#"
-  }, ' ', "$", utils_icons.facebook, ' '), '1' == settings.enableWhatsapp && /*#__PURE__*/React.createElement("a", {
+  }, ' ', utils_icons.facebook, ' '), '1' == settings.enableWhatsapp && /*#__PURE__*/React.createElement("a", {
     className: "modula-icon-whatsapp",
     href: "#"
-  }, ' ', "$", utils_icons.whatsapp, ' '), '1' == settings.enableLinkedin && /*#__PURE__*/React.createElement("a", {
+  }, ' ', utils_icons.whatsapp, ' '), '1' == settings.enableLinkedin && /*#__PURE__*/React.createElement("a", {
     className: "modula-icon-linkedin",
     href: "#"
-  }, ' ', "$", utils_icons.linkedin, ' '), '1' == settings.enablePinterest && /*#__PURE__*/React.createElement("a", {
+  }, ' ', utils_icons.linkedin, ' '), '1' == settings.enablePinterest && /*#__PURE__*/React.createElement("a", {
     className: "modula-icon-pinterest",
     href: "#"
-  }, ' ', "$", utils_icons.pinterest, ' '), '1' == settings.enableEmail && /*#__PURE__*/React.createElement("a", {
+  }, ' ', utils_icons.pinterest, ' '), '1' == settings.enableEmail && /*#__PURE__*/React.createElement("a", {
     className: "modula-icon-email",
     href: "#"
-  }, ' ', "$", utils_icons.email, ' '))))))];
+  }, ' ', utils_icons.email, ' '))))))];
 };
 /* harmony default export */ const components_ModulaGalleryImageInner = (ModulaGalleryImageInner);
 ;// ./assets/src/js/utils/buildModulaItemHoverClassNames.js
@@ -529,7 +441,6 @@ function buildModulaItemHoverClassNames(settings) {
   return 'modula-item';
 }
 ;// ./assets/src/js/components/ModulaGalleryImage.js
-
 
 
 const ModulaGalleryImage = props => {
@@ -616,7 +527,6 @@ const ModulaGalleryImage = props => {
 };
 /* harmony default export */ const components_ModulaGalleryImage = (wp.components.withFilters('modula.ModulaGalleryImage')(ModulaGalleryImage));
 ;// ./assets/src/js/components/ModulaStyle.js
-
 const ModulaStyle = props => {
   const {
     id,
@@ -833,7 +743,6 @@ const ModulaItemsExtraComponent = props => {
 /* harmony default export */ const components_ModulaItemsExtraComponent = (wp.components.withFilters('modula.ModulaItemsExtraComponent')(ModulaItemsExtraComponent));
 ;// ./assets/src/js/components/ModulaGallery.js
 
-
 const {
   Fragment: ModulaGallery_Fragment,
   useEffect: ModulaGallery_useEffect,
@@ -924,375 +833,399 @@ const ModulaGallery = props => {
   }))));
 };
 /* harmony default export */ const components_ModulaGallery = (wp.components.withFilters('modula.modulaGallery')(ModulaGallery));
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/validateNamespace.js
+;// ./assets/src/js/components/ModulaThumbnails.js
+/**
+ * The preview of a gallery type the layout script cannot draw: every photo as a
+ * thumbnail, placed by CSS alone.
+ *
+ * @param {Object}        props
+ * @param {Array<Object>} props.images Gallery items, as the REST API returns them.
+ */
+const ModulaThumbnails = ({
+  images
+}) => /*#__PURE__*/React.createElement("div", {
+  className: "modula-block-preview--images"
+}, images.filter(img => img.id).map(img => {
+  const src = '1' === img.video_template ? img.video_thumbnail : img.src;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "modula-preview-image-wrap",
+    key: img.id
+  }, src && /*#__PURE__*/React.createElement("img", {
+    src: src,
+    alt: img.alt || ''
+  }));
+}));
+/* harmony default export */ const components_ModulaThumbnails = (ModulaThumbnails);
+;// external "React"
+const external_React_namespaceObject = React;
+;// ./node_modules/@wordpress/hooks/build-module/validateNamespace.mjs
 // packages/hooks/src/validateNamespace.ts
+/**
+* Validate a namespace string.
+*
+* @param namespace The namespace to validate - should take the form
+*                  `vendor/plugin/function`.
+*
+* @return Whether the namespace is valid.
+*/
 function validateNamespace(namespace) {
-  if ("string" !== typeof namespace || "" === namespace) {
-    console.error("The namespace must be a non-empty string.");
-    return false;
-  }
-  if (!/^[a-zA-Z][a-zA-Z0-9_.\-\/]*$/.test(namespace)) {
-    console.error(
-      "The namespace can only contain numbers, letters, dashes, periods, underscores and slashes."
-    );
-    return false;
-  }
-  return true;
+	if ("string" !== typeof namespace || "" === namespace) {
+		console.error("The namespace must be a non-empty string.");
+		return false;
+	}
+	if (!/^[a-zA-Z][a-zA-Z0-9_.\-\/]*$/.test(namespace)) {
+		console.error("The namespace can only contain numbers, letters, dashes, periods, underscores and slashes.");
+		return false;
+	}
+	return true;
 }
-var validateNamespace_default = validateNamespace;
+;
 
-//# sourceMappingURL=validateNamespace.js.map
-
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/validateHookName.js
+//# sourceMappingURL=validateNamespace.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/validateHookName.mjs
 // packages/hooks/src/validateHookName.ts
+/**
+* Validate a hookName string.
+*
+* @param hookName The hook name to validate. Should be a non empty string containing
+*                 only numbers, letters, dashes, periods and underscores. Also,
+*                 the hook name cannot begin with `__`.
+*
+* @return Whether the hook name is valid.
+*/
 function validateHookName(hookName) {
-  if ("string" !== typeof hookName || "" === hookName) {
-    console.error("The hook name must be a non-empty string.");
-    return false;
-  }
-  if (/^__/.test(hookName)) {
-    console.error("The hook name cannot begin with `__`.");
-    return false;
-  }
-  if (!/^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(hookName)) {
-    console.error(
-      "The hook name can only contain numbers, letters, dashes, periods and underscores."
-    );
-    return false;
-  }
-  return true;
+	if ("string" !== typeof hookName || "" === hookName) {
+		console.error("The hook name must be a non-empty string.");
+		return false;
+	}
+	if (/^__/.test(hookName)) {
+		console.error("The hook name cannot begin with `__`.");
+		return false;
+	}
+	if (!/^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(hookName)) {
+		console.error("The hook name can only contain numbers, letters, dashes, periods and underscores.");
+		return false;
+	}
+	return true;
 }
-var validateHookName_default = validateHookName;
+;
 
-//# sourceMappingURL=validateHookName.js.map
+//# sourceMappingURL=validateHookName.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createAddHook.mjs
 
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createAddHook.js
+
 // packages/hooks/src/createAddHook.ts
-
-
+/**
+* Returns a function which, when invoked, will add a hook.
+*
+* @param hooks    Hooks instance.
+* @param storeKey
+*
+* @return  Function that adds a new hook.
+*/
 function createAddHook(hooks, storeKey) {
-  return function addHook(hookName, namespace, callback, priority = 10) {
-    const hooksStore = hooks[storeKey];
-    if (!validateHookName_default(hookName)) {
-      return;
-    }
-    if (!validateNamespace_default(namespace)) {
-      return;
-    }
-    if ("function" !== typeof callback) {
-      console.error("The hook callback must be a function.");
-      return;
-    }
-    if ("number" !== typeof priority) {
-      console.error(
-        "If specified, the hook priority must be a number."
-      );
-      return;
-    }
-    const handler = { callback, priority, namespace };
-    if (hooksStore[hookName]) {
-      const handlers = hooksStore[hookName].handlers;
-      let i;
-      for (i = handlers.length; i > 0; i--) {
-        if (priority >= handlers[i - 1].priority) {
-          break;
-        }
-      }
-      if (i === handlers.length) {
-        handlers[i] = handler;
-      } else {
-        handlers.splice(i, 0, handler);
-      }
-      hooksStore.__current.forEach((hookInfo) => {
-        if (hookInfo.name === hookName && hookInfo.currentIndex >= i) {
-          hookInfo.currentIndex++;
-        }
-      });
-    } else {
-      hooksStore[hookName] = {
-        handlers: [handler],
-        runs: 0
-      };
-    }
-    if (hookName !== "hookAdded") {
-      hooks.doAction(
-        "hookAdded",
-        hookName,
-        namespace,
-        callback,
-        priority
-      );
-    }
-  };
+	return function addHook(hookName, namespace, callback, priority = 10) {
+		const hooksStore = hooks[storeKey];
+		if (!validateHookName(hookName)) return;
+		if (!validateNamespace(namespace)) return;
+		if ("function" !== typeof callback) {
+			console.error("The hook callback must be a function.");
+			return;
+		}
+		if ("number" !== typeof priority) {
+			console.error("If specified, the hook priority must be a number.");
+			return;
+		}
+		const handler = {
+			callback,
+			priority,
+			namespace
+		};
+		if (hooksStore[hookName]) {
+			const handlers = hooksStore[hookName].handlers;
+			let i;
+			for (i = handlers.length; i > 0; i--) if (priority >= handlers[i - 1].priority) break;
+			if (i === handlers.length) handlers[i] = handler;
+			else handlers.splice(i, 0, handler);
+			hooksStore.__current.forEach((hookInfo) => {
+				if (hookInfo.name === hookName && hookInfo.currentIndex >= i) hookInfo.currentIndex++;
+			});
+		} else hooksStore[hookName] = {
+			handlers: [handler],
+			runs: 0
+		};
+		if (hookName !== "hookAdded") hooks.doAction("hookAdded", hookName, namespace, callback, priority);
+	};
 }
-var createAddHook_default = createAddHook;
+;
 
-//# sourceMappingURL=createAddHook.js.map
+//# sourceMappingURL=createAddHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createRemoveHook.mjs
 
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createRemoveHook.js
+
 // packages/hooks/src/createRemoveHook.ts
-
-
 function createRemoveHook(hooks, storeKey, removeAll = false) {
-  return function removeHook(hookName, namespace) {
-    const hooksStore = hooks[storeKey];
-    if (!validateHookName_default(hookName)) {
-      return;
-    }
-    if (!removeAll && !validateNamespace_default(namespace)) {
-      return;
-    }
-    if (!hooksStore[hookName]) {
-      return 0;
-    }
-    let handlersRemoved = 0;
-    if (removeAll) {
-      handlersRemoved = hooksStore[hookName].handlers.length;
-      hooksStore[hookName] = {
-        runs: hooksStore[hookName].runs,
-        handlers: []
-      };
-    } else {
-      const handlers = hooksStore[hookName].handlers;
-      for (let i = handlers.length - 1; i >= 0; i--) {
-        if (handlers[i].namespace === namespace) {
-          handlers.splice(i, 1);
-          handlersRemoved++;
-          hooksStore.__current.forEach((hookInfo) => {
-            if (hookInfo.name === hookName && hookInfo.currentIndex >= i) {
-              hookInfo.currentIndex--;
-            }
-          });
-        }
-      }
-    }
-    if (hookName !== "hookRemoved") {
-      hooks.doAction("hookRemoved", hookName, namespace);
-    }
-    return handlersRemoved;
-  };
+	return function removeHook(hookName, namespace) {
+		const hooksStore = hooks[storeKey];
+		if (!validateHookName(hookName)) return;
+		if (!removeAll && !validateNamespace(namespace)) return;
+		if (!hooksStore[hookName]) return 0;
+		let handlersRemoved = 0;
+		if (removeAll) {
+			handlersRemoved = hooksStore[hookName].handlers.length;
+			hooksStore[hookName] = {
+				runs: hooksStore[hookName].runs,
+				handlers: []
+			};
+		} else {
+			const handlers = hooksStore[hookName].handlers;
+			for (let i = handlers.length - 1; i >= 0; i--) if (handlers[i].namespace === namespace) {
+				handlers.splice(i, 1);
+				handlersRemoved++;
+				hooksStore.__current.forEach((hookInfo) => {
+					if (hookInfo.name === hookName && hookInfo.currentIndex >= i) hookInfo.currentIndex--;
+				});
+			}
+		}
+		if (hookName !== "hookRemoved") hooks.doAction("hookRemoved", hookName, namespace);
+		return handlersRemoved;
+	};
 }
-var createRemoveHook_default = createRemoveHook;
+;
 
-//# sourceMappingURL=createRemoveHook.js.map
-
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createHasHook.js
+//# sourceMappingURL=createRemoveHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createHasHook.mjs
 // packages/hooks/src/createHasHook.ts
+/**
+* Returns a function which, when invoked, will return whether any handlers are
+* attached to a particular hook.
+*
+* @param hooks    Hooks instance.
+* @param storeKey
+*
+* @return  Function that returns whether any handlers are
+*                   attached to a particular hook and optional namespace.
+*/
 function createHasHook(hooks, storeKey) {
-  return function hasHook(hookName, namespace) {
-    const hooksStore = hooks[storeKey];
-    if ("undefined" !== typeof namespace) {
-      return hookName in hooksStore && hooksStore[hookName].handlers.some(
-        (hook) => hook.namespace === namespace
-      );
-    }
-    return hookName in hooksStore;
-  };
+	return function hasHook(hookName, namespace) {
+		const hooksStore = hooks[storeKey];
+		if ("undefined" !== typeof namespace) return hookName in hooksStore && hooksStore[hookName].handlers.some((hook) => hook.namespace === namespace);
+		return hookName in hooksStore;
+	};
 }
-var createHasHook_default = createHasHook;
+;
 
-//# sourceMappingURL=createHasHook.js.map
-
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createRunHook.js
+//# sourceMappingURL=createHasHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createRunHook.mjs
 // packages/hooks/src/createRunHook.ts
+/**
+* Returns a function which, when invoked, will execute all callbacks
+* registered to a hook of the specified type, optionally returning the final
+* value of the call chain.
+*
+* @param hooks          Hooks instance.
+* @param storeKey
+* @param returnFirstArg Whether each hook callback is expected to return its first argument.
+* @param async          Whether the hook callback should be run asynchronously
+*
+* @return Function that runs hook callbacks.
+*/
 function createRunHook(hooks, storeKey, returnFirstArg, async) {
-  return function runHook(hookName, ...args) {
-    const hooksStore = hooks[storeKey];
-    if (!hooksStore[hookName]) {
-      hooksStore[hookName] = {
-        handlers: [],
-        runs: 0
-      };
-    }
-    hooksStore[hookName].runs++;
-    const handlers = hooksStore[hookName].handlers;
-    if (false) {}
-    if (!handlers || !handlers.length) {
-      return returnFirstArg ? args[0] : void 0;
-    }
-    const hookInfo = {
-      name: hookName,
-      currentIndex: 0
-    };
-    async function asyncRunner() {
-      try {
-        hooksStore.__current.add(hookInfo);
-        let result = returnFirstArg ? args[0] : void 0;
-        while (hookInfo.currentIndex < handlers.length) {
-          const handler = handlers[hookInfo.currentIndex];
-          result = await handler.callback.apply(null, args);
-          if (returnFirstArg) {
-            args[0] = result;
-          }
-          hookInfo.currentIndex++;
-        }
-        return returnFirstArg ? result : void 0;
-      } finally {
-        hooksStore.__current.delete(hookInfo);
-      }
-    }
-    function syncRunner() {
-      try {
-        hooksStore.__current.add(hookInfo);
-        let result = returnFirstArg ? args[0] : void 0;
-        while (hookInfo.currentIndex < handlers.length) {
-          const handler = handlers[hookInfo.currentIndex];
-          result = handler.callback.apply(null, args);
-          if (returnFirstArg) {
-            args[0] = result;
-          }
-          hookInfo.currentIndex++;
-        }
-        return returnFirstArg ? result : void 0;
-      } finally {
-        hooksStore.__current.delete(hookInfo);
-      }
-    }
-    return (async ? asyncRunner : syncRunner)();
-  };
+	return function runHook(hookName, ...args) {
+		const hooksStore = hooks[storeKey];
+		if (!hooksStore[hookName]) hooksStore[hookName] = {
+			handlers: [],
+			runs: 0
+		};
+		hooksStore[hookName].runs++;
+		const handlers = hooksStore[hookName].handlers;
+		if (false) // removed by dead control flow
+{}
+		if (!handlers || !handlers.length) return returnFirstArg ? args[0] : void 0;
+		const hookInfo = {
+			name: hookName,
+			currentIndex: 0
+		};
+		async function asyncRunner() {
+			try {
+				hooksStore.__current.add(hookInfo);
+				let result = returnFirstArg ? args[0] : void 0;
+				while (hookInfo.currentIndex < handlers.length) {
+					result = await handlers[hookInfo.currentIndex].callback.apply(null, args);
+					if (returnFirstArg) args[0] = result;
+					hookInfo.currentIndex++;
+				}
+				return returnFirstArg ? result : void 0;
+			} finally {
+				hooksStore.__current.delete(hookInfo);
+			}
+		}
+		function syncRunner() {
+			try {
+				hooksStore.__current.add(hookInfo);
+				let result = returnFirstArg ? args[0] : void 0;
+				while (hookInfo.currentIndex < handlers.length) {
+					result = handlers[hookInfo.currentIndex].callback.apply(null, args);
+					if (returnFirstArg) args[0] = result;
+					hookInfo.currentIndex++;
+				}
+				return returnFirstArg ? result : void 0;
+			} finally {
+				hooksStore.__current.delete(hookInfo);
+			}
+		}
+		return (async ? asyncRunner : syncRunner)();
+	};
 }
-var createRunHook_default = createRunHook;
+;
 
-//# sourceMappingURL=createRunHook.js.map
-
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createCurrentHook.js
+//# sourceMappingURL=createRunHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createCurrentHook.mjs
 // packages/hooks/src/createCurrentHook.ts
+/**
+* Returns a function which, when invoked, will return the name of the
+* currently running hook, or `null` if no hook of the given type is currently
+* running.
+*
+* @param hooks    Hooks instance.
+* @param storeKey
+*
+* @return Function that returns the current hook name or null.
+*/
 function createCurrentHook(hooks, storeKey) {
-  return function currentHook() {
-    const hooksStore = hooks[storeKey];
-    const currentArray = Array.from(hooksStore.__current);
-    return currentArray.at(-1)?.name ?? null;
-  };
+	return function currentHook() {
+		const hooksStore = hooks[storeKey];
+		return Array.from(hooksStore.__current).at(-1)?.name ?? null;
+	};
 }
-var createCurrentHook_default = createCurrentHook;
+;
 
-//# sourceMappingURL=createCurrentHook.js.map
-
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createDoingHook.js
+//# sourceMappingURL=createCurrentHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createDoingHook.mjs
 // packages/hooks/src/createDoingHook.ts
+/**
+* Returns a function which, when invoked, will return whether a hook is
+* currently being executed.
+*
+* @param hooks    Hooks instance.
+* @param storeKey
+*
+* @return Function that returns whether a hook is currently
+*                     being executed.
+*/
 function createDoingHook(hooks, storeKey) {
-  return function doingHook(hookName) {
-    const hooksStore = hooks[storeKey];
-    if ("undefined" === typeof hookName) {
-      return hooksStore.__current.size > 0;
-    }
-    return Array.from(hooksStore.__current).some(
-      (hook) => hook.name === hookName
-    );
-  };
+	return function doingHook(hookName) {
+		const hooksStore = hooks[storeKey];
+		if ("undefined" === typeof hookName) return hooksStore.__current.size > 0;
+		return Array.from(hooksStore.__current).some((hook) => hook.name === hookName);
+	};
 }
-var createDoingHook_default = createDoingHook;
+;
 
-//# sourceMappingURL=createDoingHook.js.map
+//# sourceMappingURL=createDoingHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createDidHook.mjs
 
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createDidHook.js
 // packages/hooks/src/createDidHook.ts
-
+/**
+* Returns a function which, when invoked, will return the number of times a
+* hook has been called.
+*
+* @param hooks    Hooks instance.
+* @param storeKey
+*
+* @return  Function that returns a hook's call count.
+*/
 function createDidHook(hooks, storeKey) {
-  return function didHook(hookName) {
-    const hooksStore = hooks[storeKey];
-    if (!validateHookName_default(hookName)) {
-      return;
-    }
-    return hooksStore[hookName] && hooksStore[hookName].runs ? hooksStore[hookName].runs : 0;
-  };
+	return function didHook(hookName) {
+		const hooksStore = hooks[storeKey];
+		if (!validateHookName(hookName)) return;
+		return hooksStore[hookName] && hooksStore[hookName].runs ? hooksStore[hookName].runs : 0;
+	};
 }
-var createDidHook_default = createDidHook;
+;
 
-//# sourceMappingURL=createDidHook.js.map
+//# sourceMappingURL=createDidHook.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/createHooks.mjs
 
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/createHooks.js
+
+
+
+
+
+
 // packages/hooks/src/createHooks.ts
-
-
-
-
-
-
-
+/**
+* Internal class for constructing hooks. Use `createHooks()` function
+*
+* Note, it is necessary to expose this class to make its type public.
+*
+* @private
+*/
 var _Hooks = class {
-  actions;
-  filters;
-  addAction;
-  addFilter;
-  removeAction;
-  removeFilter;
-  hasAction;
-  hasFilter;
-  removeAllActions;
-  removeAllFilters;
-  doAction;
-  doActionAsync;
-  applyFilters;
-  applyFiltersAsync;
-  currentAction;
-  currentFilter;
-  doingAction;
-  doingFilter;
-  didAction;
-  didFilter;
-  constructor() {
-    this.actions = /* @__PURE__ */ Object.create(null);
-    this.actions.__current = /* @__PURE__ */ new Set();
-    this.filters = /* @__PURE__ */ Object.create(null);
-    this.filters.__current = /* @__PURE__ */ new Set();
-    this.addAction = createAddHook_default(this, "actions");
-    this.addFilter = createAddHook_default(this, "filters");
-    this.removeAction = createRemoveHook_default(this, "actions");
-    this.removeFilter = createRemoveHook_default(this, "filters");
-    this.hasAction = createHasHook_default(this, "actions");
-    this.hasFilter = createHasHook_default(this, "filters");
-    this.removeAllActions = createRemoveHook_default(this, "actions", true);
-    this.removeAllFilters = createRemoveHook_default(this, "filters", true);
-    this.doAction = createRunHook_default(this, "actions", false, false);
-    this.doActionAsync = createRunHook_default(this, "actions", false, true);
-    this.applyFilters = createRunHook_default(this, "filters", true, false);
-    this.applyFiltersAsync = createRunHook_default(this, "filters", true, true);
-    this.currentAction = createCurrentHook_default(this, "actions");
-    this.currentFilter = createCurrentHook_default(this, "filters");
-    this.doingAction = createDoingHook_default(this, "actions");
-    this.doingFilter = createDoingHook_default(this, "filters");
-    this.didAction = createDidHook_default(this, "actions");
-    this.didFilter = createDidHook_default(this, "filters");
-  }
+	actions;
+	filters;
+	addAction;
+	addFilter;
+	removeAction;
+	removeFilter;
+	hasAction;
+	hasFilter;
+	removeAllActions;
+	removeAllFilters;
+	doAction;
+	doActionAsync;
+	applyFilters;
+	applyFiltersAsync;
+	currentAction;
+	currentFilter;
+	doingAction;
+	doingFilter;
+	didAction;
+	didFilter;
+	constructor() {
+		this.actions = Object.create(null);
+		this.actions.__current = /* @__PURE__ */ new Set();
+		this.filters = Object.create(null);
+		this.filters.__current = /* @__PURE__ */ new Set();
+		this.addAction = createAddHook(this, "actions");
+		this.addFilter = createAddHook(this, "filters");
+		this.removeAction = createRemoveHook(this, "actions");
+		this.removeFilter = createRemoveHook(this, "filters");
+		this.hasAction = createHasHook(this, "actions");
+		this.hasFilter = createHasHook(this, "filters");
+		this.removeAllActions = createRemoveHook(this, "actions", true);
+		this.removeAllFilters = createRemoveHook(this, "filters", true);
+		this.doAction = createRunHook(this, "actions", false, false);
+		this.doActionAsync = createRunHook(this, "actions", false, true);
+		this.applyFilters = createRunHook(this, "filters", true, false);
+		this.applyFiltersAsync = createRunHook(this, "filters", true, true);
+		this.currentAction = createCurrentHook(this, "actions");
+		this.currentFilter = createCurrentHook(this, "filters");
+		this.doingAction = createDoingHook(this, "actions");
+		this.doingFilter = createDoingHook(this, "filters");
+		this.didAction = createDidHook(this, "actions");
+		this.didFilter = createDidHook(this, "filters");
+	}
 };
+/**
+* Returns an instance of the hooks object.
+*
+* @return A Hooks instance.
+*/
 function createHooks() {
-  return new _Hooks();
+	return new _Hooks();
 }
-var createHooks_default = createHooks;
+;
 
-//# sourceMappingURL=createHooks.js.map
+//# sourceMappingURL=createHooks.mjs.map
+;// ./node_modules/@wordpress/hooks/build-module/index.mjs
 
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/hooks/build-module/index.js
 // packages/hooks/src/index.ts
+const defaultHooks = createHooks();
+const { addAction, addFilter, removeAction, removeFilter, hasAction, hasFilter, removeAllActions, removeAllFilters, doAction, doActionAsync, applyFilters, applyFiltersAsync, currentAction, currentFilter, doingAction, doingFilter, didAction, didFilter, actions, filters } = defaultHooks;
 
 
-var defaultHooks = createHooks_default();
-var {
-  addAction,
-  addFilter,
-  removeAction,
-  removeFilter,
-  hasAction,
-  hasFilter,
-  removeAllActions,
-  removeAllFilters,
-  doAction,
-  doActionAsync,
-  applyFilters,
-  applyFiltersAsync,
-  currentAction,
-  currentFilter,
-  doingAction,
-  doingFilter,
-  didAction,
-  didFilter,
-  actions,
-  filters
-} = defaultHooks;
-
-//# sourceMappingURL=index.js.map
-
+//# sourceMappingURL=index.mjs.map
 ;// ./node_modules/tslib/tslib.es6.mjs
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -1621,10 +1554,10 @@ function __addDisposableResource(env, value, async) {
   return value;
 }
 
-var _SuppressedError = typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
+var _SuppressedError = (/* unused pure expression or super */ null && (typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
   var e = new Error(message);
   return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
-};
+}));
 
 function __disposeResources(env) {
   function fail(e) {
@@ -1661,7 +1594,7 @@ function __rewriteRelativeImportExtension(path, preserveJsx) {
   return path;
 }
 
-/* harmony default export */ const tslib_es6 = ({
+/* harmony default export */ const tslib_es6 = ((/* unused pure expression or super */ null && ({
   __extends,
   __assign,
   __rest,
@@ -1694,13 +1627,13 @@ function __rewriteRelativeImportExtension(path, preserveJsx) {
   __addDisposableResource,
   __disposeResources,
   __rewriteRelativeImportExtension,
-});
+})));
 
 ;// ./node_modules/lower-case/dist.es2015/index.js
 /**
  * Source: ftp://ftp.unicode.org/Public/UCD/latest/ucd/SpecialCasing.txt
  */
-var SUPPORTED_LOCALE = {
+var SUPPORTED_LOCALE = (/* unused pure expression or super */ null && ({
     tr: {
         regexp: /\u0130|\u0049|\u0049\u0307/g,
         map: {
@@ -1728,7 +1661,7 @@ var SUPPORTED_LOCALE = {
             Ĩ: "\u0069\u0307\u0303",
         },
     },
-};
+}));
 /**
  * Localized lower case.
  */
@@ -1796,201 +1729,383 @@ function pascalCase(input, options) {
     return noCase(input, __assign({ delimiter: "", transform: pascalCaseTransform }, options));
 }
 //# sourceMappingURL=index.js.map
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/compose/build-module/utils/create-higher-order-component/index.js
-// packages/compose/src/utils/create-higher-order-component/index.ts
+;// ./node_modules/@wordpress/compose/build-module/utils/create-higher-order-component/index.mjs
 
+// packages/compose/src/utils/create-higher-order-component/index.ts
+/**
+* Given a function mapping a component to an enhanced component and modifier
+* name, returns the enhanced component augmented with a generated displayName.
+*
+* @param mapComponent Function mapping component to enhanced component.
+* @param modifierName Seed name from which to generated display name.
+*
+* @return Component class with generated display name assigned.
+*/
 function createHigherOrderComponent(mapComponent, modifierName) {
-  return (Inner) => {
-    const Outer = mapComponent(Inner);
-    Outer.displayName = hocName(modifierName, Inner);
-    return Outer;
+	return (Inner) => {
+		const Outer = mapComponent(Inner);
+		Outer.displayName = hocName(modifierName, Inner);
+		return Outer;
+	};
+}
+/**
+* Returns a displayName for a higher-order component, given a wrapper name.
+*
+* @example
+*     hocName( 'MyMemo', Widget ) === 'MyMemo(Widget)';
+*     hocName( 'MyMemo', <div /> ) === 'MyMemo(Component)';
+*
+* @param name  Name assigned to higher-order component's wrapper component.
+* @param Inner Wrapped component inside higher-order component.
+* @return       Wrapped name of higher-order component.
+*/
+const hocName = (name, Inner) => {
+	const inner = Inner.displayName || Inner.name || "Component";
+	return `${pascalCase(name ?? "")}(${inner})`;
+};
+
+
+//# sourceMappingURL=index.mjs.map
+;// ./node_modules/@wordpress/compose/build-module/utils/debounce/index.mjs
+// packages/compose/src/utils/debounce/index.ts
+/**
+* A simplified and properly typed version of lodash's `debounce`, that
+* always uses timers instead of sometimes using rAF.
+*
+* Creates a debounced function that delays invoking `func` until after `wait`
+* milliseconds have elapsed since the last time the debounced function was
+* invoked. The debounced function comes with a `cancel` method to cancel delayed
+* `func` invocations and a `flush` method to immediately invoke them. Provide
+* `options` to indicate whether `func` should be invoked on the leading and/or
+* trailing edge of the `wait` timeout. The `func` is invoked with the last
+* arguments provided to the debounced function. Subsequent calls to the debounced
+* function return the result of the last `func` invocation.
+*
+* **Note:** If `leading` and `trailing` options are `true`, `func` is
+* invoked on the trailing edge of the timeout only if the debounced function
+* is invoked more than once during the `wait` timeout.
+*
+* If `wait` is `0` and `leading` is `false`, `func` invocation is deferred
+* until the next tick, similar to `setTimeout` with a timeout of `0`.
+*
+* @param {Function}                   func             The function to debounce.
+* @param {number}                     wait             The number of milliseconds to delay.
+* @param {Partial< DebounceOptions >} options          The options object.
+* @param {boolean}                    options.leading  Specify invoking on the leading edge of the timeout.
+* @param {number}                     options.maxWait  The maximum time `func` is allowed to be delayed before it's invoked.
+* @param {boolean}                    options.trailing Specify invoking on the trailing edge of the timeout.
+*
+* @return Returns the new debounced function.
+*/
+const debounce = (func, wait, options) => {
+	let lastArgs;
+	let lastThis;
+	let maxWait = 0;
+	let result;
+	let timerId;
+	let lastCallTime;
+	let lastInvokeTime = 0;
+	let leading = false;
+	let maxing = false;
+	let trailing = true;
+	if (options) {
+		leading = !!options.leading;
+		maxing = "maxWait" in options;
+		if (options.maxWait !== void 0) maxWait = Math.max(options.maxWait, wait);
+		trailing = "trailing" in options ? !!options.trailing : trailing;
+	}
+	function invokeFunc(time) {
+		const args = lastArgs;
+		const thisArg = lastThis;
+		lastArgs = void 0;
+		lastThis = void 0;
+		lastInvokeTime = time;
+		result = func.apply(thisArg, args);
+		return result;
+	}
+	function startTimer(pendingFunc, waitTime) {
+		timerId = setTimeout(pendingFunc, waitTime);
+	}
+	function cancelTimer() {
+		if (timerId !== void 0) clearTimeout(timerId);
+	}
+	function leadingEdge(time) {
+		lastInvokeTime = time;
+		startTimer(timerExpired, wait);
+		return leading ? invokeFunc(time) : result;
+	}
+	function getTimeSinceLastCall(time) {
+		return time - (lastCallTime || 0);
+	}
+	function remainingWait(time) {
+		const timeSinceLastCall = getTimeSinceLastCall(time);
+		const timeSinceLastInvoke = time - lastInvokeTime;
+		const timeWaiting = wait - timeSinceLastCall;
+		return maxing ? Math.min(timeWaiting, maxWait - timeSinceLastInvoke) : timeWaiting;
+	}
+	function shouldInvoke(time) {
+		const timeSinceLastCall = getTimeSinceLastCall(time);
+		const timeSinceLastInvoke = time - lastInvokeTime;
+		return lastCallTime === void 0 || timeSinceLastCall >= wait || timeSinceLastCall < 0 || maxing && timeSinceLastInvoke >= maxWait;
+	}
+	function timerExpired() {
+		const time = Date.now();
+		if (shouldInvoke(time)) return trailingEdge(time);
+		startTimer(timerExpired, remainingWait(time));
+	}
+	function clearTimer() {
+		timerId = void 0;
+	}
+	function trailingEdge(time) {
+		clearTimer();
+		if (trailing && lastArgs) return invokeFunc(time);
+		lastArgs = lastThis = void 0;
+		return result;
+	}
+	function cancel() {
+		cancelTimer();
+		lastInvokeTime = 0;
+		clearTimer();
+		lastArgs = lastCallTime = lastThis = void 0;
+	}
+	function flush() {
+		return pending() ? trailingEdge(Date.now()) : result;
+	}
+	function pending() {
+		return timerId !== void 0;
+	}
+	function debounced(...args) {
+		const time = Date.now();
+		const isInvoking = shouldInvoke(time);
+		lastArgs = args;
+		lastThis = this;
+		lastCallTime = time;
+		if (isInvoking) {
+			if (!pending()) return leadingEdge(lastCallTime);
+			if (maxing) {
+				startTimer(timerExpired, wait);
+				return invokeFunc(lastCallTime);
+			}
+		}
+		if (!pending()) startTimer(timerExpired, wait);
+		return result;
+	}
+	debounced.cancel = cancel;
+	debounced.flush = flush;
+	debounced.pending = pending;
+	return debounced;
+};
+
+
+//# sourceMappingURL=index.mjs.map
+;// external "ReactJSXRuntime"
+const external_ReactJSXRuntime_namespaceObject = ReactJSXRuntime;
+;// ./node_modules/@wordpress/components/build-module/higher-order/with-filters/index.mjs
+
+
+
+
+// packages/components/src/higher-order/with-filters/index.tsx
+const ANIMATION_FRAME_PERIOD = 16;
+/**
+* Creates a higher-order component which adds filtering capability to the
+* wrapped component. Filters get applied when the original component is about
+* to be mounted. When a filter is added or removed that matches the hook name,
+* the wrapped component re-renders.
+*
+* @param hookName Hook name exposed to be used by filters.
+*
+* @return Higher-order component factory.
+*
+* ```jsx
+* import { withFilters } from '@wordpress/components';
+* import { addFilter } from '@wordpress/hooks';
+*
+* const MyComponent = ( { title } ) => <h1>{ title }</h1>;
+*
+* const ComponentToAppend = () => <div>Appended component</div>;
+*
+* function withComponentAppended( FilteredComponent ) {
+* 	return ( props ) => (
+* 		<>
+* 			<FilteredComponent { ...props } />
+* 			<ComponentToAppend />
+* 		</>
+* 	);
+* }
+*
+* addFilter(
+* 	'MyHookName',
+* 	'my-plugin/with-component-appended',
+* 	withComponentAppended
+* );
+*
+* const MyComponentWithFilters = withFilters( 'MyHookName' )( MyComponent );
+* ```
+*/
+function withFilters(hookName) {
+	return createHigherOrderComponent((OriginalComponent) => {
+		const namespace = "core/with-filters/" + hookName;
+		/**
+		* The component definition with current filters applied. Each instance
+		* reuse this shared reference as an optimization to avoid excessive
+		* calls to `applyFilters` when many instances exist.
+		*/
+		let FilteredComponent;
+		/**
+		* Initializes the FilteredComponent variable once, if not already
+		* assigned. Subsequent calls are effectively a noop.
+		*/
+		function ensureFilteredComponent() {
+			if (FilteredComponent === void 0) FilteredComponent = applyFilters(hookName, OriginalComponent);
+		}
+		class FilteredComponentRenderer extends external_React_namespaceObject.Component {
+			static instances;
+			constructor(props) {
+				super(props);
+				ensureFilteredComponent();
+			}
+			componentDidMount() {
+				FilteredComponentRenderer.instances.add(this);
+				if (FilteredComponentRenderer.instances.size === 1) {
+					addAction("hookRemoved", namespace, onHooksUpdated);
+					addAction("hookAdded", namespace, onHooksUpdated);
+				}
+			}
+			componentWillUnmount() {
+				FilteredComponentRenderer.instances.delete(this);
+				if (FilteredComponentRenderer.instances.size === 0) {
+					removeAction("hookRemoved", namespace);
+					removeAction("hookAdded", namespace);
+				}
+			}
+			render() {
+				return /* @__PURE__ */ (0,external_ReactJSXRuntime_namespaceObject.jsx)(FilteredComponent, { ...this.props });
+			}
+		}
+		FilteredComponentRenderer.instances = /* @__PURE__ */ new Set();
+		/**
+		* Updates the FilteredComponent definition, forcing a render for each
+		* mounted instance. This occurs a maximum of once per animation frame.
+		*/
+		const throttledForceUpdate = debounce(() => {
+			FilteredComponent = applyFilters(hookName, OriginalComponent);
+			FilteredComponentRenderer.instances.forEach((instance) => {
+				instance.forceUpdate();
+			});
+		}, ANIMATION_FRAME_PERIOD);
+		/**
+		* When a filter is added or removed for the matching hook name, each
+		* mounted instance should re-render with the new filters having been
+		* applied to the original component.
+		*
+		* @param updatedHookName Name of the hook that was updated.
+		*/
+		function onHooksUpdated(updatedHookName) {
+			if (updatedHookName === hookName) throttledForceUpdate();
+		}
+		return FilteredComponentRenderer;
+	}, "withFilters");
+}
+;
+
+//# sourceMappingURL=index.mjs.map
+;// ./apps/gallery-shared/utils/uniformGridColumns.js
+/**
+ * Uniform grid column count rules (minimum 2 columns).
+ *
+ * @package
+ */
+
+/** Uniform grid and Fit grid never draw fewer columns than this. */
+const UNIFORM_GRID_MIN_COLUMNS = 2;
+
+/**
+ * @param {unknown} gridType   layout.gridType
+ * @param {number}  [fallback]
+ * @return {number}
+ */
+function clampUniformGridColumnCount(gridType, fallback = 4) {
+  const parsed = parseInt(gridType, 10);
+  if (Number.isFinite(parsed)) {
+    if (parsed === 1) {
+      return UNIFORM_GRID_MIN_COLUMNS;
+    }
+    if (parsed >= UNIFORM_GRID_MIN_COLUMNS && parsed <= 12) {
+      return parsed;
+    }
+  }
+  return fallback;
+}
+
+/**
+ * @param {unknown} gridType Stored layout.gridType
+ * @return {string}
+ */
+function normalizeUniformGridColumnSetting(gridType) {
+  const parsed = parseInt(gridType, 10);
+  if (!Number.isFinite(parsed)) {
+    return String(UNIFORM_GRID_MIN_COLUMNS);
+  }
+  if (parsed < UNIFORM_GRID_MIN_COLUMNS) {
+    return String(UNIFORM_GRID_MIN_COLUMNS);
+  }
+  if (parsed > 12) {
+    return '12';
+  }
+  return String(parsed);
+}
+;// ./assets/src/js/utils/blockPreviewSettings.js
+
+
+/** Preview-only type: a plain grid of thumbnails, drawn without a layout script. */
+const THUMBNAILS_TYPE = 'thumbnails';
+
+/**
+ * Types the preview draws as stored: the three `jquery-modula.js` lays out, and
+ * the two that have their own markup in `ModulaGallery`.
+ */
+const DRAWN_AS_STORED = ['creative-gallery', 'custom-grid', 'grid', 'slider', 'bnb'];
+
+/**
+ * @param {Object} settings Flat gallery settings.
+ * @return {Object} The same gallery as a column grid.
+ */
+function toColumnGrid(settings) {
+  return {
+    ...settings,
+    type: 'grid',
+    grid_type: String(clampUniformGridColumnCount(settings.grid_type))
   };
 }
-var hocName = (name, Inner) => {
-  const inner = Inner.displayName || Inner.name || "Component";
-  const outer = pascalCase(name ?? "");
-  return `${outer}(${inner})`;
-};
 
-//# sourceMappingURL=index.js.map
+// New editor types that a type the layout script knows can stand in for.
+const STAND_INS = new Map([['justified-grid', settings => ({
+  ...settings,
+  type: 'grid',
+  grid_type: 'automatic'
+})], ['uniform-grid', toColumnGrid], ['fit-grid', toColumnGrid]]);
 
-;// ./node_modules/@wordpress/components/node_modules/@wordpress/compose/build-module/utils/debounce/index.js
-// packages/compose/src/utils/debounce/index.ts
-var debounce = (func, wait, options) => {
-  let lastArgs;
-  let lastThis;
-  let maxWait = 0;
-  let result;
-  let timerId;
-  let lastCallTime;
-  let lastInvokeTime = 0;
-  let leading = false;
-  let maxing = false;
-  let trailing = true;
-  if (options) {
-    leading = !!options.leading;
-    maxing = "maxWait" in options;
-    if (options.maxWait !== void 0) {
-      maxWait = Math.max(options.maxWait, wait);
-    }
-    trailing = "trailing" in options ? !!options.trailing : trailing;
+/**
+ * Turn a gallery's settings into what the block's editor preview can draw.
+ *
+ * The preview uses the classic layout script, which lays out nothing for a type
+ * it does not know and leaves every photo at 0,0. Such a type gets the
+ * thumbnail grid instead.
+ *
+ * @param {Object|undefined} settings Flat gallery settings, as the REST API returns them.
+ * @return {Object|undefined} Settings with a type the preview draws.
+ */
+function getBlockPreviewSettings(settings) {
+  if (!settings?.type || DRAWN_AS_STORED.includes(settings.type)) {
+    return settings;
   }
-  function invokeFunc(time) {
-    const args = lastArgs;
-    const thisArg = lastThis;
-    lastArgs = void 0;
-    lastThis = void 0;
-    lastInvokeTime = time;
-    result = func.apply(thisArg, args);
-    return result;
-  }
-  function startTimer(pendingFunc, waitTime) {
-    timerId = setTimeout(pendingFunc, waitTime);
-  }
-  function cancelTimer() {
-    if (timerId !== void 0) {
-      clearTimeout(timerId);
-    }
-  }
-  function leadingEdge(time) {
-    lastInvokeTime = time;
-    startTimer(timerExpired, wait);
-    return leading ? invokeFunc(time) : result;
-  }
-  function getTimeSinceLastCall(time) {
-    return time - (lastCallTime || 0);
-  }
-  function remainingWait(time) {
-    const timeSinceLastCall = getTimeSinceLastCall(time);
-    const timeSinceLastInvoke = time - lastInvokeTime;
-    const timeWaiting = wait - timeSinceLastCall;
-    return maxing ? Math.min(timeWaiting, maxWait - timeSinceLastInvoke) : timeWaiting;
-  }
-  function shouldInvoke(time) {
-    const timeSinceLastCall = getTimeSinceLastCall(time);
-    const timeSinceLastInvoke = time - lastInvokeTime;
-    return lastCallTime === void 0 || timeSinceLastCall >= wait || timeSinceLastCall < 0 || maxing && timeSinceLastInvoke >= maxWait;
-  }
-  function timerExpired() {
-    const time = Date.now();
-    if (shouldInvoke(time)) {
-      return trailingEdge(time);
-    }
-    startTimer(timerExpired, remainingWait(time));
-    return void 0;
-  }
-  function clearTimer() {
-    timerId = void 0;
-  }
-  function trailingEdge(time) {
-    clearTimer();
-    if (trailing && lastArgs) {
-      return invokeFunc(time);
-    }
-    lastArgs = lastThis = void 0;
-    return result;
-  }
-  function cancel() {
-    cancelTimer();
-    lastInvokeTime = 0;
-    clearTimer();
-    lastArgs = lastCallTime = lastThis = void 0;
-  }
-  function flush() {
-    return pending() ? trailingEdge(Date.now()) : result;
-  }
-  function pending() {
-    return timerId !== void 0;
-  }
-  function debounced(...args) {
-    const time = Date.now();
-    const isInvoking = shouldInvoke(time);
-    lastArgs = args;
-    lastThis = this;
-    lastCallTime = time;
-    if (isInvoking) {
-      if (!pending()) {
-        return leadingEdge(lastCallTime);
-      }
-      if (maxing) {
-        startTimer(timerExpired, wait);
-        return invokeFunc(lastCallTime);
-      }
-    }
-    if (!pending()) {
-      startTimer(timerExpired, wait);
-    }
-    return result;
-  }
-  debounced.cancel = cancel;
-  debounced.flush = flush;
-  debounced.pending = pending;
-  return debounced;
-};
-
-//# sourceMappingURL=index.js.map
-
-// EXTERNAL MODULE: ./node_modules/react/jsx-runtime.js
-var jsx_runtime = __webpack_require__(848);
-;// ./node_modules/@wordpress/components/build-module/higher-order/with-filters/index.js
-// packages/components/src/higher-order/with-filters/index.tsx
-
-
-
-
-var ANIMATION_FRAME_PERIOD = 16;
-function withFilters(hookName) {
-  return createHigherOrderComponent((OriginalComponent) => {
-    const namespace = "core/with-filters/" + hookName;
-    let FilteredComponent;
-    function ensureFilteredComponent() {
-      if (FilteredComponent === void 0) {
-        FilteredComponent = applyFilters(hookName, OriginalComponent);
-      }
-    }
-    class FilteredComponentRenderer extends react.Component {
-      constructor(props) {
-        super(props);
-        ensureFilteredComponent();
-      }
-      componentDidMount() {
-        FilteredComponentRenderer.instances.push(this);
-        if (FilteredComponentRenderer.instances.length === 1) {
-          addAction("hookRemoved", namespace, onHooksUpdated);
-          addAction("hookAdded", namespace, onHooksUpdated);
-        }
-      }
-      componentWillUnmount() {
-        FilteredComponentRenderer.instances = FilteredComponentRenderer.instances.filter((instance) => instance !== this);
-        if (FilteredComponentRenderer.instances.length === 0) {
-          removeAction("hookRemoved", namespace);
-          removeAction("hookAdded", namespace);
-        }
-      }
-      render() {
-        return /* @__PURE__ */ (0,jsx_runtime.jsx)(FilteredComponent, {
-          ...this.props
-        });
-      }
-    }
-    FilteredComponentRenderer.instances = [];
-    const throttledForceUpdate = debounce(() => {
-      FilteredComponent = applyFilters(hookName, OriginalComponent);
-      FilteredComponentRenderer.instances.forEach((instance) => {
-        instance.forceUpdate();
-      });
-    }, ANIMATION_FRAME_PERIOD);
-    function onHooksUpdated(updatedHookName) {
-      if (updatedHookName === hookName) {
-        throttledForceUpdate();
-      }
-    }
-    return FilteredComponentRenderer;
-  }, "withFilters");
+  const standIn = STAND_INS.get(settings.type);
+  return standIn ? standIn(settings) : {
+    ...settings,
+    type: THUMBNAILS_TYPE
+  };
 }
-
-//# sourceMappingURL=index.js.map
-
 ;// ./assets/src/js/utils/modulaGalleryPickerQuery.js
 /**
  * REST query used by the Gutenberg gallery picker preload.
@@ -2007,10 +2122,11 @@ function getModulaGalleryPickerQuery() {
 }
 ;// ./assets/src/js/components/edit.js
 
-
 /**
  * Internal dependencies
  */
+
+
 
 
 
@@ -2053,13 +2169,11 @@ const ModulaEdit = props => {
   } = props;
   const {
     id,
-    images,
+    images = [],
     status,
     settings,
     jsConfig,
-    galleryId,
-    currentGallery,
-    currentSelectize
+    currentSelectize = []
   } = attributes;
   const [alignmentCheck, setAlignment] = useState(props.attributes.align);
   const [idCheck, setIdCheck] = useState(id);
@@ -2095,9 +2209,6 @@ const ModulaEdit = props => {
       path: `wp/v2/modula-gallery/${id}`
     }).then(res => {
       setAttributes({
-        currentGallery: res
-      });
-      setAttributes({
         currentSelectize: [{
           value: id,
           label: '' === res.title.rendered ? `Unnamed` : escapeHtml(res.title.rendered)
@@ -2117,7 +2228,7 @@ const ModulaEdit = props => {
   }
   const getSettings = id => {
     fetch(`${modulaVars.restURL}wp/v2/modula-gallery/${id}`).then(res => res.json()).then(result => {
-      const settings = result;
+      const previewSettings = getBlockPreviewSettings(result.modulaSettings);
       setAttributes({
         status: 'loading'
       });
@@ -2126,14 +2237,12 @@ const ModulaEdit = props => {
         data: {
           action: 'modula_get_jsconfig',
           nonce: modulaVars.nonce,
-          settings: settings.modulaSettings
+          settings: previewSettings
         },
         url: modulaVars.ajaxURL,
         success: result => {
-          const galleryId = Math.floor(Math.random() * 999);
           setAttributes({
-            galleryId,
-            settings: settings.modulaSettings,
+            settings: previewSettings,
             jsConfig: result,
             status: 'ready'
           });
@@ -2274,7 +2383,7 @@ const ModulaEdit = props => {
       target: "_blank",
       href: modulaVars.adminURL + 'post.php?post=' + id + '&action=edit',
       isPrimary: true
-    }, edit_('Edit Gallery')))))));
+    }, edit_('Edit Gallery', 'modula-best-grid-gallery')))))));
   }
   if (settings) {
     return /*#__PURE__*/React.createElement(edit_Fragment, {
@@ -2283,13 +2392,14 @@ const ModulaEdit = props => {
       onIdChange: id => {
         onIdChange(id);
       }
-    }, props)), /*#__PURE__*/React.createElement("div", blockProps, /*#__PURE__*/React.createElement(components_ModulaGallery, _extends({}, props, {
+    }, props)), /*#__PURE__*/React.createElement("div", blockProps, THUMBNAILS_TYPE === settings.type ? /*#__PURE__*/React.createElement(components_ModulaThumbnails, {
+      images: images
+    }) : /*#__PURE__*/React.createElement(components_ModulaGallery, _extends({}, props, {
       settings: settings,
       jsConfig: jsConfig,
       modulaRun: modulaRun,
       modulaCarouselRun: modulaCarouselRun,
       checkHoverEffect: checkHoverEffect,
-      galleryId: galleryId,
       galleryElRef: galleryElRef
     }))));
   }
@@ -2329,40 +2439,18 @@ class ModulaGutenberg {
   }
   registerBlock() {
     this.blockName = 'modula/gallery';
+
+    // WordPress saves every attribute declared here in the page content. What
+    // the editor fetches (photos, settings, loading status) must stay
+    // undeclared: it then lives on the block only while the page is open.
     this.blockAttributes = {
       id: {
         type: 'number',
         default: 0
       },
-      images: {
-        type: 'array',
-        default: []
-      },
-      status: {
-        type: 'string',
-        default: 'ready'
-      },
-      galleryId: {
-        type: 'number',
-        default: 0
-      },
-      defaultSettings: {
-        type: 'object',
-        default: []
-      },
       galleryType: {
         type: 'string',
         default: 'none'
-      },
-      // Attribute for current gallery
-      currentGallery: {
-        type: 'object',
-        default: {}
-      },
-      // Attribute for current gallery option in selectize
-      currentSelectize: {
-        type: 'array',
-        default: []
       },
       proInstalled: {
         type: 'boolean',
@@ -2373,7 +2461,7 @@ class ModulaGutenberg {
       title: modulaVars.gutenbergTitle,
       icon: utils_icons.modula,
       description: wp_modula_gutenberg_('Make your galleries stand out.', 'modula-best-grid-gallery'),
-      keywords: [wp_modula_gutenberg_('gallery'), wp_modula_gutenberg_('modula'), wp_modula_gutenberg_('images')],
+      keywords: [wp_modula_gutenberg_('gallery', 'modula-best-grid-gallery'), wp_modula_gutenberg_('modula', 'modula-best-grid-gallery'), wp_modula_gutenberg_('images', 'modula-best-grid-gallery')],
       category: 'common',
       supports: {
         align: true,

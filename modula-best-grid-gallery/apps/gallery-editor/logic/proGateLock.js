@@ -5,7 +5,7 @@
 import { __ } from '@wordpress/i18n';
 
 /**
- * @typedef {'needs_pro'|'needs_plan_upgrade'|'needs_enable'} GateLockReason
+ * @typedef {'needs_pro'|'needs_plan_upgrade'|'needs_enable'|'needs_pro_update'} GateLockReason
  */
 
 /**
@@ -24,6 +24,13 @@ export function resolveProGateLock(gate, editor) {
 			return { allowed: true };
 		}
 		return { allowed: false, reason: 'needs_pro' };
+	}
+	// A paid value Lite presents that the active Pro did not register (too old to carry it).
+	if (gate.kind === 'requiresRegistration') {
+		return {
+			allowed: false,
+			reason: editor.isPro ? 'needs_pro_update' : 'needs_pro',
+		};
 	}
 	if (gate.kind === 'requiresExtension' && gate.extensionSlug) {
 		if (!editor.isPro) {
@@ -172,6 +179,8 @@ export function gateLockHint(reason) {
 			return __('(Upgrade subscription)', 'modula-best-grid-gallery');
 		case 'needs_enable':
 			return __('(Enable extension)', 'modula-best-grid-gallery');
+		case 'needs_pro_update':
+			return __('(Update Modula Pro)', 'modula-best-grid-gallery');
 		default:
 			return '';
 	}

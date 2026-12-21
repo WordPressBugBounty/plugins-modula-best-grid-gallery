@@ -1,0 +1,199 @@
+// Bound gallery badge in the top bar (after the status menu) and its popover:
+// bind target, Open in Media Library, hidden-from-gallery list with Restore.
+// On admin-ui tokens; the pill takes the status menu's box in a neutral tone.
+@use '../../../admin-ui/styles/mixins' as admin;
+
+.modula-gallery-takeover__bound-badge {
+	@include admin.button-reset;
+	@include admin.control-label;
+	display: flex;
+	// Never grows into the title's room; a long name is cut, not the title.
+	flex: 0 1 auto;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 240px;
+	height: 28px;
+	padding: 0 8px 0 10px;
+	border-radius: var(--modula-admin-radius-pill);
+	background: var(--modula-admin-surface-hover);
+	color: var(--modula-admin-ink-secondary);
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+
+	svg {
+		flex-shrink: 0;
+	}
+
+	&.is-missing {
+		background: var(--modula-admin-warning-surface);
+		color: var(--modula-admin-warning-ink);
+	}
+}
+
+// Without the badge: "Follows a folder" and the PRO pill that opens the
+// upgrade popover, in the badge's neutral box.
+.modula-gallery-takeover__follows-folder {
+	@include admin.control-label;
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	max-width: 240px;
+	height: 28px;
+	padding: 0 4px 0 10px;
+	border-radius: var(--modula-admin-radius-pill);
+	background: var(--modula-admin-surface-hover);
+	color: var(--modula-admin-ink-secondary);
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.modula-gallery-takeover__follows-folder-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.modula-gallery-takeover__bound-badge-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.modula-gallery-takeover__bound-panel.modula-admin-popover {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 360px;
+	padding: 16px 18px 18px;
+
+	// In a short window the panel scrolls; its parts keep their height.
+	> * {
+		flex-shrink: 0;
+	}
+}
+
+.modula-gallery-takeover__bound-panel-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.modula-gallery-takeover__bound-panel-target {
+	min-width: 0;
+}
+
+.modula-gallery-takeover__bound-panel-heading {
+	margin: 0;
+	padding: 0;
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-card-title);
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.modula-gallery-takeover__bound-panel-type {
+	margin: 2px 0 0;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+}
+
+.modula-gallery-takeover__bound-panel-close {
+	@include admin.button-reset;
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin: -4px -6px 0 0;
+	border-radius: var(--modula-admin-radius-sm);
+	color: var(--modula-admin-ink-muted);
+
+	&:hover {
+		color: var(--modula-admin-ink);
+	}
+}
+
+.modula-gallery-takeover__bound-panel-open.modula-admin-button {
+	align-self: flex-start;
+	gap: 6px;
+}
+
+.modula-gallery-takeover__bound-panel-hidden {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-top: 12px;
+	border-top: 1px solid var(--modula-admin-border-divider);
+
+	&:focus {
+		outline: none;
+	}
+}
+
+.modula-gallery-takeover__bound-panel-hidden-heading {
+	margin: 0;
+	padding: 0;
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-control);
+	font-weight: 600;
+}
+
+.modula-gallery-takeover__bound-panel-note,
+.modula-gallery-takeover__bound-panel-loading {
+	margin: 0;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+	line-height: 1.45;
+}
+
+.modula-gallery-takeover__bound-panel-loading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.modula-gallery-takeover__bound-panel-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.modula-gallery-takeover__bound-panel-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+}
+
+.modula-gallery-takeover__bound-panel-thumb {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface-sunken);
+	object-fit: cover;
+}
+
+.modula-gallery-takeover__bound-panel-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--modula-admin-ink);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.modula-gallery-takeover__bound-panel-row .modula-admin-button {
+	flex: none;
+}

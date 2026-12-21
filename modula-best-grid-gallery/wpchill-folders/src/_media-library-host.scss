@@ -1,0 +1,31 @@
+// Host slots on the Media Library (folders-admin-ui ticket 09): the host
+// note and link in the header and a host row's cards. A host row's mark and
+// a host section's search are in `_folder-sidebar.scss`.
+
+.wpchill-folders-context__host-note p {
+	margin: 0;
+	color: var(--modula-admin-ink-secondary);
+	font-size: var(--modula-admin-text-help);
+	line-height: 1.45;
+}
+
+.wpchill-folders-context__header .wpchill-folders-context__link {
+	flex-shrink: 0;
+	margin-left: auto;
+}
+
+// The host note follows the link when both show.
+.wpchill-folders-context__link + .wpchill-folders-context__host-note:not([hidden]) {
+	margin-left: 0;
+}
+
+.wpchill-folders-context__cards {
+	padding: 20px 0;
+}
+
+// A host row of cards shows them in place of WordPress's grid or list.
+.wpchill-folders-shows-host-cards .wpchill-folders-media-content .media-frame.mode-grid .attachments-browser,
+.wpchill-folders-shows-host-cards .wpchill-folders-media-content #posts-filter {
+	display: none;
+}
+

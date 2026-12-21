@@ -5,6 +5,12 @@ namespace Modula\V2\Abilities;
 defined( 'ABSPATH' ) || exit;
 
 final class Availability {
+	/** The requirement of a setting Lite presents for Pro and nobody registered. */
+	public const UNREGISTERED = array(
+		'feature' => 'modula-pro',
+		'scope'   => 'base',
+	);
+
 	public static function blockers( string $name ): array {
 		$operation = Integration::operation( $name );
 		if ( ! $operation ) {
@@ -79,11 +85,37 @@ final class Availability {
 		} else {
 			return array();
 		}
+		return array( self::for_setting( $blocker, $path, $value ) );
+	}
+
+	/**
+	 * Blockers for a setting Lite presents for Pro that nobody registered (ADR 0062 part 1). Without
+	 * a ready Pro this is the base requirement; a ready Pro that registered nothing here predates
+	 * the move or was refused by the handshake, so the remedy is an update, not a purchase.
+	 *
+	 * @param mixed $value Requested value.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function for_unregistered( string $path, $value ): array {
+		$blockers = self::for_requirement( self::UNREGISTERED, $path, $value );
+		if ( $blockers ) {
+			return $blockers;
+		}
+		$blocker = self::blocker( 'needs_pro_update', self::UNREGISTERED['feature'], 'update_package', __( 'The active Modula Pro does not provide this setting. Update Modula Pro; this is not a paid upgrade.', 'modula-best-grid-gallery' ) );
+		return array( self::for_setting( $blocker, $path, $value ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $blocker Blocker.
+	 * @param mixed               $value   Requested value; only a scalar is echoed.
+	 * @return array<string,mixed>
+	 */
+	private static function for_setting( array $blocker, string $path, $value ): array {
 		$blocker['path'] = $path;
 		if ( is_string( $value ) || is_int( $value ) || is_bool( $value ) ) {
 			$blocker['value'] = $value;
 		}
-		return array( $blocker );
+		return $blocker;
 	}
 
 	public static function blocker( string $reason, string $feature, string $action, string $explanation ): array {

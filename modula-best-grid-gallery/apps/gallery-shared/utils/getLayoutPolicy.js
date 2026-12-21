@@ -24,7 +24,7 @@ import {
 	POLAROID_DEFAULT_SHADOW_SIZE,
 } from './polaroidFrameShadow';
 import { resolveUniformGridTileAspect } from './uniformGridTileAspect';
-import { BENTO_MIN_COLUMNS } from './bentoLayout';
+import { BENTO_MIN_COLUMNS } from './bentoTracks';
 import { UNIFORM_GRID_MIN_COLUMNS } from './uniformGridColumns';
 
 /**

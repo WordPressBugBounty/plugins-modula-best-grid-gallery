@@ -2,8 +2,7 @@ import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { AddSplit } from 'editor-shell';
 import {
-	getAddNewRowActionable,
-	getAddNewRowDisabledBadge,
+	getAddNewRowMenuState,
 	getTakeoverAddNewMenuGroups,
 } from '../../utils/takeoverAddNewMenuModel';
 import { getModulaSettingsEditorConfig } from '../../config/modulaSettingsEditorConfig';
@@ -50,8 +49,7 @@ export default function PreviewAddNewSplit({
 	const menuGroups = useMemo(() => {
 		const menuRows = rows.map((row) => ({
 			...row,
-			actionable: getAddNewRowActionable(row, editor),
-			badge: getAddNewRowDisabledBadge(row, editor),
+			...getAddNewRowMenuState(row, editor),
 		}));
 		if (!editor.takeover) {
 			return [{ id: 'default', label: '', rows: menuRows }];

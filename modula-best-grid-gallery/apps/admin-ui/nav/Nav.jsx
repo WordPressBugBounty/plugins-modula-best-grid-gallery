@@ -71,15 +71,13 @@ function noMatchMessage() {
 }
 
 /**
- * What the search announces for a result count.
+ * What the settings search announces for a result count: SearchField's
+ * default, since the nav search finds settings.
  *
- * @param {number|null} resultCount Null while there is no search.
- * @return {string} Announcement, empty for none.
+ * @param {number} resultCount Matches shown.
+ * @return {string} Announcement.
  */
-function resultCountMessage(resultCount) {
-	if (null === resultCount) {
-		return '';
-	}
+function settingResultMessage(resultCount) {
 	if (0 === resultCount) {
 		return noMatchMessage();
 	}
@@ -102,20 +100,24 @@ function resultCountMessage(resultCount) {
  * and go, and a live region only announces changes, not its first content.
  * Any other prop goes to the input: the combobox role, its ARIA state and
  * `onKeyDown` when the caller moves through the results with the keyboard.
+ * A field that finds something other than settings passes `resultMessage`
+ * in its own words ("3 folders found", "No folders match").
  *
- * @param {Object}      props
- * @param {string}      props.value
- * @param {Function}    props.onChange      Receives the next string.
- * @param {string}      props.label         Accessible name.
- * @param {number|null} props.resultCount   Matches shown, or null while there is no search.
- * @param {string}      [props.placeholder]
- * @param {Object}      [props.inputRef]    Ref to the input, to return focus to it after a result is chosen.
+ * @param {Object}                          props
+ * @param {string}                          props.value
+ * @param {Function}                        props.onChange        Receives the next string.
+ * @param {string}                          props.label           Accessible name.
+ * @param {number|null}                     props.resultCount     Matches shown, or null while there is no search.
+ * @param {(resultCount: number) => string} [props.resultMessage] Announcement for a count, 0 included; settings wording by default.
+ * @param {string}                          [props.placeholder]
+ * @param {Object}                          [props.inputRef]      Ref to the input, to return focus to it after a result is chosen.
  */
 export function SearchField({
 	value,
 	onChange,
 	label,
 	resultCount,
+	resultMessage = settingResultMessage,
 	placeholder = '',
 	inputRef = null,
 	...inputProps
@@ -136,7 +138,7 @@ export function SearchField({
 				onChange={(event) => onChange(event.target.value)}
 			/>
 			<span className="modula-admin-sr-only" role="status">
-				{resultCountMessage(resultCount)}
+				{null === resultCount ? '' : resultMessage(resultCount)}
 			</span>
 		</div>
 	);

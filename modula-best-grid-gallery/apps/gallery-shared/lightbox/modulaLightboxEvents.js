@@ -10,8 +10,8 @@
 import { resolveGalleryItemImageIdFromLightboxSlide } from '../utils/resolveGalleryItemImageId';
 
 /**
- * @param {string}  eventName Fancybox event name (dots become underscores).
- * @param {unknown} fancybox  Fancybox instance.
+ * @param {string}  eventName Lightbox event name (dots become underscores).
+ * @param {unknown} fancybox  Lightbox instance.
  * @param {unknown} [payload]
  */
 export function dispatchModulaFancyboxEvent(eventName, fancybox, payload) {
@@ -28,7 +28,7 @@ export function dispatchModulaFancyboxEvent(eventName, fancybox, payload) {
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
+ * @param {Object} fancybox
  * @param {number}                                                             index
  * @param {Object}                                                             opts
  */

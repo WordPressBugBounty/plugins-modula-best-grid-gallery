@@ -90,6 +90,34 @@ const TRASH_ROW_HOVER_ACTIONS = [
 ];
 
 /**
+ * How many of a row's shortcuts fit its line: the longest run from the first
+ * that fits, so the line never skips one and never draws past its cell. The
+ * rest are offered by the row's ⋮ menu.
+ *
+ * A width of 0 means the line is not laid out yet (or there is no layout, as
+ * in tests): every shortcut shows until it is measured.
+ *
+ * @param {number[]} widths    Each shortcut's width, its leading bar included.
+ * @param {number}   gap       Space between two shortcuts.
+ * @param {number}   available Room from the line's start to the cell's end.
+ * @return {number} How many shortcuts show, from the first.
+ */
+export function countFittingRowHoverActions(widths, gap, available) {
+	if (widths.some((width) => width <= 0)) {
+		return widths.length;
+	}
+
+	let used = 0;
+	for (let index = 0; index < widths.length; index++) {
+		used += (index > 0 ? gap : 0) + widths[index];
+		if (used > available) {
+			return index;
+		}
+	}
+	return widths.length;
+}
+
+/**
  * Ordered hover actions for a gallery or album listing row.
  *
  * Live rows: Edit / Quick Edit / Duplicate / Bulk Editor / Save as preset / Trash.

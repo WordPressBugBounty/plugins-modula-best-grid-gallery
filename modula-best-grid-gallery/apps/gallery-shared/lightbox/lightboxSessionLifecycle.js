@@ -1,5 +1,5 @@
 /**
- * Pending visitor opens and synchronous teardown without importing Fancybox.
+ * Pending visitor opens and synchronous teardown without importing Lightbox.
  * The first action owns the session until its preparation and loading finish.
  *
  * @package

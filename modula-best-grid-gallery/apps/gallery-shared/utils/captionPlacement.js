@@ -193,6 +193,77 @@ export function resolveBelowImagePadding(source) {
 }
 
 /**
+ * Captions → Background: the colour that fills the under-image card. The PHP
+ * sanitizer stores hex, rgb() or rgba() only; unsaved editor state is not
+ * sanitized yet, so a value that could leave its CSS declaration is refused.
+ *
+ * @param {Object|null|undefined} source Config or grouped settings fragment.
+ * @return {string} The colour, or '' for transparent.
+ */
+export function resolveBelowImageBackgroundColor(source) {
+	const raw =
+		source?.belowImageBackgroundColor ??
+		source?.captions?.belowImageBackgroundColor;
+	const color = typeof raw === 'string' ? raw.trim() : '';
+	if (color === '' || /[;{}<>]/.test(color)) {
+		return '';
+	}
+	return color;
+}
+
+/**
+ * Red, green and blue (0–255) of a hex, rgb() or rgba() colour; alpha is
+ * ignored.
+ *
+ * @param {string} color CSS colour.
+ * @return {number[]|null} `[r, g, b]`, or null when the colour can't be read.
+ */
+function parseRgbChannels(color) {
+	const value = color.trim().toLowerCase();
+	const hex = value.match(/^#([0-9a-f]{3,8})$/);
+	if (hex) {
+		const digits =
+			hex[1].length <= 4
+				? hex[1].replace(/./g, (digit) => digit + digit)
+				: hex[1];
+		if (digits.length !== 6 && digits.length !== 8) {
+			return null;
+		}
+		return [0, 2, 4].map((at) => parseInt(digits.slice(at, at + 2), 16));
+	}
+	const functional = value.match(
+		/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,[^)]*)?\)$/
+	);
+	if (functional) {
+		return functional.slice(1, 4).map((channel) => Math.min(255, +channel));
+	}
+	return null;
+}
+
+/**
+ * WCAG relative luminance.
+ *
+ * @param {number[]} rgb `[r, g, b]`, 0–255.
+ * @return {number} 0 (black) to 1 (white).
+ */
+function relativeLuminance(rgb) {
+	const [r, g, b] = rgb.map((channel) => {
+		const c = channel / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * @param {number} a Relative luminance.
+ * @param {number} b Relative luminance.
+ * @return {number} WCAG contrast ratio.
+ */
+function contrastRatio(a, b) {
+	return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/**
  * Overlay defaults (#fff) are for text on top of images, not below the tile.
  *
  * @param {string} [color]
@@ -241,4 +312,35 @@ export function resolveBelowImagePreviewTextColor(configuredColor, kind) {
 	return kind === 'title'
 		? 'var(--modula-takeover-stage-ink, #1e1e1e)'
 		: 'var(--modula-takeover-stage-ink-muted, #50575e)';
+}
+
+/**
+ * Text under the image on a Captions → Background fill. A picked colour is
+ * kept; the overlay default (white) becomes white or the dark ink, whichever
+ * contrasts more with the fill. The fill covers the page and the preview
+ * stage alike, so the preview uses this too. A semi-transparent fill is
+ * judged by its colour; how much of the page shows through is not known.
+ *
+ * @param {string} [configuredColor] Title or caption colour setting.
+ * @param {string} fillColor         The fill (resolveBelowImageBackgroundColor).
+ * @param {string} darkInk           The dark ink for this text (title or caption).
+ * @return {string} CSS colour.
+ */
+export function resolveBelowImageTextColorOnFill(
+	configuredColor,
+	fillColor,
+	darkInk
+) {
+	if (!isOverlayDefaultCaptionColor(configuredColor)) {
+		return String(configuredColor).trim();
+	}
+	const fill = parseRgbChannels(fillColor);
+	const ink = parseRgbChannels(darkInk);
+	if (!fill || !ink) {
+		return darkInk;
+	}
+	const fillLuminance = relativeLuminance(fill);
+	const whiteContrast = contrastRatio(fillLuminance, 1);
+	const inkContrast = contrastRatio(fillLuminance, relativeLuminance(ink));
+	return whiteContrast > inkContrast ? '#ffffff' : darkInk;
 }

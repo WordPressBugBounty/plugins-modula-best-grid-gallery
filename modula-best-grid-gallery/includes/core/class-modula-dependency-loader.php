@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Dependency loader for Modula plugin.
@@ -23,12 +26,14 @@ class Modula_Dependency_Loader {
 		'core'              => array(
 			'libraries/class-modula-template-loader.php',
 			'core/helpers/modula-compatible-pro.php',
+			'core/helpers/modula-extension-contract.php',
 			'core/helpers/modula-attachment-text-write.php',
 			'core/helpers/modula-classic-images-save.php',
 			'core/helpers/modula-gallery-filter-list.php',
 			'core/helpers/modula-video-custom-grid-spans.php',
 			'core/helpers/class-modula-helper.php',
 			'admin/media/class-modula-image.php',
+			'admin/media/class-modula-storage-image.php',
 			'core/assets/class-modula-script-manager.php',
 			'public/helpers/modula-helper-functions.php',
 			'public/helpers/modula-custom-url-hybrid-migrate.php',
@@ -44,7 +49,6 @@ class Modula_Dependency_Loader {
 			'admin/class-modula-admin.php',
 			'admin/notifications/class-modula-notifications.php',
 			'admin/wpchill/class-wpchill-notifications.php',
-			'admin/wpchill/class-wpchill-remote-upsells.php',
 			'admin/listing/class-gallery-listing-output.php',
 			'admin/rest-api/class-modula-rest-api.php',
 			'admin/settings/class-modula-settings.php',
@@ -86,7 +90,6 @@ class Modula_Dependency_Loader {
 		'v2'                => array(
 			'v2/bootstrap.php',
 			'wpchill-folders-bootstrap.php',
-			'bound-gallery/bootstrap.php',
 		),
 		'admin_conditional' => array(
 			'admin/importer/class-modula-readme-parser.php',

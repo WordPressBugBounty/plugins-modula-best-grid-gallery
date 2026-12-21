@@ -1,6 +1,6 @@
 <?php
 /**
- * Opt-in migration: Fancybox galleries with Custom URLs → hybrid Image click.
+ * Opt-in migration: Lightbox galleries with Custom URLs → hybrid Image click.
  *
  * Shared by the admin notice (Fix links) and Settings → Diagnostics.
  *
@@ -170,7 +170,7 @@ class Modula_Custom_Url_Hybrid_Migration {
 				'no_found_rows'          => true,
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
-				// Classic galleries keep the familiar Fancybox + Custom URL redirect; migrate Beta only.
+				// Classic galleries keep the familiar Lightbox + Custom URL redirect; migrate Beta only.
 				'meta_query'             => array(
 					array(
 						'key'   => '_modula_beta',
@@ -348,11 +348,11 @@ class Modula_Custom_Url_Hybrid_Migration {
 			return;
 		}
 
-		/* translators: %d: number of Beta galleries */
 		$message = sprintf(
+			/* translators: %d: number of Beta galleries */
 			_n(
-				'%d Beta gallery still uses Open in lightbox with Custom URLs, so those tiles may open the lightbox instead of navigating. Fix links switches them to “Lightbox, or link when set” (hybrid). Classic galleries are left on their familiar Fancybox + Custom URL redirect.',
-				'%d Beta galleries still use Open in lightbox with Custom URLs, so those tiles may open the lightbox instead of navigating. Fix links switches them to “Lightbox, or link when set” (hybrid). Classic galleries are left on their familiar Fancybox + Custom URL redirect.',
+				'%d Beta gallery still uses Open in lightbox with Custom URLs, so those tiles may open the lightbox instead of navigating. Fix links switches them to “Lightbox, or link when set” (hybrid). Classic galleries are left on their familiar Lightbox + Custom URL redirect.',
+				'%d Beta galleries still use Open in lightbox with Custom URLs, so those tiles may open the lightbox instead of navigating. Fix links switches them to “Lightbox, or link when set” (hybrid). Classic galleries are left on their familiar Lightbox + Custom URL redirect.',
 				$count,
 				'modula-best-grid-gallery'
 			),
@@ -439,11 +439,11 @@ class Modula_Custom_Url_Hybrid_Migration {
 
 		$fields = isset( $config['fields'] ) && is_array( $config['fields'] ) ? $config['fields'] : array();
 
-		/* translators: %d: number of Beta galleries */
 		$status_text = sprintf(
+			/* translators: %d: number of Beta galleries */
 			_n(
-				'%d Beta gallery is Fancybox-first with at least one Custom URL and can be switched to “Lightbox, or link when set”.',
-				'%d Beta galleries are Fancybox-first with at least one Custom URL and can be switched to “Lightbox, or link when set”.',
+				'%d Beta gallery is Lightbox-first with at least one Custom URL and can be switched to “Lightbox, or link when set”.',
+				'%d Beta galleries are Lightbox-first with at least one Custom URL and can be switched to “Lightbox, or link when set”.',
 				$count,
 				'modula-best-grid-gallery'
 			),
@@ -455,7 +455,7 @@ class Modula_Custom_Url_Hybrid_Migration {
 				'type'        => 'paragraph',
 				'name'        => 'modula_custom_url_hybrid_intro',
 				'label'       => esc_html__( 'Custom URL tile links', 'modula-best-grid-gallery' ),
-				'description' => esc_html__( 'Beta galleries that still use Open in lightbox with Custom URLs can lose clickable tile links after Modula 3.0. This tool sets Image click behavior to “Lightbox, or link when set” (hybrid) for those Beta galleries only. Classic galleries keep the familiar Fancybox + Custom URL tile redirect and are not changed. It does not run automatically on upgrade.', 'modula-best-grid-gallery' ),
+				'description' => esc_html__( 'Beta galleries that still use Open in lightbox with Custom URLs can lose clickable tile links after Modula 3.0. This tool sets Image click behavior to “Lightbox, or link when set” (hybrid) for those Beta galleries only. Classic galleries keep the familiar Lightbox + Custom URL tile redirect and are not changed. It does not run automatically on upgrade.', 'modula-best-grid-gallery' ),
 			),
 			array(
 				'type'        => 'paragraph',

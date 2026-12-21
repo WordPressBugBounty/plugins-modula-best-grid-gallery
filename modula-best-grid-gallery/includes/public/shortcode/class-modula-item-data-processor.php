@@ -360,8 +360,10 @@ class Modula_Item_Data_Processor {
 				: $this->get_full_image_url( $image['id'], $image );
 		}
 
-		// Resize image
-		$resized    = $resizer->resize_image( $sizes['url'], $sizes['width'], $sizes['height'], $crop );
+		// Resize image; an image on storage is served at an existing size, never resized.
+		$resized    = empty( $sizes['on_storage'] )
+			? $resizer->resize_image( $sizes['url'], $sizes['width'], $sizes['height'], $crop )
+			: $sizes['thumb_url'];
 		$image_info = false;
 
 		if ( is_wp_error( $resized ) ) {
@@ -384,7 +386,7 @@ class Modula_Item_Data_Processor {
 		$item_data['img_attributes']['data-src'] = $original_image ? $original_image : ( isset( $sizes['thumb_url'] ) ? $sizes['thumb_url'] : $image_url );
 		$item_data['image_info']                 = $image_info;
 
-		return $item_data;
+		return Modula_Storage_Image::without_unknown_dimensions( $item_data, $sizes );
 	}
 
 	/**
@@ -445,10 +447,12 @@ class Modula_Item_Data_Processor {
 			$size_array = array( (int) round( $img_w * min( $img_h, $max_edge ) / $img_h ), min( $img_h, $max_edge ) );
 		}
 
+		// Crop candidates are Modula crops, which an image on storage never gets.
 		$srcset    = apply_filters( 'modula_template_image_srcset', array(), (object) $item_data, $image_meta );
 		$beta_crop = isset( $settings['modula_display_context'] )
 			&& ! empty( $image_meta['width'] ) && ! empty( $image_meta['height'] )
-			&& ! wp_image_matches_ratio( $image_meta['width'], $image_meta['height'], $img_w, $img_h );
+			&& ! wp_image_matches_ratio( $image_meta['width'], $image_meta['height'], $img_w, $img_h )
+			&& ! Modula_Storage_Image::is_on_storage( $attachment_id );
 		if ( $beta_crop && ! empty( $item_data['img_attributes']['src'] ) ) {
 			$srcset = $this->get_beta_crop_srcset( $item_data, $image_meta, $settings, $full_image );
 		} elseif ( empty( $srcset ) && function_exists( 'wp_calculate_image_srcset' ) ) {

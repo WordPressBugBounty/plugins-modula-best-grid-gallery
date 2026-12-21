@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 class Modula_Autoloader {
 	private static $instance = null;
 	private $namespace_root  = 'Modula\\';

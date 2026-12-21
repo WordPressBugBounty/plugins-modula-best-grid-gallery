@@ -18,6 +18,7 @@ final class Intake_Files {
 		$this->temporary = array();
 	}
 	public function stage( string $bytes, string $name ): string {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$path = wp_tempnam( $name );
 		if ( ! $path ) {
 			throw new \RuntimeException( 'Temporary storage unavailable.' );
@@ -59,9 +60,6 @@ final class Intake_Files {
 		);
 	}
 	public function decode( array $input ): array {
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-		require_once ABSPATH . 'wp-admin/includes/media.php';
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Public upload contract carries canonical image bytes.
 		$bytes = base64_decode( $input['content_base64'], true );
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Round-trip rejects noncanonical encoding before media staging.

@@ -1,7 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { Button, TextInput, Textarea } from 'admin-ui';
 import { isNil } from '../../../logic/isNil';
-import MetadataFiltersAutocompleteControl from '../MetadataFiltersAutocompleteControl';
 import WatermarkActionButtonSlot from '../WatermarkActionButtonSlot';
 import InstagramManagePhotosButton from '../InstagramManagePhotosButton';
 import ProofingManagerButton from '../../proofing/ProofingManagerButton';
@@ -24,32 +23,6 @@ export function renderTextKind({ controlId, value, onChange, disabled, help }) {
 				onChange={onChange}
 				disabled={disabled}
 				aria-describedby={describedByHelp(controlId, help)}
-			/>
-			<ControlHelp help={help} controlId={controlId} />
-		</>
-	);
-}
-
-/**
- * @param {import('../fieldControlKinds').FieldControlContext} ctx
- */
-export function renderMetadataFiltersAutocompleteKind({
-	controlId,
-	label,
-	value,
-	onChange,
-	disabled,
-	help,
-}) {
-	return (
-		<>
-			<MetadataFiltersAutocompleteControl
-				id={controlId}
-				label={label}
-				describedBy={describedByHelp(controlId, help)}
-				value={isNil(value) ? '' : String(value)}
-				onChange={onChange}
-				disabled={disabled}
 			/>
 			<ControlHelp help={help} controlId={controlId} />
 		</>

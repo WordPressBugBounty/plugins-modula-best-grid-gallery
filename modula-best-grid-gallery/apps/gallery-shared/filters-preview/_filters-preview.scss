@@ -7,13 +7,16 @@
 @use "../../editor-shell/styles/theme" as *;
 
 // The static bar's root: the visitor's class and the marker
-// `FILTERS_PREVIEW_BAR_CLASS` (`FiltersPreviewBar.jsx`).
+// `FILTERS_PREVIEW_BAR_CLASS` (`filtersPreviewBarClass.js`; the bar is Pro's filters module).
 $filters-preview-bar: ".filters.modula-gallery-takeover__filters-preview-bar";
 
 // The design's chip inks on the dark stage (`AlbumEditorF.dc.html`, fBar).
+// The Light appearance's cream stage sets its own (`--mod-se-canvas-stage-*`,
+// editor-shell `_appearance-vars.scss`); these are the Dark values.
 $filters-canvas-chip-ink: rgb(242 242 238 / 72%);
 $filters-canvas-current-ink: #fff;
 $filters-canvas-current-underline: #8f8b80;
+$filters-canvas-control-border: rgb(255 255 255 / 30%);
 
 // The canvas body while it holds the preview (`FiltersPreviewPanel`): it
 // fills the canvas on the preview background, so the bar reads in both
@@ -133,10 +136,10 @@ $filters-canvas-current-underline: #8f8b80;
 	}
 }
 
-// The static bar around the canvas tiles, on the dark stage (Lite ticket 96),
+// The static bar around the canvas tiles, on the stage (Lite ticket 96),
 // included in the canvas body. The gallery's dynamic filter CSS doesn't
 // reach the canvas root: the bar carries its alignment and set colours
-// (`canvasFiltersPreviewBarStyle`), and the stage inks stand in for the
+// (Pro's `canvasFiltersPreviewBarStyle`), and the stage inks stand in for the
 // visitor's default ink, as in the design.
 @mixin filters-preview-canvas-bar {
 
@@ -147,24 +150,24 @@ $filters-canvas-current-underline: #8f8b80;
 		}
 
 		.modula_menu__link {
-			color: var(--modula-canvas-filters-link, #{$filters-canvas-chip-ink});
+			color: var(--modula-canvas-filters-link, var(--mod-se-canvas-stage-chip-ink, #{$filters-canvas-chip-ink}));
 		}
 
 		// As the visitor's: the hover colour, else the link colour.
 		.modula_menu__link.selected {
-			color: var(--modula-canvas-filters-current, var(--modula-canvas-filters-link, #{$filters-canvas-current-ink}));
+			color: var(--modula-canvas-filters-current, var(--modula-canvas-filters-link, var(--mod-se-canvas-stage-chip-current, #{$filters-canvas-current-ink})));
 			border-bottom-color: var(--modula-canvas-filters-current, var(--modula-canvas-filters-link, #{$filters-canvas-current-underline}));
 		}
 
 		.filters__collapse-toggle,
 		.filters__select {
-			border-color: rgb(255 255 255 / 30%);
+			border-color: var(--mod-se-canvas-stage-control-border, #{$filters-canvas-control-border});
 			color: var(--modula-canvas-filters-link, var(--modula-takeover-stage-ink, #{$mod-takeover-stage-ink}));
 		}
 
 		.filters__select {
 			background: transparent;
-			color-scheme: dark;
+			color-scheme: var(--mod-se-canvas-stage-scheme, dark);
 		}
 	}
 

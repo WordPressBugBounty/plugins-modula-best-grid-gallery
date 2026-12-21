@@ -1105,7 +1105,8 @@ class Modula_Frontend_Adapter {
 			}
 			$out['blockTextColor'] = isset( $row['blockTextColor'] ) ? (string) $row['blockTextColor'] : '';
 			$body_raw              = isset( $row['blockBodyHtml'] ) ? (string) $row['blockBodyHtml'] : '';
-			$out['blockBodyHtml']  = $body_raw;
+			// Meta may hold a body that never passed the save sanitizer; neither the editor preview nor visitors get it raw.
+			$out['blockBodyHtml'] = \Modula\V2\Images\Adapter::sanitize_content_block_body_html_for_storage( $body_raw );
 			if ( 'settings_editor' !== $context ) {
 				$out['blockBodyHtmlRendered'] = self::kses_embedded_rendered_html(
 					self::render_content_block_body_html( $body_raw )
@@ -1167,17 +1168,22 @@ class Modula_Frontend_Adapter {
 	}
 
 	/**
-	 * Run shortcodes inside a content block body (HTML + `[shortcode]` mix).
+	 * Clean a content block body (HTML + `[shortcode]` mix), then run its shortcodes.
 	 *
-	 * @param string $html Stored block body (already wp_kses_post on save).
+	 * Every render path goes through here. The body is filtered first, as post_content is, so the
+	 * embedded-output allowance of kses_embedded_rendered_html() reaches only markup that a
+	 * registered shortcode produced, never markup stored in the body itself.
+	 *
+	 * @param string $html Stored block body; a body written to meta without the save sanitizer is cleaned too.
 	 * @return string
 	 */
 	public static function render_content_block_body_html( $html ) {
-		$html = (string) $html;
-		if ( '' === trim( $html ) ) {
+		$html  = (string) $html;
+		$clean = \Modula\V2\Images\Adapter::sanitize_content_block_body_html_for_storage( $html );
+		if ( '' === trim( $clean ) ) {
 			return '';
 		}
-		$rendered = do_shortcode( $html );
+		$rendered = do_shortcode( $clean );
 		return apply_filters( 'modula_content_block_body_html', $rendered, $html );
 	}
 

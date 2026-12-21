@@ -22,8 +22,10 @@ $mod-se-panel-w: 400px !default;
 // ---------------------------------------------------------------------------
 // Horizontal inset after the sidebar and gap between aux + preview — use the same value so spacing is even.
 $mod-takeover-canvas-gap: $mod-space-12 !default;
-// The takeover stage behind the gallery (canvas "1 · Editor" main area). It
-// stays dark in both appearances, so its ink is the canvas's dark ink.
+// The takeover stage behind the gallery (canvas "1 · Editor" main area) in the
+// Dark appearance, and its light ink. The Light appearance makes it cream with
+// dark ink (`--mod-se-canvas-stage*`, `_appearance-vars.scss`); these stay the
+// fallback, so a stage without a resolved appearance is dark.
 $mod-takeover-stage-bg: #1c1b19 !default;
 $mod-takeover-stage-ink: #f2efe8 !default;
 $mod-takeover-stage-ink-muted: #aaa598 !default;

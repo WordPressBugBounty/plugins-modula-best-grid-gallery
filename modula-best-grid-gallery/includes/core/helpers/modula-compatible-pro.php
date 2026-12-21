@@ -1,6 +1,11 @@
 <?php
 /**
- * Compatible Pro: Lite treats Modula Pro as Pro only at version 3.0.0 or newer.
+ * Compatible Pro: Lite treats Modula Pro as Pro only at version 3.0.19 or newer.
+ *
+ * 3.0.19 is the oldest Pro the version-skew matrix covers
+ * (tests/test-version-skew-matrix.php). The floor rose from 3.0.0 when paid
+ * code began to leave Lite (ADR 0062): an older Pro expects code Lite no
+ * longer has.
  *
  * The new editors (explicit Save, ADR 0059) have a higher floor for the Pro
  * code that extends them: an older Pro writes the gallery from inside the
@@ -15,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-defined( 'MODULA_COMPATIBLE_PRO_MIN_VERSION' ) || define( 'MODULA_COMPATIBLE_PRO_MIN_VERSION', '3.0.0' );
+defined( 'MODULA_COMPATIBLE_PRO_MIN_VERSION' ) || define( 'MODULA_COMPATIBLE_PRO_MIN_VERSION', '3.0.19' );
 defined( 'MODULA_EDITOR_PRO_MIN_VERSION' ) || define( 'MODULA_EDITOR_PRO_MIN_VERSION', '3.0.24' );
 
 /**

@@ -5,10 +5,26 @@
  * PHP reads too; the gallery runtime plays the entrances from its own
  * projection (gallery-shared/motion/modula-motion-runtime.json). The menu
  * reads are gallery-shared's (`createMotionCatalog`), shared with the Pro
- * Albums editor.
+ * Albums editor. The premium hover presets are Pro's rows (ticket 38): the
+ * server passes the registered ones in the boot data (`hoverPresets`), and
+ * they join the generated catalog before the first read.
  */
-import { createMotionCatalog } from 'gallery-shared/motionRules';
-import catalog from '../generated/modula-animation-catalog';
+import {
+	createMotionCatalog,
+	registeredHoverRuntime,
+	withRegisteredHoverPresets,
+} from 'gallery-shared/motionRules';
+import generatedCatalog from '../generated/modula-animation-catalog';
+import { getModulaSettingsEditorConfig } from '../config/modulaSettingsEditorConfig';
+
+const registeredRows = getModulaSettingsEditorConfig().hoverPresets;
+const catalog = withRegisteredHoverPresets(generatedCatalog, registeredRows);
+
+/**
+ * The hover presets Pro registered, in the gallery runtime's shape, for the
+ * canvas preview (`resolveGalleryHoverBuilder( settings, hoverPresets )`).
+ */
+export const registeredHoverPresets = registeredHoverRuntime(registeredRows);
 
 /*
  * What a stored Motion choice plays (the recommendation per gallery type,
@@ -43,6 +59,7 @@ export const galleryMotionCatalog = createMotionCatalog(catalog);
 
 export const {
 	getAnimationPresets,
+	getPresetsWithPremiumNames,
 	getMotionMenu,
 	getMotionChoiceLabel,
 	isMotionMenuHiddenForType,

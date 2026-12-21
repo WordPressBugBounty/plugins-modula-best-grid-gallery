@@ -1,3 +1,4 @@
+import { captionPlainText } from '../utils/captionPlainText';
 import icons from '../utils/icons';
 const { Fragment } = wp.element;
 
@@ -54,8 +55,7 @@ const ModulaGalleryImageInner = (props) => {
 							!hideDescription && (
 								<p className="description">
 									{' '}
-									{0 != img.description.length &&
-										img.description}{' '}
+									{captionPlainText(img.description)}{' '}
 								</p>
 							)}
 
@@ -64,7 +64,7 @@ const ModulaGalleryImageInner = (props) => {
 								{'1' == settings.enableTwitter && (
 									<a className="modula-icon-twitter" href="#">
 										{' '}
-										${icons.twitter}{' '}
+										{icons.twitter}{' '}
 									</a>
 								)}
 								{'1' == settings.enableFacebook && (
@@ -73,7 +73,7 @@ const ModulaGalleryImageInner = (props) => {
 										href="#"
 									>
 										{' '}
-										${icons.facebook}{' '}
+										{icons.facebook}{' '}
 									</a>
 								)}
 								{'1' == settings.enableWhatsapp && (
@@ -82,7 +82,7 @@ const ModulaGalleryImageInner = (props) => {
 										href="#"
 									>
 										{' '}
-										${icons.whatsapp}{' '}
+										{icons.whatsapp}{' '}
 									</a>
 								)}
 								{'1' == settings.enableLinkedin && (
@@ -91,7 +91,7 @@ const ModulaGalleryImageInner = (props) => {
 										href="#"
 									>
 										{' '}
-										${icons.linkedin}{' '}
+										{icons.linkedin}{' '}
 									</a>
 								)}
 								{'1' == settings.enablePinterest && (
@@ -100,13 +100,13 @@ const ModulaGalleryImageInner = (props) => {
 										href="#"
 									>
 										{' '}
-										${icons.pinterest}{' '}
+										{icons.pinterest}{' '}
 									</a>
 								)}
 								{'1' == settings.enableEmail && (
 									<a className="modula-icon-email" href="#">
 										{' '}
-										${icons.email}{' '}
+										{icons.email}{' '}
 									</a>
 								)}
 							</div>

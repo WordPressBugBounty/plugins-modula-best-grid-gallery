@@ -4,6 +4,8 @@ namespace Action_Scheduler\WP_CLI;
 
 // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaping output is not necessary in WP CLI.
 
+use ActionScheduler_SystemInformation;
+use WP_CLI;
 use function \WP_CLI\Utils\get_flag_value;
 
 /**
@@ -98,38 +100,97 @@ class System_Command {
 	 * @return void
 	 */
 	public function version( array $args, array $assoc_args ) {
-		$all      = (bool) get_flag_value( $assoc_args, 'all' );
+		$all    = (bool) get_flag_value( $assoc_args, 'all' );
+		$latest = $this->get_latest_version();
+
+		if ( ! $all ) {
+			echo $latest;
+			\WP_CLI::halt( 0 );
+		}
+
 		$instance = \ActionScheduler_Versions::instance();
-		$latest   = $this->get_latest_version( $instance );
+		$versions = $instance->get_versions();
+		$rows     = array();
 
-		if ( $all ) {
-			$versions = $instance->get_versions();
+		foreach ( $versions as $version => $callback ) {
+			$active = $version === $latest;
 
-			$rows = array();
+			$rows[ $version ] = array(
+				'version'  => $version,
+				'callback' => $callback,
+				'active'   => $active ? 'yes' : 'no',
+			);
+		}
 
-			foreach ( $versions as $version => $callback ) {
-				$active = 'no';
+		uksort( $rows, 'version_compare' );
 
-				if ( $version === $latest ) {
-					$active = 'yes';
-				}
+		$formatter = new \WP_CLI\Formatter( $assoc_args, array( 'version', 'callback', 'active' ) );
+		$formatter->display_items( $rows );
+	}
 
-				$rows[ $version ] = array(
-					'version'  => $version,
-					'callback' => $callback,
-					'active'   => $active,
-				);
-			}
+	/**
+	 * Display the current source, or all registered sources.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--all]
+	 * : List all registered sources.
+	 *
+	 * [--fullpath]
+	 * : List full path of source(s).
+	 *
+	 * @param array $args       Positional args.
+	 * @param array $assoc_args Keyed args.
+	 * @uses ActionScheduler_SystemInformation::active_source_path()
+	 * @uses \WP_CLI\Formatter::display_items()
+	 * @uses $this->get_latest_version()
+	 * @return void
+	 */
+	public function source( array $args, array $assoc_args ) {
+		$all      = (bool) get_flag_value( $assoc_args, 'all' );
+		$fullpath = (bool) get_flag_value( $assoc_args, 'fullpath' );
+		$source   = ActionScheduler_SystemInformation::active_source_path();
+		$path     = $source;
 
-			uksort( $rows, 'version_compare' );
+		if ( ! $fullpath ) {
+			$path = str_replace( ABSPATH, '', $path );
+		}
 
-			$formatter = new \WP_CLI\Formatter( $assoc_args, array( 'version', 'callback', 'active' ) );
-			$formatter->display_items( $rows );
+		if ( ! $all ) {
+			echo $path;
+			\WP_CLI::halt( 0 );
+		}
 
+		$sources = ActionScheduler_SystemInformation::get_sources();
+
+		if ( empty( $sources ) ) {
+			WP_CLI::log( __( 'Detailed information about registered sources is not currently available.', 'action-scheduler' ) );
 			return;
 		}
 
-		echo $latest;
+		$rows = array();
+
+		foreach ( $sources as $check_source => $version ) {
+			$active = dirname( $check_source ) === $source;
+			$path   = $check_source;
+
+			if ( ! $fullpath ) {
+				$path = str_replace( ABSPATH, '', $path );
+			}
+
+			$rows[ $check_source ] = array(
+				'source'  => $path,
+				'version' => $version,
+				'active'  => $active ? 'yes' : 'no',
+			);
+		}
+
+		ksort( $rows );
+
+		\WP_CLI::log( PHP_EOL . 'Please note there can only be one unique registered instance of Action Scheduler per ' . PHP_EOL . 'version number, so this list may not include all the currently present copies of ' . PHP_EOL . 'Action Scheduler.' . PHP_EOL );
+
+		$formatter = new \WP_CLI\Formatter( $assoc_args, array( 'source', 'version', 'active' ) );
+		$formatter->display_items( $rows );
 	}
 
 	/**
@@ -201,7 +262,6 @@ class System_Command {
 		$order = 'oldest' === $date_type ? 'ASC' : 'DESC';
 
 		$args = array(
-			'claimed'  => false,
 			'status'   => $status,
 			'per_page' => 1,
 			'order'    => $order,

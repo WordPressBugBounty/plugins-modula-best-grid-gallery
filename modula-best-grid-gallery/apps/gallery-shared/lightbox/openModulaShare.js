@@ -1,9 +1,13 @@
 /**
- * Share dialog for Modula Fancybox (vanilla, no jQuery).
+ * Share dialog for Modula Lightbox (vanilla, no jQuery).
  *
  * @package
  */
-import { Fancybox } from '@fancyapps/ui/dist/fancybox/fancybox.js';
+import { Lightbox } from '../../modula-lightbox/v1/lightbox/lightbox.js';
+import {
+	LIGHTBOX_INSTANCE_CLASSES,
+	LIGHTBOX_SHARE_CLASSES,
+} from './lightboxDomNames.js';
 
 /**
  * @param {string} string
@@ -52,12 +56,12 @@ function applyTemplate(template, data) {
 }
 
 /**
- * Open the share Fancybox modal for the active Modula lightbox instance.
+ * Open the share Lightbox modal for the active Modula lightbox instance.
  *
  * @param {{ shareButtonsJson?: string }} [context]
  */
 export function openModulaShare(context = {}) {
-	const instance = Fancybox.getInstance();
+	const instance = Lightbox.getInstance();
 	const current = instance?.getSlide?.();
 	if (!instance || !current) {
 		return;
@@ -80,7 +84,7 @@ export function openModulaShare(context = {}) {
 			? current.opts.image_src
 			: current.src || '';
 	const l10n = options.l10n || {};
-	let tpl = `<div class='modula-fancybox-share'><h1>${l10n.SHARE || 'Share'}</h1><p>`;
+	let tpl = `<div class='${LIGHTBOX_SHARE_CLASSES}'><h1>${l10n.SHARE || 'Share'}</h1><p>`;
 
 	let shareBtnTpl;
 	try {
@@ -119,14 +123,14 @@ export function openModulaShare(context = {}) {
 		}
 	});
 
-	tpl += `</p><p><input class='modula-fancybox-share__input' type='text' value='${escapeHtml(url)}' /></p></div>`;
+	tpl += `</p><p><input class='modula-lightbox-share__input modula-fancybox-share__input' type='text' value='${escapeHtml(url)}' /></p></div>`;
 	tpl = applyTemplate(tpl, { url_raw: escapeHtml(url) });
 
 	/*
-	 * Fancybox v6 virtual HTML slides use `html` (not v5 `src` + type:'html').
+	 * Lightbox v6 virtual HTML slides use `html` (not v5 `src` + type:'html').
 	 * Wrong shape → empty dark slide with no share buttons/icons.
 	 */
-	Fancybox.show(
+	Lightbox.show(
 		[
 			{
 				html: tpl,
@@ -135,7 +139,7 @@ export function openModulaShare(context = {}) {
 			},
 		],
 		{
-			mainClass: 'modula-fancybox-container modula-fancybox-share-dialog',
+			mainClass: `${LIGHTBOX_INSTANCE_CLASSES} modula-lightbox-share-dialog modula-fancybox-share-dialog`,
 			Carousel: {
 				Toolbar: {
 					display: {

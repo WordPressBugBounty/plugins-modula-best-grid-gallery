@@ -1,7 +1,7 @@
 /**
- * Map grouped v2 settings to Fancyapps Carousel options (align with Modula Pro js_slider_config).
- * Uses @fancyapps/ui v6 option names (e.g. slidesPerPage, initialPage).
- * Thumbnail strip: Fancyapps Thumbs plugin (not a second Sync carousel).
+ * Map grouped v2 settings to @modula-lightbox carousel options (align with Modula Pro js_slider_config).
+ * Uses @modula-lightbox v6 option names (e.g. slidesPerPage, initialPage).
+ * Thumbnail strip: the Thumbs plugin (not a second Sync carousel).
  *
  * @package
  */
@@ -81,7 +81,7 @@ function carouselSlideWidthForRow(n, centerMode, centerPaddingRaw, gutterPx) {
 	return carouselSlideWidthVar(n);
 }
 
-/** Fancyapps modern defaults (carousel.thumbs.css). */
+/** Modern thumb defaults (carousel/css/thumbs.css). */
 const FANCYBOX_MODERN_CLIP_PX = 46;
 const FANCYBOX_MODERN_HEIGHT_PX = 76;
 
@@ -179,12 +179,11 @@ function resolveNavThumbPixelSize(navSize, slider, catalog) {
 }
 
 /**
- * Visible-thumbnails count + Thumbnail image size → Fancyapps Thumbs CSS vars.
+ * Visible-thumbnails count + Thumbnail image size → thumbnail-strip CSS variables.
  *
  * - visible 0: uncapped default strip (`modern` chrome when layout says so).
- * - visible N > 0: Fancyapps **classic** thumbs = second Carousel + Sync, viewport
- *   sized to N slots so Sync advances by thumb-page
- *   (@see https://fancyapps.com/carousel/plugins/thumbs/).
+ * - visible N > 0: classic thumbs are a second carousel plus Sync, with the
+ *   viewport sized to N slots so Sync advances by thumb-page.
  *
  * @param {unknown}                                           rawVisible
  * @param {number}                                            gutterPx
@@ -316,6 +315,32 @@ function buildSliderThumbsStripLayout(
 	};
 }
 
+const LEGACY_THUMB_VAR_PREFIX = '--f-thumb';
+const MODULA_THUMB_VAR_PREFIX = '--modula-lightbox-thumb';
+
+/**
+ * Give every legacy thumbs variable (`--f-thumb-*`, `--f-thumbs-*`) its Modula
+ * twin (`--modula-lightbox-thumb-*`, `--modula-lightbox-thumbs-*`). The
+ * carousel's thumbs CSS reads the Modula name first, and its `:root` default
+ * resolves the legacy name at the root only, so a size set on the strip under
+ * the legacy name alone is ignored. Pro reads and applies the legacy names.
+ *
+ * @param {Record<string, string>} style Strip style with legacy names.
+ * @return {Record<string, string>} The same style plus the Modula names.
+ */
+function withModulaThumbVars(style) {
+	const withTwins = { ...style };
+	for (const [name, value] of Object.entries(style)) {
+		if (name.startsWith(LEGACY_THUMB_VAR_PREFIX)) {
+			const twin =
+				MODULA_THUMB_VAR_PREFIX +
+				name.slice(LEGACY_THUMB_VAR_PREFIX.length);
+			withTwins[twin] = value;
+		}
+	}
+	return withTwins;
+}
+
 /**
  * @param {unknown} v
  * @return {boolean} Normalized toggle from schema/API values.
@@ -341,7 +366,7 @@ function parsePositiveInt(raw, fallback = 1) {
 }
 
 /**
- * Fancyapps page size for a row: Thumbs Sync needs 1-slide pages; otherwise
+ * Page size for a row: Thumbs Sync needs 1-slide pages; otherwise
  * multi-tile rows use "auto" so CSS slide width packs the viewport.
  *
  * @param {number}  slidesToShow
@@ -353,7 +378,7 @@ function slidesPerPageForRow(slidesToShow, useThumbsPlugin) {
 }
 
 /**
- * Arrow/keyboard step when it must differ from Fancyapps’ native page size.
+ * Arrow/keyboard step when it must differ from the carousel's native page size.
  * 0 = leave next/prev alone.
  *
  * @param {number}  slidesToShow
@@ -407,7 +432,7 @@ function carouselOptionsForSlideRow({
 }
 
 /**
- * Live / editor viewport for slider navigation steps (matches Fancyapps breakpoints).
+ * Live / editor viewport for slider navigation steps (matches the carousel breakpoints).
  *
  * @param {'desktop'|'tablet'|'mobile'|null|undefined} forcedPreview
  * @return {'desktop'|'tablet'|'mobile'}
@@ -552,7 +577,7 @@ export function sliderSettingsToCarousel(settings, opts = {}) {
 	const arrowsOn = toBool(slider.arrows === undefined ? true : slider.arrows);
 	const arrowsInsideOn = arrowsOn && toBool(slider.arrowsInside);
 
-	/** Thumbnail rail when Syncing is on (Fancyapps Thumbs). */
+	/** Thumbnail rail when Syncing is on. */
 	const useThumbsPlugin = toBool(slider.syncing);
 
 	const centerModeOn = toBool(slider.centerMode);
@@ -587,7 +612,7 @@ export function sliderSettingsToCarousel(settings, opts = {}) {
 	};
 
 	/*
-	 * Fancyapps Arrows use `--f-arrow-pos` (absolute over the carousel).
+	 * Carousel arrows use `--f-arrow-pos` (absolute over the carousel).
 	 * Legacy Pro: outside ≈ -22px, inside ≈ 10px (`--f-button-*-pos`).
 	 */
 	if (arrowsOn) {
@@ -618,7 +643,7 @@ export function sliderSettingsToCarousel(settings, opts = {}) {
 		);
 
 		/**
-		 * Fancyapps Thumbs (@see https://fancyapps.com/carousel/plugins/thumbs/):
+		 * Thumbnail strip:
 		 * - Visible N > 0 → always `classic` (inner carousel + Sync), paged by N.
 		 * - Visible 0 + single-slide/scroll → `modern`.
 		 * - Otherwise `classic` Sync for multi-tile main rows.
@@ -642,11 +667,11 @@ export function sliderSettingsToCarousel(settings, opts = {}) {
 		) {
 			carouselOptions.Thumbs.Carousel = visibleLayout.carousel;
 		}
-		thumbsStripStyle = {
+		thumbsStripStyle = withModulaThumbVars({
 			'--f-thumbs-gap': `${gutter}px`,
 			'--f-thumb-selected-shadow': `0 0 0 2px ${borderColor}`,
 			...(visibleLayout?.style || {}),
-		};
+		});
 		thumbsEqualSlots = Boolean(visibleLayout?.equalSlots);
 		thumbsPaged = usePagedThumbs;
 	} else {
@@ -664,7 +689,7 @@ export function sliderSettingsToCarousel(settings, opts = {}) {
 	}
 
 	/**
-	 * Frontend: Fancyapps breakpoints apply tablet/mobile show (+ gutter/center).
+	 * Frontend: carousel breakpoints apply tablet/mobile show (+ gutter/center).
 	 * Editor preview bakes the forced viewport into the base options above.
 	 */
 	if (responsiveOn && !previewViewport) {

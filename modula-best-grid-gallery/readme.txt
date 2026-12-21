@@ -1,10 +1,10 @@
 === Modula Image Gallery - Photo Grid & Video Gallery ===
 Contributors: wpchill, silkalns  
 Tags: gallery plugin, image gallery, video gallery, responsive gallery, WordPress gallery plugin 
-Requires at least: 5.3
-Tested up to: 7.1
-Requires PHP: 5.6
-Stable tag: 3.0.22
+Requires at least: 6.9
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 3.0.23
 
 License: GNU General Public License v3.0 or later  
 
@@ -123,25 +123,69 @@ With Pro, your AI assistant can also work with albums, presets and other Pro fea
 
 == External services ==
 
-Galleries work without any of the services below. The plugin connects to them only in these cases.
+Galleries work without any of the services below. Modula contacts them, or sends a browser to them, only in the cases listed here.
 
-**Modula AI (ai.wpchill.com), run by WPChill.** Used only when you use Smart Captions or "Describe the change instead".
+**Modula AI (ai.wpchill.com), run by WPChill.** Used only when you use Smart Captions, claim or check a Smart Captions key, or use "Describe the change instead".
 
-* Smart Captions sends each image's URL, your site's URL and the language you chose.
-* If you claim a key from inside the plugin, it also sends your first and last name, email address, site URL and site name to create your account.
+* Smart Captions sends your key, and for each image its URL, its ID on your site, your site's URL and the language you chose.
+* If you claim a key from inside the plugin, it sends your first and last name, email address, site URL and site name, and a random password it makes for the new account (Modula does not keep it), to create your account.
+* Checking a key sends the key.
 * "Describe the change instead" sends what you typed, plus the gallery's ID, layout, enabled features, style settings and current custom CSS.
 
-**Your AI assistant.** If you connect one, what it reads on your site goes to that AI provider under its own terms. That can include gallery data, settings, image text and, when you ask it to look at images, the image files. You choose the provider and approve the connection.
+Terms: https://wp-modula.com/terms-of-service/ — Privacy policy: https://wp-modula.com/privacy-policy/
 
-**MCP Adapter.** The AI connection needs this separate plugin from WordPress.org. Modula can install it for you from wordpress.org when you ask it to.
+**Your AI assistant.** If you connect one, what it reads on your site goes to that AI provider under its own terms. That can include gallery data, settings, image text and, when you ask it to look at images, the image files. You choose the provider and approve the connection. When an AI client signs in with a web address as its ID, your site downloads the client's description from that address, which the client chooses. That request carries no gallery, image or user data. It happens only while the MCP Adapter plugin is active and "Allow AI clients to connect" is on.
 
-**Usage data (telemetry.wpchill.com).** Sent only if you choose Enable Telemetry in the notice Modula shows you. It is anonymous usage data about how the plugin is used.
+**WordPress.org (api.wordpress.org, downloads.wordpress.org).**
 
-**Notices and offers (wp-modula.com).** The plugin requests admin notices and upgrade offers from `https://wp-modula.com/wp-json/notification/v1/get` and `https://wp-modula.com/wp-json/upsells/v1/get`. These requests include no gallery, image or user data.
+* When you ask Modula to install the MCP Adapter plugin, which the AI connection needs, Modula looks it up on api.wordpress.org and downloads it from downloads.wordpress.org.
+* When you ask Modula to install a plugin that imports galleries from another gallery plugin, Modula downloads it from downloads.wordpress.org.
 
-**Sharing buttons.** If you turn them on, they send visitors to the service they pick, such as X or Facebook, only when they click.
+These requests carry no gallery, image or user data. WordPress.org privacy policy: https://wordpress.org/about/privacy/
 
-Privacy policy: https://wp-modula.com/privacy-policy/
+**Usage data (telemetry.wpchill.com), run by WPChill.** Sent only if you choose Enable Telemetry in the notice Modula shows you. It sends your site URL, a random install ID, your WordPress, PHP and Modula versions, the installed themes, the active plugins (names and versions), Modula's settings including each published gallery's settings, and when a Modula plugin is activated or deactivated. Settings whose names mark them as passwords, email addresses, usernames, license keys or tokens are left out, and no images or image details are sent. Terms: https://wp-modula.com/terms-of-service/ — Privacy policy: https://wp-modula.com/privacy-policy/
+
+**Sharing buttons (www.facebook.com, twitter.com, pinterest.com, api.whatsapp.com, www.linkedin.com).** If you turn sharing on for a gallery, the lightbox shows buttons for Facebook, X, Pinterest, WhatsApp and LinkedIn. A visitor's browser goes to the service only when the visitor clicks its button. The link carries the address of the page with the image. X, Pinterest and WhatsApp can also get the image's title, and Pinterest gets the image's address. Each service's own terms and privacy policy apply:
+
+* Facebook (Meta): terms https://www.facebook.com/legal/terms , privacy https://www.facebook.com/privacy/policy/
+* X: terms https://x.com/en/tos , privacy https://x.com/en/privacy
+* Pinterest: terms https://policy.pinterest.com/en/terms-of-service , privacy https://policy.pinterest.com/en/privacy-policy
+* WhatsApp: terms https://www.whatsapp.com/legal/terms-of-service , privacy https://www.whatsapp.com/legal/privacy-policy
+* LinkedIn: terms https://www.linkedin.com/legal/user-agreement , privacy https://www.linkedin.com/legal/privacy-policy
+
+**YouTube (www.youtube.com, www.youtube-nocookie.com, i.ytimg.com).** Only for YouTube video items, which you add with Modula Pro. The visitor's browser loads YouTube's player, with the video's ID, when the visitor opens the video in the lightbox, or when the gallery loads or the visitor hovers over the item if the gallery shows video previews. The classic lightbox also loads the video's thumbnail from i.ytimg.com. One link in the admin also opens a video on YouTube when you click it. YouTube terms: https://www.youtube.com/t/terms — Google terms: https://policies.google.com/terms — Google privacy policy: https://policies.google.com/privacy
+
+**Vimeo (player.vimeo.com, vimeo.com, api.vimeo.com).** Only for Vimeo video items, which you add with Modula Pro. The visitor's browser loads Vimeo's player, with the video's ID, in the same cases as for YouTube. With Modula Pro, if you save your Vimeo app keys under Settings > Social Media > Accounts and click Connect to Vimeo, your browser goes to api.vimeo.com to approve the connection. That link carries your Vimeo app's client ID and the address of your site's settings page. Terms: https://vimeo.com/legal/ — Privacy policy: https://vimeo.com/legal/privacy/policy
+
+**Google Maps (maps.google.com).** The classic lightbox shows a Google Maps address as an embedded map. This happens only when a lightbox item links to a Google Maps address, and the visitor's browser then loads the map from Google when the visitor opens that item. Google Maps Platform terms: https://cloud.google.com/maps-platform/terms — Google terms: https://policies.google.com/terms — Google privacy policy: https://policies.google.com/privacy
+
+**Speed Up images (wp-modula.b-cdn.net).** Galleries optimized with the former Modula Speed Up add-on can hold image addresses on cdn.wp-modula.com. Modula serves those images from wp-modula.b-cdn.net instead, so a visitor's browser loads them from there when the gallery is shown. Galleries without such images never contact it. This CDN is provided for WPChill by ShortPixel, a partner, and delivered through Bunny.net's network. WPChill terms: https://wp-modula.com/terms-of-service/ — WPChill privacy policy: https://wp-modula.com/privacy-policy/ — ShortPixel terms: https://shortpixel.com/tos — ShortPixel privacy policy: https://shortpixel.com/privacy — Bunny.net terms: https://bunny.net/tos/ — Bunny.net privacy policy: https://bunny.net/privacy/
+
+**Your own cloud storage.** If you moved images to your own storage provider with Modula Pro (for example, an Amazon S3 bucket), a visitor's browser loads them from that storage or the CDN address you set for it, also after you turn Modula Pro off, and Modula without Pro never contacts the storage itself.
+
+== Source code and build ==
+
+The plugin includes the readable source of its compiled files, along with the files needed to build them. Libraries installed from npm are listed in `package.json`, with exact versions in `package-lock.json`.
+
+To rebuild, you need Node.js 22.13 or later with npm, and PHP on the command line. In the plugin folder, run `npm ci`, then `npm run build`, `npm run min:js` and `npm run min:css`. To rebuild one part, use the command next to it:
+
+* **Admin screens** (`assets/js/admin/<name>/`, where `<name>` is gallery-editor, general-settings, extensions, getting-started, insights, content-page or gallery-listing-ai): source in `apps/<name>/`, plus shared code in `apps/gallery-shared/`, `apps/admin-ui/`, `apps/editor-shell/` and `apps/license-card/`. `npm run build:<name>`, with `webpack.config.react-apps.js`.
+* **Gallery editor settings** (`apps/gallery-editor/generated/`): generated from the PHP settings in `includes/v2/` by `scripts/generate-modula-settings-schemas.php`. `npm run generate:settings-schemas` (`npm run build:gallery-editor` runs it first).
+* **Gallery on your pages** (`assets/js/front/modula-gallery.js`, the `*.modula-gallery.js` files next to it and `assets/css/front/*modula-gallery*.css`): source in `apps/frontend-gallery/` and `apps/gallery-shared/`. `npm run build:frontend-gallery`, with `webpack.config.frontend-gallery.js`.
+* **Admin notices** (`includes/admin/wpchill/scripts/notification-system/`): source in `includes/admin/wpchill/apps/notification-system/`. `npm run build:notification-system`, with `webpack.config.notification-system.js`.
+* **Block editor block** (`assets/js/admin/wp-modula-gutenberg.js`): source in `assets/src/js/`. `npx wp-scripts build`, with `webpack.config.js`. Its stylesheet, `assets/css/admin/modula-gutenberg.css`, is compiled with Sass from `assets/src/scss/modula-gutenberg.scss`.
+* **Lightbox library** (`assets/js/front/modula-lightbox.min.js` and `assets/css/front/modula-lightbox.min.css`): source in `apps/classic-lightbox/`, `apps/modula-lightbox/v1/` and `apps/gallery-shared/lightbox/`. `npm run build:classic-lightbox`, with `webpack.config.classic-lightbox.js`.
+* **Minified files** (`*.min.js` and `*.min.css` under `assets/`): each has its readable version next to it, with the same name without `.min`, except for `modula-lightbox.min.js` and `modula-lightbox.min.css` listed above. `assets/css/front.css` is a copy of `modula.min.css`. `npm run min:js` and `npm run min:css`.
+* **Media folders** (`wpchill-folders/build/`): source in `wpchill-folders/src/`, which the content page also compiles. `npm run build:wpchill-folders`, with `webpack.config.wpchill-folders.js`. The folders library has its own text domain, `wpchill-folders`, in its development source; this package carries its source with Modula's domain, rewritten by `npm run i18n:wpchill-folders-domain` (`scripts/wpchill-folders-text-domain.js`), and the build applies the same rewrite, so running it again here changes nothing and the bundles come out the same.
+* **Divi module** (`scripts/` and `styles/` in `includes/features/third-party-builders/divi-extension/`): source in that folder's `includes/`. It has its own `package.json`: run `npm ci` and `npm run build` in that folder. Its locked build tools need Node.js 14.
+
+The `*.LICENSE.txt` files next to compiled scripts list the licenses of the npm libraries bundled into them.
+
+`assets/js/front/purify.js` is DOMPurify 3.5.1 (https://github.com/cure53/DOMPurify), the readable file from its npm distribution, unchanged; `purify.min.js` is minified from it by `npm run min:js`.
+
+These third-party files ship as their authors publish them, without a separate readable source:
+
+* The first part of `assets/js/admin/modula-pro-tilt.js`: anime.js 1.1.1, https://github.com/juliangarnier/anime
 
 == Frequently Asked Questions ==
 
@@ -155,7 +199,7 @@ WordPress 6.9 or newer and the free [MCP Adapter](https://wordpress.org/plugins/
 Galleries made in the new editor. Classic galleries stay outside the connection until you convert them.
 
 = Can the assistant change the rest of my site? =
-No. It can work only with Modula galleries, albums, presets, media and Modula settings. Changes to WordPress settings, plugins, users, posts and pages are refused. You can also connect it as read only.
+No. It can work only with Modula galleries, albums, presets and media, and with a few Modula display settings: image licensing, image compression, the Advanced Shortcodes link name and watermark options. Permalink settings, turning Modula extensions on or off, the Debug Log and Proofing client accounts stay in wp-admin. Changes to WordPress settings, plugins, users, posts and pages are refused. You can also connect it as read only.
 
 = How do I write alt text with AI? =
 Connect your assistant, then ask it, for example: "Write alt text for the images in this gallery that don't have any." It looks at each image and saves the text in your Media Library. Your assistant needs to be able to view images sent through MCP. Smart Captions is the alternative if you'd rather use Modula AI credits.
@@ -220,12 +264,12 @@ To install it by hand, go to Plugins > Add New > Upload Plugin and choose the pl
 6. PRO: Slider shows one image at a time, with arrows and thumbnails.
 7. PRO: Showcase is a carousel with the current image larger in the center. Visitors move it with the arrows or by dragging.
 8. PRO: Freeform lets you drag, resize and stack images anywhere, with alignment guides to keep the layout tidy.
-9. Lightbox settings, with the lightbox open in the preview. Loop, transitions, background color, titles and captions come with PRO.
+9. Lightbox settings, with the lightbox open in the preview: loop, transitions, background color, titles and captions. PRO adds the Download and Zoom buttons.
 10. Tablet and phone previews show the gallery as visitors on those devices see it, with its own column and breakpoint settings.
 11. The Motion tab: entrance animations and hover effects, previewed on the gallery, with a switch for phones.
 12. Edit one image in the sidebar: alt text, title, caption and what happens when someone clicks it.
-13. PRO: Bulk edit changes titles, alt text, captions and filters for many images in one table.
-14. PRO: the reorder view opens as a grid of thumbnails, so you can see the whole gallery while you sort it.
+13. PRO: Bulk edit changes titles, alt text and captions for many images in one table, filters included.
+14. The reorder view opens as a grid of thumbnails, so you can see the whole gallery while you drag images into order. PRO sorts by date, title or file name, or at random.
 15. Add images from your computer, the Media Library or a content block. ZIP archives, server folders, Content Galleries, videos and Instagram come with PRO.
 16. Find a setting: type a word and jump straight to the setting you need. Settings that need PRO are marked in the results.
 17. Every change saves itself. Undo, redo or go back to any earlier step from the history list.
@@ -237,6 +281,53 @@ To install it by hand, go to Plugins > Add New > Upload Plugin and choose the pl
 23. PRO: video galleries with self-hosted videos or links from YouTube and Vimeo.
 
 == Changelog ==
+
+= 3.0.23 - 21.12.2026 =
+Security: The Modula Gallery block no longer saves the gallery's password and username in the page. If you use password-protected galleries in the block, change their passwords after updating.
+Changed: Modula's icon in the WordPress admin menu is the Modula logo drawn as a vector, sharp on every screen and in the colour of the other menu icons, instead of a small grey picture. It takes the menu's colours when you point at it and while Modula is open.
+Added: Media folders in the Media Library, with a sidebar in Modula's look that also lists your galleries. Choose a gallery to see its images in the grid; for a gallery made in the new editor, add or remove images there by dragging them onto it or with the selection bar's Add to gallery and Remove from gallery, without leaving the Media Library. In the grid view this replaces the Add to Modula Gallery button; the list view keeps its bulk action.
+Added: Folders for your galleries on the Content page. Open the Folders sidebar beside the list to make folders and subfolders, file galleries in them by dragging or with Move to folder (with Undo, which stays above the list after its message closes), and choose a folder to see only its galleries, or Not in a folder for the rest. Deleting a folder says which folders go with it and returns its galleries to Not in a folder; it is refused, with nothing deleted, when the folder holds galleries you may not change. A Galleries section in the sidebar lists the galleries you can open: choose one to see its photos with Edit gallery and Find a photo, or drag it onto a folder to file it. The sidebar and your last choice are remembered. Filing a gallery changes nothing inside it, and gallery folders stay apart from your media folders.
+Added: On the Content page, select photos in a gallery made in the new editor and move them to another such gallery with Move to gallery, or drag them onto it in the Galleries section. They keep their captions, links and settings, join the end of that gallery, and Undo puts them back where they were, Freeform placement included.
+Added: On the Content page, Remove from gallery takes the selected photos out of a gallery made in the new editor, with Undo; the files stay in your Media Library and in your other galleries. Content blocks, shortcodes and videos added by link exist only in the gallery, so removing them asks first.
+Changed: The new gallery editor no longer saves over a gallery that was changed somewhere else after you opened it, for example photos moved in or out on the Content page, images added or removed in the Media Library, or another Save. It keeps your changes on screen, saves nothing, and offers to reload the saved gallery.
+Changed: In the Modula menu, the Galleries entry is now called Content, like the page it opens, which lists your galleries and albums. Its address is the same, so saved links keep working.
+Changed: Modula's admin scripts and styles load only on Modula's own screens, so the rest of the WordPress admin no longer loads them.
+Added: Drag and drop reorder in the new gallery editor no longer needs Modula PRO. Use the Sort button above the canvas and choose Custom order to drag images into your own order. Sorting by date, title or file name, or at random, comes with Modula PRO; a gallery sorted that way keeps its order without it.
+Added: The Rotate and Slide loading effects in the new gallery editor no longer need Modula PRO.
+Added: The lightbox options in the new gallery editor no longer need Modula PRO: the devices it opens on, looping, title and caption with their position, the toolbar and its close, thumbnails, share, fullscreen and counter buttons, the thumbnail strip and its position, transitions and animations, background color, double-click to open, close on image click and showing every image.
+Added: All ten layouts of the Template gallery type no longer need Modula PRO, including Editorial Hero, Magazine Spread, Lookbook Ladder, Corner Collage, Portfolio Statement and Editorial Cluster.
+Added: In the new gallery editor, Add › A ZIP archive and Add › A folder on the server no longer need Modula PRO, as in the classic editor. Your AI assistant can import a ZIP or files from a server folder too.
+Fixed: Galleries made in the new editor show the license from Settings › Image licensing under the gallery when "Show the license under galleries" is on, as classic galleries do.
+Fixed: On the Content page, a gallery made in the new editor that holds photos and also content blocks or shortcodes counts every item, as your visitors see them, instead of its photos only, and choosing it shows its content blocks and shortcodes among its photos, in their places.
+Fixed: On the Content page, the "Select on this page" dialog is only as tall as its content and centred in the window, instead of running the full height of the window.
+Fixed: On the Content page, the Notifications panel opens below the WordPress admin bar, so its title and Close button are no longer cut off, and the page header stays in view while you scroll the list.
+Fixed: In the lightbox of a gallery made in the new editor, an image no longer covers its caption in Firefox; the image sits above the caption, at the caption's width.
+Fixed: In the lightbox of a gallery made in the new editor, the lightbox transition you chose (for example Fade or Slide) also plays while the Comments column is open, instead of every image sliding over.
+Fixed: In the new gallery editor, an image whose file was deleted from the Media Library shows as Unavailable, and you can remove it with the tile's trash button. Before, it disappeared from the editor and the next Save removed it from the gallery.
+Fixed: On the Content page, a photo whose file was deleted from the Media Library shows as Unavailable instead of an empty tile.
+Fixed: The `default_active_filter` shortcode attribute opens the gallery on that filter again.
+Fixed: Security hardening in the scripts that lay out and filter classic galleries.
+Fixed: Security hardening in the structured data (schema.org) that galleries add to the page.
+Fixed: A Uniform Grid or Fit Grid gallery made in the new editor keeps its space on the page while it loads, so the content below it no longer jumps down when the images appear (a layout shift that lowered the page's CLS score).
+Fixed: The uninstall form on the Plugins screen deactivates Modula again, and also removes the data of Modula's usage tracking.
+Fixed: Opening an upgrade window from the Modula menu no longer writes "Undefined variable" warnings to the debug log.
+Fixed: Security hardening in the admin screens and the uninstall form.
+Fixed: Security hardening in the folder and ZIP import.
+Fixed: Security hardening in the content blocks of galleries made in the new editor.
+Fixed: A Polaroid gallery with "Same size for each" off shows every photo whole, at its own shape, in prints of different sizes. Before, small prints showed only a sliver of the photo, or none. The gallery grows taller than Minimum height when the photos need the room.
+Fixed: Galleries saved in the classic editor as Parallax, or as Slider, Video or BnB while Modula PRO is not active, showed no photos; they now show as Masonry. The classic editor no longer offers Parallax, which is in the new editor.
+Fixed: The lightbox of a Template gallery no longer includes the photos the template has no slot for.
+Fixed: The editor choice that opens for a new gallery no longer says a copy of your gallery will be created.
+Fixed: The Reorder dialog shows the gallery's current title, and screen readers announce photos by name and position while you drag them.
+Fixed: The classic gallery editor says "Gallery published." or "Gallery updated." instead of "Post published.", and the notices after a bulk action in the Galleries list speak of galleries.
+Fixed: Duplicating a gallery or album in the admin creates a draft, and a copy of a copy is named "Copy of … (2)" instead of "Copy of Copy of …".
+Fixed: A new gallery in the new editor no longer shows "Published" before its first save; its status reads "Not saved yet".
+Fixed: The license shown under galleries reads "This work is licensed under the …" instead of "under a …".
+Changed: The license in Settings › Galleries is now called "Site-wide license".
+Fixed: The Modula Gallery block's preview in the WordPress editor shows Justified grid, Uniform grid, Fit grid, Polaroid and other gallery types of the new editor without photos covering each other.
+Fixed: The Modula Gallery block's preview shows the text of image captions instead of their HTML code, such as links and bold text.
+Fixed: In the new gallery editor, typing in a Lightbox setting, such as the link slug, no longer loses the focus after each letter.
+Deprecated: For developers: the AJAX action add_images_to_gallery and its filters modula_grid_add_images_to_gallery and modula_grid_add_images_to_gallery_message, used by the retired Add to Modula Gallery button, still work but are deprecated and will be removed in a future release.
 
 = 3.0.22 - 17.11.2026 =
 Changed: In a Video gallery made in the new editor, a playlist placed on the right moves under the player on phones and wherever the gallery has only a phone's width. There it scrolls sideways, and the video uses the full width. On wider screens it stays on the right, and existing galleries need no setting change.
@@ -326,256 +417,5 @@ Fixed: Gallery editor no longer shows the empty drop area when the gallery has c
 Fixed: Editing only the date or title of a gallery keeps its video and other image details.
 Fixed: The username required for Password Protect galleries is no longer included in public gallery settings.
 
-= 3.0.12 - 05.10.2026 =
-Fixed: Videos in Custom Grid galleries keep a normal tile size instead of stretching to the video’s pixel dimensions.
-Fixed: Clearing all gallery filters saves correctly and the empty list no longer comes back after refresh.
-Fixed: Gallery publication date can be edited again from the editor.
-Fixed: Lightbox zoom Off is respected on the visitor gallery.
-Fixed: Beta lightbox videos honor the loop setting for the whole gallery and for individual items.
-Fixed: Filter controls show correctly when a Beta gallery mixes images and videos.
-Fixed: Titles, captions, and ALT text from Modula AI stay on your website images after they are applied.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.11 - 29.09.2026 =
-Changed: Beta galleries use a smaller initial loader and load gallery rendering, lightbox sessions, and comments when needed.
-Changed: Beta galleries reuse compatible React dependencies and send less repeated presentation data in their initial payload.
-Fixed: Hidden and offscreen Beta galleries no longer initialize just because a recovery timer expires; attempted loads retain useful retry behavior.
-Fixed: Beta bootstrap styles load once, with consistent versioned assets and cache invalidation.
-Fixed: Beta Slider navigation uses appropriately sized thumbnails and avoids redundant legacy navigation image requests.
-Fixed: Beta responsive images keep SpeedUp sources, edited images, and selected crops consistent, including sharp mobile delivery without premature fallback requests.
-Fixed: Beta Parallax galleries reserve their initial layout and image geometry to reduce visible shifts while loading.
-Fixed: Modern lightbox downloads preserve signed Image Guardian download behavior with Compatible Pro.
-Fixed: Beta lightbox thumbnail strip shows a normal strip of small thumbs again (Below and Left), including on phones where Left falls back to a bottom strip instead of pushing the image off-screen.
-Fixed: With Compatible Pro Download enabled, Beta galleries show the per-image download control on tiles and in the collapsible share menu again.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.8 - 21.09.2026 =
-Changed: Zoom on hover is a Lite Interact control for gallery-tile soft scale (Hover card treatment); new galleries default it off. Modula ZOOM (lightbox magnify) and its upsell live under Lightbox → Lightbox zoom.
-Fixed: Classic galleries again emit legacy hover `effect-*` classes when CPT defaults fill in a Hover Effect Builder; Under Image captions return below the image on columns layouts.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.7 - 21.09.2026 =
-Fixed: Modern lightbox vendor CSS is scoped under the body Modula host class, and open-state opacity is protected when another plugin styles shared Fancybox container classes (e.g. Easy FancyBox).
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.6 - 18.09.2026 =
-Fixed: Gallery filter name list is no longer wiped to empty/placeholder on classic or Beta save while image tags remain; already-wiped galleries refill the list from per-image tags.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.5 - 18.09.2026 =
-Fixed: Frontend Edit gallery link no longer triggers an undefined array key warning on classic (`jtg-`) galleries.
-Fixed: Gallery listing shows gallery type product names from the settings schema (Masonry for type `grid`, not Grid).
-Fixed: Release zip again includes classic admin `modula-gallery-upload.min.js` and `wp-modula-gallery.min.js` (uglify no longer skips them).
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.4 - 18.09.2026 =
-Added: Duplicate on gallery listing row hover actions (same as ⋮; short label).
-Changed: Classic visitor shortcode gallery root is `id="jtg-{id}"` again; `#modula-{id}` is only the Beta / modern renderer root.
-Compat: Classic Custom CSS and theme root selectors stay `#jtg-{id}`. Beta / modern galleries use `#modula-{id}`.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.3 - 16.09.2026 =
-Added: Listing toolbar Trash icon that switches SHOW to In the trash (and toggles back to Published).
-Added: Classic WYSIWYG Caption editor on the gallery item edit panel (same TinyMCE toolbar as bulk-edit captions).
-Changed: Gallery listing default SHOW is Published; removed the Everything (all live) status option.
-Changed: Removed Image click behavior “Direct link to image file”; existing galleries stored as `direct` are treated as Fancybox.
-Changed: Gallery editor top bar and shortcode panels refined (document status and embed chrome).
-Fixed: Listing ⋮ action labels (e.g. Restore classic editor, Apply preset) wrap instead of forcing a horizontal scrollbar.
-Fixed: Draft and private galleries no longer show “Gallery not found.” to visitors who cannot read them — they see “This gallery is not published.”
-Fixed: Per-image Redirect to URL skips the lightbox and navigates on tile click, even when the gallery Image click behavior is Open in lightbox.
-Fixed: Gutenberg Modula Gallery block chooser is no longer capped at five galleries; search matches by title as well as ID.
-Fixed: New Beta galleries paint phones-and-tablets / Masonry column controls from schema defaults on first open (empty grouped settings no longer hide them).
-Fixed: Omitted Masonry grid type on new Beta galleries defaults to 3 columns, not justified automatic.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.2 - 11.09.2026 =
-Added: Convert to new editor on the gallery listing bulk bar for selected classic galleries (same classic settings backup as row Convert).
-Added: Restore classic editor on the gallery listing (⋮) for Beta galleries that have a Convert backup — restores flat classic settings and clears the Beta flag (shortcode unchanged).
-Fixed: New gallery editor choice no longer stays stuck when a View Transition aborts; each choice and dismiss finishes (Beta gallery, classic gallery editor, or back to the listing).
-Fixed: Modern/Beta visitor galleries no longer stay forever on “Loading gallery…” — renderer assets enqueue reliably (with cache-busting), stalled mounts recover or fail visibly with retry, and missing assets show an alert instead of an invisible shell.
-Added: Modula Debug Log in Settings → Diagnostics — opt-in JSONL failure log (enable, status, Download, Clear) for support, without requiring WP_DEBUG.
-Added: Debug Log instrumentation for settings REST, gallery persist, and shortcode bootstrap failures (plus album.persist channel for Compatible Pro).
-Added: WP-CLI gallery helpers to list, convert, and restore galleries from the command line.
-Added: Compact Beta gallery editor chrome — fixed 72px icon-only sidebar rail with accessible names/tooltips and short rail labels.
-Added: Gallery document status (publish / draft / private) in the takeover topbar, ahead of save status.
-Added: Image click behavior “Lightbox, or link when set” — tile opens the lightbox when an image has no custom URL, or goes to that URL when one is set (pre-3.0 Pro hybrid; no automatic migration).
-Changed: Gallery settings panel narrowed to 300px; supplementary field help moved into accessible info tips for a denser, cleaner canvas.
-Changed: Hub drill-row secondary value summaries hidden so nested settings navigation stays scannable.
-Changed: Takeover topbar layout cleaned up (shared select sizing, style-guide spacing/typography).
-Changed: Renamed Image click behavior “External URL” to “Go to URL” (same `external-url` mode).
-Fixed: Security issue — social share meta and visitor shortcode no longer expose non-visitor-readable galleries (private/draft) to unauthorized requests.
-Fixed: Classic Update Gallery no longer wipes stored images when the modula-images payload is blank, invalid, or an empty array.
-Fixed: Classic gallery items now sync into the hidden field on Update Gallery (including after bootstrap and before submit).
-Fixed: Classic Save no longer empties the gallery when image captions contain quote characters (e.g. 30" × 40") — JSON is decoded after a single unslash, without a second stripslashes.
-Fixed: Clearing Alt / Title / Caption completely in the Beta item panel now persists after autosave (Media Library non-empty text is still not wiped by empty sync).
-Fixed: Lazy load gallery setting honored on modern visitor bootstrap (turning Lazy load off actually reaches the frontend).
-Fixed: Gallery `sizes` attribute matches column breakpoints so eager thumbnails no longer default to undersized srcset candidates.
-Fixed: Admin gallery listing and Beta editor status bar no longer show “0 images” when the gallery catalog has items (classic and/or v2).
-Fixed: Gallery editor Captions & Titles Size number input no longer snaps to the minimum on each keystroke, so multi-digit sizes (e.g. 16) can be typed; the value clamps after a short pause or when leaving the field.
-Fixed: Gallery listing checkboxes keep accumulating selection across galleries and albums (mixed-type bulk); a second row check no longer replaces the first.
-Fixed: New album no longer opens a blank Add New Album screen when Albums editor takeover is off; the classic album editor is shown.
-Compat: Beta gallery pagination dual-classes legacy hooks (.modula-navigation, .page-numbers, .current) alongside .modula-pagination* so shallow custom CSS keeps working; deep selectors (a.page-numbers, list wrappers, sibling #gallery + .modula-navigation) still need updating to the Beta markup.
-Compat: Item chrome dual-classes Justified Grid Gallery hooks (.jtg-title, .jtg-description, .jtg-social) alongside .modula-title / .modula-description / .modula-social so theme and Defaults CSS keep matching; nested .jtg-body wrappers and #jtg-* root ids are unchanged (see ADR 0029).
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 3.0.1 - 10.09.2026 =
-Fixed: Standalone settings save can deep-merge options before store (album/gallery toggles).
-
-= 3.0.0 - 09.09.2026 =
-Added: New beta gallery editor.
-Info: Read more about Modula 3.0 Beta: https://wp-modula.com/modula-3-0-beta/
-
-= 2.14.39 - 08.09.2026 =
-Fixed: Gutenberg gallery block could display as raw, unrendered shortcode text on the frontend with some themes.
-Fixed: Some themes injected stray <p> tags into the gallery markup, breaking the layout.
-Fixed: Large gallery imports could time out on bigger sites.
-Added: Search box and "already imported" status in the gallery import list.
-Fixed: Missing keyboard focus outline on non-lightbox gallery links.
-
-= 2.14.38 - 28.08.2026 =
-Fixed: Gallery migration issue.
-Fixed: Permalinks not refreshing after changing gallery/album URL settings.
-
-= 2.14.37 - 21.08.2026 =
-Fixed: Minor block editor compatibility improvements.
-
-= 2.14.36 - 13.08.2026 =
-Fixed: Compatibility with WordPress 7.1
-
-= 2.14.35 - 05.08.2026 =
-Fixed: Undefined index notice when gallery settings are empty.
-
-= 2.14.34 - 30.07.2026 =
-Added: email_html sanitizer for full HTML email templates in settings.
-Changed: Image select field upload button label can be customized per field.
-Fixed: Strip leading empty paragraphs from email HTML on save to avoid unwanted top spacing.
-
-= 2.14.33 - 29.07.2026 =
-Fixed: Extensions REST endpoint being cached by page caching plugins, causing stale extension states.
-
-= 2.14.32 - 28.07.2026 =
-Added: Code editor field for HTML based settings.
-
-= 2.14.31 - 20.07.2026 =
-Fixed: Security issue.
-
-= 2.14.30 - 16.06.2026 =
-Fixed: PHP warning for undefined variable $item_data when gallery has no renderable images.
-Fixed: Bulk add images to gallery from Media Library not working correctly.
-Fixed: Telemetry retry queue could grow indefinitely causing excessive database writes.
-
-= 2.14.29 - 12.06.2026 =
-Fixed: Image caption changes no longer affect the description in media library.
-
-= 2.14.28 - 19.05.2026 =
-Fixed: Fatal error on frontend when gallery settings are invalid.
-
-= 2.14.27 - 12.05.2026 =
-Changed: Moved several lightbox settings to base plugin.
-Fixed: Copy caption on double tap not working on mobile.
-Fixed: Large captions in lightbox pushing image out of view.
-
-= 2.14.26 - 05.05.2026 =
-Fixed: Schema.org markup now generates a unique ID per gallery when multiple galleries are present on the same page.
-Added: Filter to disable gallery schema.org display.
-
-= 2.14.25 - 30.04.2026 =
-Fixed: Admin CSS adjustments.
-Fixed: Gallery save redirecting to posts list instead of the editor.
-
-= 2.14.24 - 28.04.2026 =
-Fixed: Admin CSS adjustments.
-Fixed: Security issue.
-
-= 2.14.23 - 09.04.2026 =
-Fixed: Admin styles compatibility with WordPress 7.0.
-
-= 2.14.22 - 20.03.2026 =
-Fixed: No srcset for cropped images.
-
-= 2.14.21 - 16.03.2026 =
-Fixed: JavaScript error in image edit screen.
-Fixed: Sometimes the telemetry notice prompt could not be dissmissed.
-Fixed: An issue where large captions and hover effects disrupted the lightbox functionality.
-Added: A filter to enqueue front styles early if a gallery shortcode is detected in a page.
-
-= 2.14.20 - 12.03.2026 =
-Fixed: License key cannot be changed.
-Fixed: Core gallery importer.
-Added: Color selector & code tab in image description TinyMCE editor.
-
-= 2.14.19 - 06.03.2026 =
-Fixed: Security issues.
-Fixed: TinyMCE editor floatpanel compatibility with Divi theme.
-
-= 2.14.18 - 03.03.2026 =
-Fixed: Enqueue front styles early.
-
-= 2.14.17 - 25.02.2026 =
-Fixed: Migrator detection cache.
-
-= 2.14.16 - 23.02.2026 =
-Fixed: Moved touch navigation settings to base plugin
-
-= 2.14.14 - 20.02.2026 =
-Fixed: Endpoint changes
-
-= 2.14.13 - 19.02.2026 =
-Fixed: Z-index issue with lightbox.
-
-= 2.14.12 - 17.02.2026 =
-Fixed: Modula shortcode button in tinymce editors.
-
-= 2.14.11 - 13.02.2026 =
-Fixed: Moved some styling and scripts to footer.
-
-= 2.14.10 - 12.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.9 - 11.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.8 - 10.02.2026 =
-Fixed: Core gallery migration.
-
-= 2.14.7 - 09.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.6 - 07.02.2026 =
-Fixed: Beaver Builder block directory path.
-
-= 2.14.5 - 06.02.2026 =
-Fixed: Telemetry dismiss notice was not working correctly.
-Added: Extensions page design improvements.
-
-= 2.14.4 - 06.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.3 - 06.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.2 - 05.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.1 - 05.02.2026 =
-Fixed: Various issues and bugs.
-
-= 2.14.0 - 05.02.2026 =
-Changed: Multiple improvements to the codebase.
-Added: Support for extensions bundled in pro
-Fixed: Various issues and bugs.
-
-= 2.13.9 - 02.02.2026 =
-Added: Additional $atts parameter to frontend shortcode settings filter.
-Updated: Admin shortcodes dropdown design.
-
-= 2.13.8 - 29.01.2026 =
-Fixed: Compatibility with Imagify plugin.
-Fixed: Core gallery importer.
-Added: Support for shortcodes dropdown in gallery edit screen.
-
-= 2.13.7 - 27.01.2026 =
-Fixed: Security issues.
-
-= 2.13.6 - 20.01.2026 =
-Fixed: Gutenberg block editor was throwing an error due to circular references.
+= Earlier versions =
+The full changelog is in changelog.txt, in the plugin's folder.

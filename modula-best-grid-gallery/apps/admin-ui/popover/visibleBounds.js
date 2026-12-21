@@ -24,6 +24,54 @@ export function scrollContainersOf(element) {
 }
 
 /**
+ * The custom property a host sets on an ancestor of a `boundary="window"`
+ * trigger to say where the chrome fixed over the page ends (the Media
+ * Library page: the admin bar's foot), so the panel may rise to it.
+ */
+export const FRAME_TOP_PROPERTY = '--modula-admin-popover-top';
+
+/**
+ * Where the host's fixed chrome ends, from `FRAME_TOP_PROPERTY` as the
+ * trigger inherits it. Only a plain pixel length counts (a `var()` of one
+ * arrives resolved; `calc()` does not); unset or anything else is null, and
+ * the panel keeps to its scroll containers' top.
+ *
+ * @param {Element} element The anchor.
+ * @return {number|null} Window y, or null when the host declares none.
+ */
+export function declaredFrameTop(element) {
+	const value = element.ownerDocument.defaultView
+		.getComputedStyle(element)
+		.getPropertyValue(FRAME_TOP_PROPERTY);
+	const match = /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(value);
+	return match ? Number(match[1]) : null;
+}
+
+/**
+ * The attribute a host sets on an ancestor of a `boundary="window"` trigger
+ * that is a layer under chrome it cannot measure in a stylesheet (the media
+ * modal's folders column: the modal's tabs above it and its toolbar below
+ * paint over it). The panel then stays between that element's top and foot.
+ */
+export const POPOVER_FRAME_ATTRIBUTE = 'data-modula-popover-frame';
+
+/**
+ * The top and foot of the nearest ancestor that declares itself the frame
+ * (`POPOVER_FRAME_ATTRIBUTE`), or null when none does.
+ *
+ * @param {Element} element The anchor.
+ * @return {{ top: number, bottom: number }|null} Window y of its edges.
+ */
+export function declaredFrameEdges(element) {
+	const host = element.closest(`[${POPOVER_FRAME_ATTRIBUTE}]`);
+	if (!host) {
+		return null;
+	}
+	const { top, bottom } = host.getBoundingClientRect();
+	return { top, bottom };
+}
+
+/**
  * Whether the container's content is taller than its box. CSS turns a lone
  * `overflow-x: auto` (a table that scrolls sideways on narrow windows) into
  * `auto` on both axes, so the computed style cannot tell a sideways-only

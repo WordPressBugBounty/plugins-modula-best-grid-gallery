@@ -18,7 +18,6 @@ import {
 	getMatchingMotionPresetId,
 	sameHoverMotion,
 } from '../components/hover-effect-builder/hoverBuilderPresets';
-import { isHoverPresetLocked } from '../utils/hoverBuilderEntitlements';
 import { isWpTruthy } from './wpTruthy';
 
 /** The stored hover choice. */
@@ -32,31 +31,35 @@ const LOADING_EFFECTS_PATH_PREFIX = 'loadingEffects.';
 
 /**
  * The menu for `motion.{kind}` (gallery-shared `createMotionCatalog`), with
- * the gallery type's recommendation and, in Lite, the Pro presets locked.
+ * the gallery type's recommendation. A premium preset Pro did not register
+ * is listed by name with the PRO pill (ticket 38); every preset with a row
+ * can be chosen.
  *
  * @param {'hover'|'entrance'} kind
  * @param {Object}             context
  * @param {string}             context.value       Stored choice.
  * @param {string}             context.galleryType `general.type`.
- * @param {Object}             context.editor      Editor config (`isPro`).
  * @return {import('gallery-shared/motion/motionCatalog').MotionChoiceOption[]} Options in menu order.
  */
-export function getMotionChoiceOptions(kind, { value, galleryType, editor }) {
+export function getMotionChoiceOptions(kind, { value, galleryType }) {
 	return galleryMotionCatalog.getMotionChoiceOptions(kind, {
 		value,
 		recommended: getMotionRecommendation(kind, galleryType),
 		galleryType,
-		isLocked: (preset) => isHoverPresetLocked(preset, editor),
 	});
 }
 
 /**
  * @param {string} choice      Stored `motion.hover`.
  * @param {string} galleryType `general.type`.
- * @return {Object|null} The `HOVER_BUILDER_PRESETS` entry the choice plays; null for the own effect (`custom`).
+ * @return {Object|null} The `HOVER_BUILDER_PRESETS` entry the choice plays (the recommendation for a premium preset Pro did not register); null for the own effect (`custom`).
  */
 export function hoverPresetToPlay(choice, galleryType) {
-	const played = resolveMotionChoice('hover', choice, galleryType);
+	const played = resolveMotionChoice(
+		'hover',
+		galleryMotionCatalog.playableMotionChoice('hover', choice),
+		galleryType
+	);
 	return HOVER_BUILDER_PRESETS.find((preset) => preset.id === played) ?? null;
 }
 

@@ -218,6 +218,16 @@ final class Lifecycle {
 		);
 		if ( get_post_status( $copy ) !== $status || $items !== Meta_Sync::get_images_v2( $copy ) ) {
 			throw new \RuntimeException( 'Copy differs.' ); }
+		/**
+		 * A gallery was copied outside the duplicator (which fires
+		 * `modula_duplicate_gallery` and copies every meta key; this copy
+		 * writes its own). What follows a copy, such as filing it in the
+		 * original's gallery folder, listens to both.
+		 *
+		 * @param int      $copy   The copy's post ID.
+		 * @param \WP_Post $source The original gallery.
+		 */
+		do_action( 'modula_gallery_copied', $copy, $source );
 		return $copy;
 	}
 }

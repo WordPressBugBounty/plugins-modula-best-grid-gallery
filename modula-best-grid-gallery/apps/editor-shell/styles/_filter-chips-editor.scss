@@ -1,6 +1,7 @@
-// An item's filters (`fields/FilterChipsEditor.jsx`): chips, then the
-// underlined "+ Add" link, as in the canvas's image panel and Bulk edit
-// (gallery) and the member panel (Albums editor).
+// An item's filters (Modula Pro's `includes/filters/apps/FilterChipsEditor.jsx`
+// since paid-code-to-pro 36): chips, then the underlined "+ Add" link, as in
+// the canvas's image panel and Bulk edit (gallery) and the member panel
+// (Albums editor). Each editor's stylesheet loads this file.
 .modula-filter-chips {
 	display: flex;
 	flex-wrap: wrap;

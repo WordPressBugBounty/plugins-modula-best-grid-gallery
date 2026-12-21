@@ -1,6 +1,7 @@
 /** What the selected tile's toolbar runs, by item kind; only existing preview actions. */
 import { __ } from '@wordpress/i18n';
 import {
+	canRemovePreviewItemFromTile,
 	isContentBlockGalleryItemRow,
 	isEmbeddedGalleryItemRow,
 	isGalleryPreviewVideoItem,
@@ -53,7 +54,8 @@ function tileKind(item, galleryType) {
  *   edit: {label: string, onClick: Function}|null,
  *   onRemove: Function|null,
  * }} Toolbar actions; null where the preview has no such action. Remove
- * follows the tile trash: images and videos only.
+ * follows the tile trash (`canRemovePreviewItemFromTile()`): images, videos
+ * and the content blocks the user added.
  */
 export function selectedTileActions(
 	item,
@@ -64,7 +66,7 @@ export function selectedTileActions(
 	const { label, action } = EDIT_BY_KIND[tileKind(item, galleryType)];
 	const openPanel = adminActions?.[action];
 	const canRemove =
-		!isEmbeddedGalleryItemRow(item) &&
+		canRemovePreviewItemFromTile(item, galleryType) &&
 		typeof adminActions?.removeItem === 'function';
 	return {
 		edit:

@@ -1,4 +1,9 @@
-<div <?php echo Modula_Helper::generate_attributes( $data->gallery_container ); ?>>
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
+<div <?php echo Modula_Helper::generate_attributes( $data->gallery_container ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value, esc_url() on href. ?>>
 	<?php
 	/**
 	 * Hook: modula_shortcode_before_items.
@@ -7,7 +12,7 @@
 	 */
 	do_action( 'modula_shortcode_before_items', $data->settings );
 	?>
-	<div <?php echo Modula_Helper::generate_attributes( $data->items_container ); ?>>
+	<div <?php echo Modula_Helper::generate_attributes( $data->items_container ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value, esc_url() on href. ?>>
 		<?php
 
 		$item_data = array();

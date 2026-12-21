@@ -44,6 +44,15 @@
 	&:hover:not(.is-loading) {
 		background: var(--modula-admin-surface-sunken);
 	}
+
+	// A row the user can drag onto a folder; it fades while it is dragged.
+	&.is-draggable {
+		cursor: grab;
+	}
+
+	&.is-dragging {
+		opacity: 0.45;
+	}
 }
 
 // The column filter trigger: the head's text as a button, tinted while its
@@ -135,12 +144,13 @@
 }
 
 .modula-admin-table__empty {
-	padding: 80px 8px;
 	color: var(--modula-admin-ink-muted);
 	font-size: var(--modula-admin-text-body);
 
-	// Outranks the table's `text-align: start` for cells.
+	// Outranks the table's `th, td` rule (a class plus an element), which
+	// would otherwise take the cell's room and alignment away.
 	.modula-admin-table & {
+		padding: 80px 8px;
 		text-align: center;
 	}
 }

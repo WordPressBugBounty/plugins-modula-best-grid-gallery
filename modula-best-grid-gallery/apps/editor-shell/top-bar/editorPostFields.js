@@ -15,9 +15,10 @@ import { isAllowedEditorDocumentStatus } from './editorPostDocument';
 
 /**
  * @typedef {Object} EditorPostFieldsSnapshot
- * @property {string} title       Title shown in the top bar, as typed.
- * @property {string} status      Status shown in the menu.
- * @property {string} statusLabel Its label.
+ * @property {string}  title       Title shown in the top bar, as typed.
+ * @property {string}  status      Status shown in the menu; for a never-saved document, what its first save stores.
+ * @property {string}  statusLabel Its label.
+ * @property {boolean} neverSaved  Whether the document is still an auto-draft that no save took out; the badge then reads "Not saved yet", not the status.
  */
 
 /**
@@ -57,13 +58,15 @@ export function createEditorPostFields({
 	statusChoices,
 	firstSave,
 }) {
-	let neverSaved = Boolean(firstSave);
+	const opensNeverSaved = Boolean(firstSave);
 	const fallbackTitle = String(firstSave?.title ?? '');
 	// A filtered promote status the editor menu cannot write (e.g. pending) falls back to Draft, never public.
 	const firstSaveStatus = isAllowedEditorDocumentStatus(firstSave?.status)
 		? firstSave.status
 		: 'draft';
-	const openingStatus = neverSaved ? firstSaveStatus : String(status || '');
+	const openingStatus = opensNeverSaved
+		? firstSaveStatus
+		: String(status || '');
 
 	/** The stored values, or for a never-saved document what it opened with. */
 	const saved = {
@@ -76,9 +79,10 @@ export function createEditorPostFields({
 		status: openingStatus,
 		statusLabel: labelOf(
 			openingStatus,
-			neverSaved ? '' : statusLabel,
+			opensNeverSaved ? '' : statusLabel,
 			statusChoices
 		),
+		neverSaved: opensNeverSaved,
 	};
 	const listeners = new Set();
 
@@ -88,7 +92,8 @@ export function createEditorPostFields({
 		if (
 			merged.title === snapshot.title &&
 			merged.status === snapshot.status &&
-			merged.statusLabel === snapshot.statusLabel
+			merged.statusLabel === snapshot.statusLabel &&
+			merged.neverSaved === snapshot.neverSaved
 		) {
 			return;
 		}
@@ -108,7 +113,7 @@ export function createEditorPostFields({
 
 	/** @return {EditorPostFieldsRequest} What the next save writes; empty when nothing. */
 	function buildRequest() {
-		if (neverSaved) {
+		if (snapshot.neverSaved) {
 			return {
 				title: isTitleChanged() ? snapshot.title.trim() : fallbackTitle,
 				status: snapshot.status,
@@ -198,7 +203,7 @@ export function createEditorPostFields({
 		},
 
 		/** @return {boolean} Whether the document is still an auto-draft that no save took out. */
-		isNeverSaved: () => neverSaved,
+		isNeverSaved: () => snapshot.neverSaved,
 
 		/**
 		 * Write what is unsaved (on a first save, both fields). The values sent
@@ -220,11 +225,12 @@ export function createEditorPostFields({
 			if (typeof request.status === 'string') {
 				saved.status = request.status;
 			}
-			neverSaved = false;
 			// The fallback title is stored now: show it unless the author typed meanwhile.
-			if (snapshot.title === titleAtRequest && request.title) {
-				update({ title: request.title });
-			}
+			const shownTitle =
+				snapshot.title === titleAtRequest && request.title
+					? request.title
+					: snapshot.title;
+			update({ title: shownTitle, neverSaved: false });
 		},
 	};
 }

@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 if ( ! class_exists( 'WP_List_Table' ) ) {
 	require_once( ABSPATH . 'wp-admin/includes/class-wp-list-table.php' );
 }
@@ -23,7 +27,7 @@ class Modula_Onboarding extends WP_Posts_List_Table {
                 <p><?php esc_html_e( 'With its intuitive interface and wide range of features, Modula makes it easy to create a professional-looking gallery that showcases your photos and videos in the best light. Whether you want to share your work with friends, family, or potential clients, Modula can help you create a gallery that impresses and engages.', 'modula-best-grid-gallery' ); ?></p>
             </div>
             <div class="modula-onboarding-banner-wrap">
-                <img src="<?php echo esc_url( MODULA_URL ) . 'assets/images/onboarding/Modula onboarding Banner.png'; ?>"
+                <img src="<?php echo esc_url( MODULA_URL . 'assets/images/onboarding/modula-onboarding-banner.png' ); ?>"
                      class="modula-onboarding-banner"/>
             </div>
             <div class="modula-onboarding-button-wrap">
@@ -31,7 +35,12 @@ class Modula_Onboarding extends WP_Posts_List_Table {
                    class="modula-onboarding-button"><?php esc_html_e( 'Create your first gallery', 'modula-best-grid-gallery' ); ?></a>
             </div>
             <div class="modula-onboarding-doc-wrap">
-                <p class="modula-onboarding-doc"><?php echo sprintf( esc_html__( 'Need help? Check out %s our documentation%s.', 'modula-best-grid-gallery' ), '<a href="https://wp-modula.com/kb/" target="_blank">', '</a>' ); ?></p>
+                <p class="modula-onboarding-doc">
+				<?php
+				/* translators: 1: opening tag of the link to the documentation, 2: its closing tag */
+				echo sprintf( esc_html__( 'Need help? Check out %s our documentation%s.', 'modula-best-grid-gallery' ), '<a href="https://wp-modula.com/kb/" target="_blank">', '</a>' ); // phpcs:ignore WordPress.WP.I18n.UnorderedPlaceholdersText -- Numbering the placeholders changes the string and drops its translations.
+				?>
+				</p>
             </div>
         </div>
 		<?php

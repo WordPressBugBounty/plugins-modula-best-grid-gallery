@@ -1,12 +1,10 @@
 /**
- * Build Fancybox slide payloads for the settings-editor lightbox preview.
+ * Build Lightbox slide payloads for the settings-editor lightbox preview.
  *
  * @package
  */
 
-import { buildExifCaptionHtml } from './exifCaption';
-import { mergeLightboxCaptionWithExtra } from './lightboxCaptionExtra';
-import { isLightboxToggleOn } from './lightboxSettingsToFancyboxOpts';
+import { isLightboxToggleOn } from './lightboxSettingsToLightboxOpts';
 import { sanitizeCaptionHtml } from './sanitizeCaptionHtml';
 
 /**
@@ -52,26 +50,23 @@ export function buildLightboxPreviewCaption(row, lightboxSettings) {
 }
 
 /**
+ * The preview's slides. Each carries its gallery row as `itemFields`, data for
+ * the gallery's modules: Pro's EXIF module adds its line from them
+ * (`Carousel.formatCaption`, paid-code-to-pro 34), as the visitor gets it from
+ * Pro's `captionExtraHtml`.
+ *
  * @param {import('./collectGalleryImageRowsForLightboxPreview').LightboxPreviewImageRow[]} rows
- * @param {Object}                                                                          settings              Grouped gallery settings.
- * @param {{ exifCaption?: import('./exifCaption').ExifCaptionConfig }}                     [options]
- * @param {import('./exifCaption').ExifCaptionConfig}                                       [options.exifCaption] The EXIF line's icon and month names, from Pro; without it no EXIF is shown.
- * @return {Array<{ src: string, opts: { caption?: string, alt?: string, thumb?: string } }>}
+ * @param {Object}                                                                          settings Grouped gallery settings.
+ * @return {Array<{ src: string, itemFields: Object, opts: { caption?: string, alt?: string, thumb?: string } }>} One slide per row.
  */
-export function buildLightboxPreviewSlides(rows, settings, options = {}) {
+export function buildLightboxPreviewSlides(rows, settings) {
 	const lightbox = settings?.lightbox || {};
 	return rows.map((row) => ({
 		src: row.src,
+		title: typeof row.title === 'string' ? row.title : '',
+		itemFields: row.itemFields,
 		opts: {
-			// EXIF follows the caption, as the visitor's `captionExtraHtml` does.
-			caption: mergeLightboxCaptionWithExtra(
-				buildLightboxPreviewCaption(row, lightbox),
-				buildExifCaptionHtml(
-					row.exif,
-					settings?.exif,
-					options.exifCaption
-				)
-			),
+			caption: buildLightboxPreviewCaption(row, lightbox),
 			alt: row.alt,
 			thumb: row.thumb || row.src,
 		},

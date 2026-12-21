@@ -9,10 +9,22 @@ import { previewCoreItemsToSaveMergedPayload } from './embeddedGalleryItems';
 
 /**
  * @typedef {Object} GalleryItemsSnapshot
- * @property {Object[]} items       Catalog rows as `save-merged-items` takes them.
- * @property {string}   itemsKey    Serialized `items`, for comparison.
- * @property {string}   sortingMode The gallery's sort mode (`modulaSorting`).
+ * @property {Object[]}             items       Catalog rows as `save-merged-items` takes them.
+ * @property {string}               itemsKey    Serialized `items`, for comparison.
+ * @property {string}               sortingMode The gallery's sort mode (`modulaSorting`).
+ * @property {Array<number|string>} itemIds     The rows' ids.
  */
+
+/**
+ * @param {unknown} id A row's id.
+ * @return {boolean} The id names an item (an attachment id or a string id).
+ */
+function isItemId(id) {
+	return (
+		(Number.isInteger(id) && id > 0) ||
+		(typeof id === 'string' && id !== '')
+	);
+}
 
 /**
  * @param {Object[]} catalog     Preview catalog (gallery items, display order).
@@ -21,16 +33,24 @@ import { previewCoreItemsToSaveMergedPayload } from './embeddedGalleryItems';
  */
 export function galleryItemsSnapshot(catalog, sortingMode) {
 	const items = previewCoreItemsToSaveMergedPayload(catalog);
-	return { items, itemsKey: JSON.stringify(items), sortingMode };
+	const itemIds = items.map((row) => row?.id).filter(isItemId);
+	return { items, itemsKey: JSON.stringify(items), sortingMode, itemIds };
 }
 
 /**
  * The last stored items state. Before `adopt` there is nothing to compare,
  * so nothing is unsaved.
+ *
+ * It also keeps the item ids this editor knows: the stored catalog it adopted
+ * and every row shown on the canvas since. On a bound gallery a save hides
+ * only the known files it leaves out (`knownItemIds`); a file that reached the
+ * bind target after the editor loaded was never shown, so it is never hidden.
  */
 export function createGalleryItemsSaveBaseline() {
 	/** @type {{ itemsKey: string, sortingMode: string }|null} */
 	let stored = null;
+	/** @type {Set<number|string>} */
+	let known = new Set();
 
 	/**
 	 * @param {GalleryItemsSnapshot} snapshot
@@ -58,14 +78,44 @@ export function createGalleryItemsSaveBaseline() {
 				itemsKey: snapshot.itemsKey,
 				sortingMode: snapshot.sortingMode,
 			};
+			known = new Set(snapshot.itemIds);
 		},
-		/** @param {GalleryItemsSnapshot} snapshot Its catalog is now stored. */
-		adoptItems(snapshot) {
+		/**
+		 * @param {GalleryItemsSnapshot} snapshot  Its catalog is now stored.
+		 * @param {Array<number|string>} sentKnown The known ids sent with it:
+		 *                                         those it left out are hidden now, so no longer known.
+		 */
+		adoptItems(snapshot, sentKnown = []) {
 			stored = { ...stored, itemsKey: snapshot.itemsKey };
+			const kept = new Set(snapshot.itemIds);
+			for (const id of sentKnown) {
+				if (!kept.has(id)) {
+					known.delete(id);
+				}
+			}
 		},
 		/** @param {GalleryItemsSnapshot} snapshot Its sort mode is now stored. */
 		adoptSortingMode(snapshot) {
 			stored = { ...stored, sortingMode: snapshot.sortingMode };
+		},
+		/** @param {GalleryItemsSnapshot} snapshot Its rows are on the canvas. */
+		noteShown(snapshot) {
+			for (const id of snapshot.itemIds) {
+				known.add(id);
+			}
+		},
+		/**
+		 * The canvas now holds a catalog from another session (a recovery
+		 * copy): only what that session knew, and what is shown, is known.
+		 *
+		 * @param {Array<number|string>} ids Ids the other session knew.
+		 */
+		replaceKnown(ids) {
+			known = new Set(ids.filter(isItemId));
+		},
+		/** @return {Array<number|string>} The item ids this editor knows. */
+		knownItemIds() {
+			return [...known];
 		},
 	};
 }
@@ -78,7 +128,7 @@ export function createGalleryItemsSaveBaseline() {
  * @param {{
  *   snapshot: GalleryItemsSnapshot,
  *   baseline: ReturnType<typeof createGalleryItemsSaveBaseline>,
- *   writeItems: (items: Object[]) => Promise<unknown>,
+ *   writeItems: (items: Object[], knownItemIds: Array<number|string>) => Promise<unknown>,
  *   writeSortingMode: (sortingMode: string) => Promise<unknown>,
  * }} args
  * @return {Promise<void>} Rejects with the failed write's error.
@@ -91,8 +141,10 @@ export async function saveGalleryItemsChanges({
 }) {
 	const changes = baseline.unsavedChanges(snapshot);
 	if (changes.items) {
-		await writeItems(snapshot.items);
-		baseline.adoptItems(snapshot);
+		// Read with the snapshot, so the write sends a matching pair.
+		const knownItemIds = baseline.knownItemIds();
+		await writeItems(snapshot.items, knownItemIds);
+		baseline.adoptItems(snapshot, knownItemIds);
 	}
 	if (changes.sortingMode) {
 		await writeSortingMode(snapshot.sortingMode);

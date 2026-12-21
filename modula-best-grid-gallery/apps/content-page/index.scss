@@ -65,6 +65,162 @@
 	padding: 0 var(--modula-admin-page-gutter) 40px;
 }
 
+/*
+ * With gallery folders: the Folders handle at the list's left edge, the
+ * sidebar beside it, then the toolbar, table and footer (artboards 2 and 6).
+ */
+.modula-content-page__list.has-folders {
+	display: flex;
+	align-items: stretch;
+	/*
+	 * The sidebar is as tall as the list, so a short table must not make it
+	 * short: the list fills the window under the admin bar, the page header
+	 * and the section tabs (112px together).
+	 */
+	min-height: calc(100vh - var(--wp-admin--admin-bar--height, 32px) - 112px);
+	padding-left: 0;
+	padding-bottom: 0;
+}
+
+/*
+ * The table's columns answer to this column's width, not the window's: the
+ * folders sidebar takes 340px of it (see the table rules below).
+ */
+.modula-content-page__list-main {
+	flex: 1 1 auto;
+	min-width: 0;
+	container: modula-content-list / inline-size;
+}
+
+.has-folders > .modula-content-page__list-main {
+	padding-bottom: 40px;
+	padding-left: var(--modula-admin-page-gutter);
+}
+
+/*
+ * One step above admin-ui's `.modula-admin-ui .modula-admin-button.is-ghost`:
+ * other bundles on the page (Pro's Bulk Editor, the media folders library)
+ * carry the same admin-ui rule and load later, so an equal selector lost to
+ * them and the icon sat on the tabs line.
+ */
+.modula-admin-ui
+	.modula-admin-button.is-ghost.modula-content-page__folders-handle {
+	flex: 0 0 40px;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 12px;
+	width: 40px;
+	height: auto;
+	min-height: 0;
+	// The icon sits level with the toolbar's first line, clear of the tabs.
+	padding: 28px 0 0;
+	border: 0;
+	border-right: 1px solid var(--modula-admin-surface-hover-strong);
+	border-radius: 0;
+	background: var(--modula-admin-surface-sunken);
+	color: var(--modula-admin-ink);
+
+	&:hover {
+		background: var(--modula-admin-surface-hover);
+	}
+}
+
+.modula-content-page__folders-handle-icon {
+	flex-shrink: 0;
+}
+
+.modula-content-page__folders-handle-text {
+	writing-mode: vertical-rl;
+	transform: rotate(180deg);
+	font-size: 13.5px;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+}
+
+.modula-content-page__folders-handle-chevron {
+	color: var(--modula-admin-ink-muted);
+	transition: transform 0.15s;
+
+	[aria-expanded="true"] > & {
+		transform: rotate(180deg);
+	}
+}
+
+.modula-content-page__folders {
+	flex: 0 0 300px;
+	box-sizing: border-box;
+	width: 300px;
+	padding: 16px 10px;
+	border-right: 1px solid var(--modula-admin-surface-hover-strong);
+	background: var(--modula-admin-surface-sunken);
+	/*
+	 * Its height is the list's (the row stretches it), never the organizer's:
+	 * a long Albums list must not lengthen the page.
+	 */
+	display: flex;
+	flex-direction: column;
+	contain: size;
+}
+
+/*
+ * The organizer stays in view while the page scrolls the table, no taller
+ * than the window or the list: its sections scroll inside it (the
+ * organizer's own scroll area), as the artboard's sidebar does. It stops
+ * 16px under the page header, which sticks under the admin bar.
+ */
+.modula-content-page__folders > .wpchill-folders-organizer {
+	--modula-content-organizer-top: calc(var(--modula-admin-sticky-top) + var(--modula-admin-header-height) + 16px);
+
+	position: sticky;
+	top: var(--modula-content-organizer-top);
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	max-height: calc(100vh - var(--modula-content-organizer-top) - 16px);
+
+	> .wpchill-folders-sidebar__nav {
+		flex: 1 1 auto;
+	}
+}
+
+/* The chosen folder's path and name, above the toolbar. */
+.modula-content-page__folder-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	margin-top: 20px;
+}
+
+.modula-content-page__breadcrumb ol {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+	color: var(--modula-admin-ink-muted);
+
+	li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+	}
+}
+
+.modula-content-page__folder-title {
+	margin: 0;
+	overflow: hidden;
+	font-size: 20px;
+	font-weight: 400;
+	color: var(--modula-admin-ink);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
 .modula-content-page__notice {
 	margin-top: 20px;
 }
@@ -72,6 +228,106 @@
 /* Above the toolbar, in the list's gutter like the notices. */
 .modula-content-page__license-banner {
 	margin-top: 20px;
+}
+
+/*
+ * A gallery's photos in place of the toolbar and table (content-folders
+ * ticket 12; Content board, the photo pane): a 72px header line with the
+ * path over the name and count, Edit gallery and "Find a photo…" (260px on
+ * the board), then the tiles.
+ */
+.modula-content-page__gallery-pane-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+	min-height: 72px;
+	padding: 14px 0;
+	box-sizing: border-box;
+	border-bottom: 1px solid var(--modula-admin-border-divider);
+}
+
+/* A selection bar takes the header's place (ticket 15); the header keeps its search. */
+.modula-content-page__gallery-pane-header[hidden] {
+	display: none;
+}
+
+.modula-content-page__gallery-pane-selection {
+	margin: 14px 0 0;
+}
+
+/* The last move of each kind, with its Undo, kept after the toast (ticket 18). */
+.modula-content-page__last-moves {
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+
+.modula-content-page__last-move {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+	margin: 0 0 4px;
+	color: var(--modula-admin-ink-muted);
+	font-size: 13px;
+}
+
+/* A selection past the move limit: said in the bar, before the server refuses. */
+.modula-content-page__gallery-pane-limit {
+	color: var(--modula-admin-ink-muted);
+	font-size: 13px;
+}
+
+/* Why this gallery's items cannot move (a bound or classic gallery). */
+.modula-content-page__gallery-pane-note {
+	margin: 0 0 16px;
+	color: var(--modula-admin-ink-muted);
+	font-size: 13.5px;
+}
+
+.modula-content-page__gallery-pane-heading {
+	display: flex;
+	flex: 1 1 240px;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.modula-content-page__gallery-pane-title-line {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	min-width: 0;
+}
+
+.modula-content-page__gallery-pane-count {
+	flex-shrink: 0;
+	color: var(--modula-admin-ink-muted);
+	font-size: 13.5px;
+}
+
+.modula-content-page__gallery-pane-header .modula-content-page__search {
+	flex: 0 1 260px;
+	min-width: 200px;
+}
+
+.modula-content-page__gallery-pane-body {
+	padding: 24px 0 0;
+}
+
+.modula-content-page__gallery-pane-status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--modula-admin-ink-muted);
+}
+
+.modula-content-page__gallery-pane-more {
+	display: flex;
+	justify-content: center;
+	margin-top: 24px;
 }
 
 /* Board: a 76px row; search 340px, the segments, then Sort at the end. */
@@ -85,10 +341,17 @@
 	box-sizing: border-box;
 }
 
+/*
+ * 340px as on the board while the line has room. On a narrower list (the
+ * folders sidebar open) the search gives way first, down to 200px, so Sort
+ * keeps its place at the end of the line; only below that does Sort wrap,
+ * to the end of a line of its own.
+ */
 .modula-content-page__search {
 	position: relative;
-	flex: 0 1 340px;
+	flex: 1 1 200px;
 	min-width: 200px;
+	max-width: 340px;
 }
 
 /* Clear trash and the bulk bar's Move to trash / Delete permanently. */
@@ -102,6 +365,13 @@
 	align-items: center;
 	gap: 8px;
 	flex-shrink: 0;
+}
+
+/* Move to folder: the folder tree, indented by depth under Unfiled. */
+.modula-content-page__move-target {
+	padding-inline-start: calc(
+		var(--modula-content-page-folder-depth, 0) * 16px
+	);
 }
 
 /* Sort: the label and a menu select, pushed to the end of the toolbar. */
@@ -267,6 +537,47 @@
 	overflow-x: auto;
 }
 
+/*
+ * The table's layout is fixed: every column but Gallery has its width
+ * (listingColumns.jsx), and Gallery gets what is left. With the folders
+ * sidebar open that was almost nothing at 1440px, so the cover spilled under
+ * the Type column. Gallery keeps at least $gallery-min-width: Shortcode gives
+ * way first (Copy shortcode stays in the row menu), then Updated; past that
+ * the table scrolls in its box. The artboard draws only the wide case, with
+ * every column (2560px).
+ */
+$gallery-min-width: 240px;
+$fixed-columns-width: 56px + 170px + 230px + 130px + 150px + 56px;
+$shortcode-width: 230px;
+$updated-width: 150px;
+$all-columns-min: $fixed-columns-width + $gallery-min-width;
+$without-shortcode-min: $all-columns-min - $shortcode-width;
+$without-updated-min: $without-shortcode-min - $updated-width;
+
+.modula-content-page__table > .modula-admin-table {
+	min-width: $all-columns-min;
+}
+
+@container modula-content-list (width < #{$all-columns-min}) {
+	.modula-content-page__table > .modula-admin-table {
+		min-width: $without-shortcode-min;
+	}
+
+	.modula-content-page__shortcode-col {
+		display: none;
+	}
+}
+
+@container modula-content-list (width < #{$without-shortcode-min}) {
+	.modula-content-page__table > .modula-admin-table {
+		min-width: $without-updated-min;
+	}
+
+	.modula-content-page__updated-col {
+		display: none;
+	}
+}
+
 /* Gallery cell: 64×48 cover, then the title line and the reserved line. */
 .modula-content-page__gallery-cell {
 	display: flex;
@@ -341,8 +652,17 @@
 	min-width: 0;
 }
 
+/*
+ * In a narrow Gallery cell an extension badge at its floor can be wider than
+ * what the title, cut to nothing, leaves; the row is clipped so the badge
+ * never runs into the Type column (folders-testing-945 ticket 30). The clip
+ * margin keeps the title's focus ring (2px outline, 2px offset) whole and
+ * stays inside the cell's 8px padding.
+ */
 .modula-content-page__title-row {
 	display: flex;
+	overflow: clip;
+	overflow-clip-margin: 4px;
 	align-items: center;
 	gap: 10px;
 	min-width: 0;
@@ -400,6 +720,63 @@
 	fill: currentColor;
 }
 
+/*
+ * An extension's badges (Pro's bound gallery badge: a link icon and the
+ * folder's name) follow the row's own at their 6px spacing, and give up
+ * their width before the title does, but only down to about the first 12
+ * characters of a label. A label of up to EXTRA_BADGE_WHOLE_CHARACTERS is
+ * never cut. Below its natural width a long label ends with an ellipsis;
+ * the title attribute and the screen reader text keep the full description.
+ *
+ * Every flex item from the title row to the label has a definite minimum
+ * width: an `auto` one would be the nowrap label's whole width, and the
+ * badge would not shrink at all. So the wrapper takes no box, and each badge
+ * is a flex item of the title row with its own floor.
+ */
+.modula-content-page__extra-badges {
+	display: contents;
+}
+
+.modula-content-page__badge--extra {
+	position: relative;
+	flex: none;
+	max-width: 100%;
+	margin-inline-start: -4px;
+
+	// Flex shares a shortage by shrink factor times width, so any modest
+	// factor still takes a fraction of a pixel from the title, and that is
+	// enough for its ellipsis. With this one the title's share is below what
+	// layout can measure until the badge is at its floor: about 12
+	// characters (`ch` is the width of "0"; the 1em covers wider letters and
+	// the ellipsis) and the pill's 9px padding on each side.
+	&.is-long {
+		flex: 0 1000000 auto;
+		min-width: calc(12ch + 1em + 18px);
+	}
+
+	// With the 12px icon and the pill's 5px gap.
+	&.is-long.has-icon {
+		min-width: calc(12ch + 1em + 35px);
+	}
+}
+
+.modula-content-page__badge-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+// The badge's full text, for screen readers only. The page's own rule rather
+// than wp-admin's .screen-reader-text, which the isolated suite does not load.
+.modula-content-page__badge-description {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 .modula-content-page__badge--beta {
 	border: 1px solid var(--modula-admin-border);
 	background: var(--modula-admin-surface);
@@ -411,12 +788,34 @@
 	flex-shrink: 0;
 }
 
-/* The shortcuts in the reserved line, split by bars. */
+/*
+ * The shortcuts in the reserved line, split by bars. Each shortcut carries
+ * its leading bar. ListingRowHoverActions shows those that fit the Gallery
+ * cell, in order; the rest leave the flow but keep their width, to be
+ * measured again when the cell widens, and the row's ⋮ menu offers them.
+ */
 .modula-content-page__row-hover-actions {
 	display: flex;
+	position: relative;
 	align-items: center;
 	gap: 4px;
 	font-size: 13px;
+}
+
+.modula-content-page__row-hover-item {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 4px;
+
+	// Hidden, so out of the tab order and the accessibility tree.
+	&.is-overflow {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
 }
 
 .modula-content-page__row-hover-sep {

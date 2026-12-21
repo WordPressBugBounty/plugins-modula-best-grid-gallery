@@ -168,6 +168,21 @@
 			}
 		},
 		{
+			"pathPattern": "^slider\\.storageImagesHint$",
+			"when": {
+				"all": [
+					{
+						"path": "general.type",
+						"eq": "slider"
+					},
+					{
+						"fact": "galleryStorageImageCount",
+						"neq": 0
+					}
+				]
+			}
+		},
+		{
 			"pathPattern": "^slider\\.(syncingNavImageDimensions|syncingNavImageCrop)$",
 			"when": {
 				"all": [
@@ -595,6 +610,31 @@
 			}
 		},
 		{
+			"pathPattern": "^layout\\.gridStorageImagesHint$",
+			"when": {
+				"all": [
+					{
+						"path": "general.type",
+						"in": [
+							"grid",
+							"uniform-grid",
+							"fit-grid",
+							"justified-grid",
+							"parallax-masonry",
+							"creative-gallery",
+							"custom-grid",
+							"polaroid",
+							"bento"
+						]
+					},
+					{
+						"fact": "galleryStorageImageCount",
+						"neq": 0
+					}
+				]
+			}
+		},
+		{
 			"pathPattern": "^captions\\.galleryTitleType$",
 			"when": {
 				"all": [
@@ -841,6 +881,53 @@
 					{
 						"path": "general.type",
 						"neq": "bento"
+					}
+				]
+			}
+		},
+		{
+			"pathPattern": "^captions\\.belowImageBackgroundColor$",
+			"when": {
+				"all": [
+					{
+						"path": "captions.contentPlacement",
+						"eq": "below-image"
+					},
+					{
+						"path": "general.type",
+						"neq": "story"
+					},
+					{
+						"path": "general.type",
+						"neq": "showcase"
+					},
+					{
+						"path": "general.type",
+						"neq": "bnb"
+					},
+					{
+						"path": "general.type",
+						"neq": "slider"
+					},
+					{
+						"path": "general.type",
+						"neq": "parallax-masonry"
+					},
+					{
+						"path": "general.type",
+						"neq": "video"
+					},
+					{
+						"path": "general.type",
+						"neq": "template"
+					},
+					{
+						"path": "general.type",
+						"neq": "bento"
+					},
+					{
+						"path": "general.type",
+						"neq": "polaroid"
 					}
 				]
 			}
@@ -1144,6 +1231,18 @@
 								"truthy": true
 							}
 						]
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "framed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "full-bleed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "detail"
 					}
 				]
 			}
@@ -1159,6 +1258,18 @@
 					{
 						"path": "lightbox.showThumbnails",
 						"truthy": true
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "framed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "full-bleed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "detail"
 					}
 				]
 			}
@@ -1174,6 +1285,29 @@
 					{
 						"path": "lightbox.lightbox",
 						"neq": "lightbox-prefer-url"
+					}
+				]
+			}
+		},
+		{
+			"pathPattern": "^lightbox\\.thumbs$",
+			"when": {
+				"all": [
+					{
+						"path": "lightbox.lightbox",
+						"in": ["fancybox", "lightbox-prefer-url"]
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "framed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "full-bleed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "detail"
 					}
 				]
 			}
@@ -1208,36 +1342,48 @@
 			}
 		},
 		{
-			"pathPattern": "^pagination\\.enableInfiniteScroll$",
+			"pathPattern": "^pagination\\.(paginationNumber|paginationColor|activePaginationColor)$",
 			"when": {
 				"all": [
 					{
-						"any": [
-							{
-								"path": "general.type",
-								"neq": "creative-gallery"
-							},
-							{
-								"path": "general.creativeEngine",
-								"eq": "mosaic"
-							}
-						]
-					},
-					{
-						"any": [
-							{
-								"path": "general.type",
-								"neq": "polaroid"
-							},
-							{
-								"path": "polaroid.uniformSize",
-								"truthy": true
-							}
-						]
+						"path": "pagination.navigation",
+						"eq": "page"
 					},
 					{
 						"path": "pagination.enablePagination",
 						"truthy": true
+					},
+					{
+						"path": "general.type",
+						"neq": "slider"
+					},
+					{
+						"path": "general.type",
+						"neq": "story"
+					},
+					{
+						"path": "general.type",
+						"neq": "showcase"
+					},
+					{
+						"path": "general.type",
+						"neq": "parallax-masonry"
+					},
+					{
+						"path": "general.type",
+						"neq": "video"
+					},
+					{
+						"path": "general.type",
+						"neq": "bnb"
+					},
+					{
+						"path": "general.type",
+						"neq": "template"
+					},
+					{
+						"path": "general.type",
+						"neq": "freeform"
 					}
 				]
 			}
@@ -1282,25 +1428,6 @@
 			}
 		},
 		{
-			"pathPattern": "^pagination\\.(paginationNumber|paginationColor|activePaginationColor)$",
-			"when": {
-				"all": [
-					{
-						"path": "pagination.enablePagination",
-						"truthy": true
-					},
-					{
-						"path": "pagination.enableInfiniteScroll",
-						"eq": false
-					},
-					{
-						"path": "pagination.enableLoadMore",
-						"eq": false
-					}
-				]
-			}
-		},
-		{
 			"pathPattern": "^pagination\\.(?!enablePagination$).+",
 			"when": {
 				"path": "pagination.enablePagination",
@@ -1327,6 +1454,25 @@
 			"when": {
 				"path": "general.type",
 				"neq": "video"
+			}
+		},
+		{
+			"pathPattern": "^protection\\.storageImagesHint$",
+			"when": {
+				"all": [
+					{
+						"path": "general.type",
+						"neq": "video"
+					},
+					{
+						"path": "protection.urlProtection",
+						"truthy": true
+					},
+					{
+						"fact": "galleryStorageImageCount",
+						"neq": 0
+					}
+				]
 			}
 		},
 		{
@@ -1533,8 +1679,24 @@
 		{
 			"pathPattern": "^comments\\.commentStatus$",
 			"when": {
-				"path": "general.type",
-				"neq": "video"
+				"all": [
+					{
+						"path": "general.type",
+						"neq": "video"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "framed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "full-bleed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "detail"
+					}
+				]
 			}
 		},
 		{
@@ -1548,6 +1710,18 @@
 					{
 						"path": "comments.commentStatus",
 						"truthy": true
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "framed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "full-bleed"
+					},
+					{
+						"path": "lightbox.chrome",
+						"neq": "detail"
 					}
 				]
 			}
@@ -1614,6 +1788,25 @@
 			}
 		},
 		{
+			"pathPattern": "^download\\.storageImagesHint$",
+			"when": {
+				"all": [
+					{
+						"path": "general.type",
+						"neq": "video"
+					},
+					{
+						"path": "download.enableDownload",
+						"truthy": true
+					},
+					{
+						"fact": "galleryStorageImageCount",
+						"neq": 0
+					}
+				]
+			}
+		},
+		{
 			"pathPattern": "^download\\.(?!enableDownload$).+",
 			"when": {
 				"all": [
@@ -1647,6 +1840,25 @@
 			"when": {
 				"path": "filters.enableCollapsibleFilters",
 				"truthy": true
+			}
+		},
+		{
+			"pathPattern": "^exif\\.storageImagesHint$",
+			"when": {
+				"all": [
+					{
+						"path": "general.type",
+						"neq": "video"
+					},
+					{
+						"path": "exif.enableExif",
+						"truthy": true
+					},
+					{
+						"fact": "galleryStorageImageCount",
+						"neq": 0
+					}
+				]
 			}
 		},
 		{

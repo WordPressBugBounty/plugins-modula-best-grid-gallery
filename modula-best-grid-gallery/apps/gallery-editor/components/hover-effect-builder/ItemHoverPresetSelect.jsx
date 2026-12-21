@@ -1,30 +1,31 @@
 /**
  * An image's own hover effect (image edit panel, Bulk edit): "Gallery
- * default", then the Hover Effect Builder presets, locked as the gallery's
- * Hover effect row locks them.
+ * default", then the hover presets. A premium preset Pro did not register
+ * is listed by name with the Pro badge, as the gallery's Hover menu lists it
+ * (ticket 38); in the takeover, choosing it opens its upsell and stores
+ * nothing (paid-code-to-pro 41).
  */
 import { __ } from '@wordpress/i18n';
-import { SelectMenuControl } from 'editor-shell';
-import { useModulaSettingsEditorConfig } from '../../hooks/useModulaSettingsEditorConfig';
-import { isHoverPresetLocked } from '../../utils/hoverBuilderEntitlements';
-import { HOVER_BUILDER_PRESETS } from './hoverBuilderPresets';
+import { SelectMenuControl, withLockedChoices } from 'editor-shell';
+import { useLockedHoverPresetUpsell } from '../../context/LiteUpsellContext';
+import { getPresetsWithPremiumNames } from '../../data/animationCatalog';
 
 /**
- * @param {Record<string, unknown>} editorConfig
  * @return {import('editor-shell/fields/SelectMenuControl').SelectMenuOption[]} Options; '' follows the gallery.
  */
-function itemHoverPresetOptions(editorConfig) {
+function itemHoverPresetOptions() {
 	return [
 		{
 			value: '',
 			label: __('Gallery default', 'modula-best-grid-gallery'),
 		},
-		...HOVER_BUILDER_PRESETS.map((preset) => {
-			const isLocked = isHoverPresetLocked(preset, editorConfig);
+		...getPresetsWithPremiumNames('hover').map((preset) => {
+			const isLocked = preset.unregistered === true;
 			return {
 				value: preset.id,
 				label: preset.label,
 				disabled: isLocked,
+				locked: isLocked,
 				badge: isLocked
 					? __('Pro', 'modula-best-grid-gallery')
 					: undefined,
@@ -48,7 +49,17 @@ export default function ItemHoverPresetSelect({
 	onChange,
 	className = '',
 }) {
-	const editorConfig = useModulaSettingsEditorConfig();
+	const openLockedHoverPreset = useLockedHoverPresetUpsell();
+	const menu = withLockedChoices({
+		options: itemHoverPresetOptions(),
+		isLocked: (option) => option.locked === true,
+		onChange,
+		onLockedChoice: openLockedHoverPreset
+			? (option) =>
+					openLockedHoverPreset(option, document.getElementById(id))
+			: null,
+	});
+
 	return (
 		<SelectMenuControl
 			id={id}
@@ -57,11 +68,11 @@ export default function ItemHoverPresetSelect({
 			groups={[
 				{
 					id: 'default',
-					options: itemHoverPresetOptions(editorConfig),
+					options: menu.options,
 				},
 			]}
 			value={value || ''}
-			onChange={onChange}
+			onChange={menu.onChange}
 		/>
 	);
 }

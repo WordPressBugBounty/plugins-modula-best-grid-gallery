@@ -117,12 +117,34 @@ class Cloud_User {
 	}
 
 	/**
+	 * Whether a stored value holds an API key at all (not whether it is valid).
+	 *
+	 * @param mixed $api_key Stored value; false when the option is missing.
+	 * @return bool
+	 */
+	public static function is_key_present( $api_key ) {
+		return is_string( $api_key ) && '' !== trim( $api_key );
+	}
+
+	/**
 	 * Retrieves a cloud user.
 	 *
-	 * @param string $api_key The API key to validate.
+	 * Without a key nothing is requested: the service may be contacted only once
+	 * the site has a key to check (wp.org guideline 7, no calls home without opt-in).
+	 *
+	 * @param mixed $api_key The stored API key to validate.
 	 * @return array The cloud user.
 	 */
 	public function get_cloud_user( $api_key ) {
+		if ( ! self::is_key_present( $api_key ) ) {
+			return array(
+				'success' => false,
+				'data'    => array(
+					'message' => __( 'Invalid API key', 'modula-best-grid-gallery' ),
+				),
+			);
+		}
+
 		try {
 			$headers = array(
 				'Content-Type'  => 'application/json',

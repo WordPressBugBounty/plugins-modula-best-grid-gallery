@@ -170,6 +170,48 @@ final class Attachment_Image {
 		return $size;
 	}
 
+	/**
+	 * The attachment's uploads file and its path as identity.
+	 *
+	 * @return array{bytes:string,identity:string}|\WP_Error
+	 */
+	private static function local_snapshot( int $id ) {
+		$file = get_attached_file( $id, true );
+		if ( ! is_string( $file ) || '' === $file ) {
+			return self::error( 'unavailable' );
+		}
+		$bytes = self::bytes( $file );
+		if ( is_wp_error( $bytes ) ) {
+			return $bytes;
+		}
+		return array(
+			'bytes'    => $bytes,
+			'identity' => $file,
+		);
+	}
+
+	/**
+	 * A storage-resident attachment's bytes, from whoever supplies storage (Pro's storage; Lite
+	 * answers nothing). Filter answers:
+	 * array{bytes:string,identity:string} where identity names the stored object's version,
+	 * a WP_Error returned as is, or null when nothing can read it.
+	 *
+	 * @return array{bytes:string,identity:string}|\WP_Error
+	 */
+	private static function storage_snapshot( int $id ) {
+		$snapshot = apply_filters( 'modula_attachment_source_snapshot', null, $id, self::SOURCE_BYTES );
+		if ( is_wp_error( $snapshot ) ) {
+			return $snapshot;
+		}
+		if ( ! is_array( $snapshot ) || ! is_string( $snapshot['bytes'] ?? null ) || ! is_string( $snapshot['identity'] ?? null ) ) {
+			return self::error( 'unavailable' );
+		}
+		if ( strlen( $snapshot['bytes'] ) > self::SOURCE_BYTES ) {
+			return self::error( 'over_limit' );
+		}
+		return $snapshot;
+	}
+
 	/** Hash the actual bounded bytes, so same-path/same-size replacements invalidate reads. */
 	private static function source( int $id ) {
 		if ( ! Attachments::can_read( $id ) || 'trash' === get_post_status( $id ) ) {
@@ -177,34 +219,13 @@ final class Attachment_Image {
 		}
 		// A provider mapping is authoritative even if an obsolete local copy remains.
 		$mapping  = get_post_meta( $id, '_wpchill_storage', true );
-		$identity = '';
-		if ( ! empty( $mapping ) ) {
-			if ( ! Storage::available() || ! method_exists( '\\WPChill\\Folders\\Storage\\S3_Compatible_Object_Store', 'read_snapshot' ) ) {
-				return self::error( 'unavailable' );
-			}
-			$map        = ( new \WPChill\Folders\Storage\Option_Provider_Map_Repository() )->find_by_attachment( $id );
-			$connection = $map ? \WPChill\Folders\Rest\Connections_Controller::service()->find( $map['connection_id'] ) : null;
-			if ( ! $connection || $map['bucket'] !== $connection['bucket'] ) {
-				return self::error( 'unavailable' );
-			}
-			$snapshot = ( new \WPChill\Folders\Storage\S3_Compatible_Object_Store() )->read_snapshot( $connection, $map['key'], self::SOURCE_BYTES );
-			if ( is_wp_error( $snapshot ) ) {
-				return $snapshot;
-			}
-			$bytes    = $snapshot['bytes'];
-			$identity = wp_json_encode( array( $map, $connection['endpoint'] ?? '', $connection['region'], $snapshot['etag'] ) );
-		} else {
-			$file = get_attached_file( $id, true );
-			if ( ! is_string( $file ) || '' === $file ) {
-				return self::error( 'unavailable' );
-			}
-			$bytes = self::bytes( $file );
-			if ( is_wp_error( $bytes ) ) {
-				return $bytes;
-			}
-			$identity = $file;
+		$snapshot = empty( $mapping ) ? self::local_snapshot( $id ) : self::storage_snapshot( $id );
+		if ( is_wp_error( $snapshot ) ) {
+			return $snapshot;
 		}
-		$size = self::inspect( $bytes );
+		$bytes    = $snapshot['bytes'];
+		$identity = $snapshot['identity'];
+		$size     = self::inspect( $bytes );
 		if ( is_wp_error( $size ) ) {
 			return $size;
 		}
@@ -277,8 +298,9 @@ final class Attachment_Image {
 		if ( $memory > 0 && memory_get_usage( true ) + $source['size'][0] * $source['size'][1] * 8 + 33554432 > $memory ) {
 			return self::error( 'over_limit' );
 		}
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
+		// The GD editor is constructed directly: wp_get_image_editor() may choose Imagick, which
+		// strips metadata only while resizing (and only if image_strip_meta allows), so an
+		// unresized copy would keep its EXIF. Core loads these classes only in that function.
 		require_once ABSPATH . WPINC . '/class-wp-image-editor.php';
 		require_once ABSPATH . WPINC . '/class-wp-image-editor-gd.php';
 		$directory = rtrim( sys_get_temp_dir(), '/\\' ) . '/modula-visual-' . wp_generate_password( 32, false, false );

@@ -9,6 +9,7 @@ namespace Modula\V2\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use Modula\Gallery_Folders\Gallery_Folder_Listing;
 use Modula\V2\Rest\Content_Page_Controller;
 
 /**
@@ -47,8 +48,8 @@ class Content_Page_Admin {
 	public static function register_menu() {
 		add_submenu_page(
 			'edit.php?post_type=modula-gallery',
-			__( 'Galleries', 'modula-best-grid-gallery' ),
-			__( 'Galleries', 'modula-best-grid-gallery' ),
+			__( 'Content', 'modula-best-grid-gallery' ),
+			__( 'Content', 'modula-best-grid-gallery' ),
 			self::listing_capability(),
 			Content_Page_Controller::PAGE_SLUG,
 			array( __CLASS__, 'render_page' ),
@@ -96,7 +97,7 @@ class Content_Page_Admin {
 	}
 
 	/**
-	 * Galleries (listing) first, then Gallery presets, Albums, Album presets.
+	 * Content (listing) first, then Gallery presets, Albums, Album presets.
 	 * Do not share submenu position 1 with presets.
 	 *
 	 * @return void
@@ -279,7 +280,7 @@ class Content_Page_Admin {
 	}
 
 	/**
-	 * Highlight Galleries when on the listing page.
+	 * Highlight the Content entry when on the listing page.
 	 *
 	 * @param string $submenu_file Current submenu file.
 	 * @return string
@@ -383,6 +384,8 @@ class Content_Page_Admin {
 					'licensesUrl'           => $licenses['url'],
 					'licensesCount'         => $licenses['count'],
 					'sectionImagesUrl'      => MODULA_URL . 'assets/images/admin/content-sections/',
+					// The folders sidebar: the gallery scope, canManage, userId, createQueryArg; null without wpchill-folders.
+					'galleryFolders'         => class_exists( Gallery_Folder_Listing::class, false ) ? Gallery_Folder_Listing::client_config() : null,
 				)
 			)
 		);

@@ -39,12 +39,17 @@ export { ExpandableRow } from './expandable-row/ExpandableRow';
 export { Matrix } from './matrix/Matrix';
 export {
 	CheckIcon,
+	ChevronDownIcon,
 	CloseIcon,
+	ContentBlockIcon,
 	DesktopIcon,
 	ExternalIcon,
 	InfoIcon,
 	LockIcon,
+	PencilIcon,
 	PhoneIcon,
+	PlayIcon,
+	ShortcodeIcon,
 	SubgroupIcon,
 	TabletIcon,
 	WarningIcon,
@@ -67,9 +72,24 @@ export { ColorField } from './color/ColorField';
 export { PresetTiles } from './preset-tiles/PresetTiles';
 export { ChoiceList } from './choice-list/ChoiceList';
 export { Popover, usePopoverClose } from './popover/Popover';
-export { Menu, MenuGroup, MenuItem } from './menu/Menu';
+export { POPOVER_FRAME_ATTRIBUTE } from './popover/visibleBounds';
+export {
+	Menu,
+	MenuGroup,
+	MenuItem,
+	MenuSearch,
+	MenuSwatch,
+	MenuSwatchRow,
+} from './menu/Menu';
+export { MenuSelect } from './menu-select/MenuSelect';
 export { PositionPad } from './position-pad/PositionPad';
 export { Table, TableHoverLine } from './table/Table';
+export { Tree } from './tree/Tree';
+export { SectionHeading } from './section-heading/SectionHeading';
+export { SelectionBar } from './selection-bar/SelectionBar';
+export { Tag } from './tag/Tag';
+export { CoverCard, CoverCardGrid } from './cover-card/CoverCard';
+export { ThumbnailGrid, ThumbnailTile } from './thumbnail-grid/ThumbnailGrid';
 export { StatusDot } from './status-dot/StatusDot';
 export { Pagination } from './pagination/Pagination';
 export { UpsellPanel } from './upsell-panel/UpsellPanel';

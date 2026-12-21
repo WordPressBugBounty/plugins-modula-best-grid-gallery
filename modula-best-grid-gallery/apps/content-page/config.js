@@ -1,3 +1,5 @@
+import { readGalleryFolders } from './listingFolderView';
+
 /**
  * Bootstrap from wp_localize_script( 'modulaGalleryListing' ). The global keeps
  * its old name because Pro's presets read its nonce.
@@ -35,6 +37,7 @@
  *   licensesCount: number,
  *   sectionImagesUrl: string,
  *   notificationsIconUrl: string|null,
+ *   galleryFolders: import('./listingFolderView').GalleryFolders|null,
  * }}
  */
 export function getContentPageConfig() {
@@ -127,5 +130,7 @@ export function getContentPageConfig() {
 			typeof window !== 'undefined'
 				? (window.modulaContentPageNotifications?.iconUrl ?? null)
 				: null,
+		// Null without the wpchill-folders library: no Folders handle.
+		galleryFolders: readGalleryFolders(raw.galleryFolders),
 	};
 }

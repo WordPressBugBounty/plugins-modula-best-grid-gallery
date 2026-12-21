@@ -1,13 +1,14 @@
 /**
- * Live lightbox preview updates without full Fancybox teardown.
+ * Live lightbox preview updates without full Lightbox teardown.
  *
  * @package
  */
-import { isLightboxToggleOn } from '../utils/lightboxSettingsToFancyboxOpts';
+import { lightboxOptionsWithoutSessions } from '../modules/galleryModuleHooks';
+import { isLightboxToggleOn } from '../utils/lightboxSettingsToLightboxOpts';
 import {
-	prepareModulaLightboxV6,
+	prepareModulaLightboxV1,
 	wireModulaLightboxShareToolbarClick,
-} from './prepareModulaLightboxV6';
+} from './prepareModulaLightboxV1';
 import {
 	attachModulaLightboxCompactToolbar,
 	detachModulaLightboxCompactToolbar,
@@ -16,9 +17,24 @@ import {
 const PREVIEW_INTERACTIVE_TOOLBAR_SELECTOR = '[data-fancybox-toggle-thumbs]';
 
 /**
+ * The lightbox options as text, for change detection. Functions are left out,
+ * and so are the gallery modules' sessions: what a module changes in the
+ * preview is already in the options it returned.
+ *
+ * @param {Object} lightboxOpts Lightbox v6 options.
+ * @return {string} Signature.
+ */
+export function getLightboxPreviewOptionsSignature(lightboxOpts) {
+	return JSON.stringify(
+		lightboxOptionsWithoutSessions(lightboxOpts),
+		(_key, value) => (typeof value === 'function' ? undefined : value)
+	);
+}
+
+/**
  * Stable toolbar shape for preview reopen / patch guards.
  *
- * @param {object|null|undefined} carouselOpts Fancybox v6 `Carousel` options.
+ * @param {object|null|undefined} carouselOpts Lightbox v6 `Carousel` options.
  * @return {string}
  */
 export function getLightboxCarouselToolbarSignature(carouselOpts) {
@@ -36,10 +52,36 @@ export function getLightboxCarouselToolbarSignature(carouselOpts) {
 }
 
 /**
- * Fancybox keeps slide-level close buttons when Carousel.Toolbar is reInit'd live but
+ * The slides' captions as the lightbox draws them: through `formatCaption`
+ * when a gallery module sets one (Pro's EXIF line, paid-code-to-pro 34), so a
+ * change to what it adds reopens the preview as a caption change does.
+ *
+ * @param {Array<{ opts?: { caption?: string } }>} slides       Preview slides.
+ * @param {object|null|undefined}                  carouselOpts Lightbox v6 `Carousel` options.
+ * @return {string} Signature; empty without `formatCaption`.
+ */
+export function getLightboxPreviewCaptionSignature(slides, carouselOpts) {
+	const formatCaption = carouselOpts?.formatCaption;
+	if (typeof formatCaption !== 'function') {
+		return '';
+	}
+	return JSON.stringify(
+		(slides || []).map((slide) =>
+			String(
+				formatCaption(null, {
+					...slide,
+					caption: slide.opts?.caption ?? '',
+				}) ?? ''
+			)
+		)
+	);
+}
+
+/**
+ * Lightbox keeps slide-level close buttons when Carousel.Toolbar is reInit'd live but
  * top-level closeButton is left stale (e.g. was "auto"). Modula never uses slide close.
  *
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance|null|undefined} instance
+ * @param {Object|null|undefined} instance
  * @param {boolean|false|'auto'}                                                              closeButton
  */
 function syncFancyboxSlideCloseButton(instance, closeButton) {
@@ -55,13 +97,13 @@ function syncFancyboxSlideCloseButton(instance, closeButton) {
 
 	container
 		.querySelectorAll(
-			'.fancybox__slide .is-close-button, .fancybox__slide [data-fancybox-close]'
+			'.modula-lightbox__slide .is-close-button, .modula-lightbox__slide [data-fancybox-close]'
 		)
 		.forEach((node) => {
 			node.remove();
 		});
 	container
-		.querySelectorAll('.fancybox__slide.has-close-btn')
+		.querySelectorAll('.modula-lightbox__slide.has-close-btn')
 		.forEach((slide) => {
 			slide.classList.remove('has-close-btn');
 		});
@@ -90,7 +132,7 @@ export function attachModulaLightboxPreviewDecorativeToolbar(container) {
 			}
 
 			const control = target.closest(
-				'.fancybox__toolbar .f-button, .fancybox__toolbar a.f-button'
+				'.modula-carousel__toolbar .modula-lightbox__button, .modula-carousel__toolbar a.modula-lightbox__button'
 			);
 			if (!(control instanceof HTMLElement)) {
 				return;
@@ -163,15 +205,21 @@ export function getLightboxPreviewStructuralSignature(
 		lightboxSlideshow: isLightboxToggleOn(
 			groupedSettings?.slideshow?.enableSlideshow
 		),
+		// Pro's slideshow session reads it from the settings; no option carries it.
+		slideshowPauseOnHover: isLightboxToggleOn(
+			groupedSettings?.slideshow?.pauseOnHover
+		),
 		lightboxDownloadAll: isLightboxToggleOn(lightbox.downloadAllButton),
 		thumbsToolbar: isLightboxToggleOn(lightbox.thumbs),
 		showThumbnails: isLightboxToggleOn(lightbox.showThumbnails),
 		loopLightbox: isLightboxToggleOn(lightbox.loop),
 		toolbarEnabled: isLightboxToggleOn(lightbox.toolbar),
 		showClose: isLightboxToggleOn(lightbox.close),
-		// Top-level Fancybox opts (wheel / backdropClick / click close) need a reopen.
+		// Top-level Lightbox opts (wheel / backdropClick / click close) need a reopen.
 		wheelNavigation: true,
 		closeOnContentClick: isLightboxToggleOn(lightbox.clickSlide),
+		// A lightbox chrome change has to reopen, not patch.
+		chrome: typeof lightbox.chrome === 'string' ? lightbox.chrome : '',
 	});
 }
 
@@ -186,11 +234,16 @@ export function applyLightboxPreviewBackgroundColor(
 	if (!container || !backgroundColor) {
 		return;
 	}
-	// Fancybox v6: --fancybox-backdrop-bg. Legacy / editor preview: --fancybox-bg.
+	container.style.setProperty(
+		'--modula-lightbox-backdrop-bg',
+		backgroundColor
+	);
+	container.style.setProperty('--modula-lightbox-bg', backgroundColor);
+	container.style.setProperty('--modula-lightbox-opacity', '1');
 	container.style.setProperty('--fancybox-backdrop-bg', backgroundColor);
 	container.style.setProperty('--fancybox-bg', backgroundColor);
 	container.style.setProperty('--fancybox-opacity', '1');
-	const backdrop = container.querySelector('.fancybox__backdrop');
+	const backdrop = container.querySelector('.modula-lightbox__backdrop');
 	if (backdrop instanceof HTMLElement) {
 		backdrop.style.background = backgroundColor;
 		backdrop.style.opacity = '1';
@@ -198,7 +251,7 @@ export function applyLightboxPreviewBackgroundColor(
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance|null|undefined} instance
+ * @param {Object|null|undefined} instance
  * @param {Object}                                                                            lightboxOpts
  * @param {Object}                                                                            [context]
  * @param {boolean}                                                                           [context.editorPreview]
@@ -231,7 +284,7 @@ export function applyModulaLightboxPreviewPatch(
 	}
 
 	const { v6Opts, previewBackgroundColor, runtimeContext } =
-		prepareModulaLightboxV6(lightboxOpts, context, { slideCount });
+		prepareModulaLightboxV1(lightboxOpts, context, { slideCount });
 
 	applyLightboxPreviewBackgroundColor(container, previewBackgroundColor);
 

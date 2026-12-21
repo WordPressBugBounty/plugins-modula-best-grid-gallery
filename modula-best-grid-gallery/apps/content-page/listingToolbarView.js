@@ -135,6 +135,15 @@ export function getListingColumnFilters(view) {
 
 /**
  * @param {ListingView} view
+ * @return {boolean} Whether a Type or Status column filter narrows the list.
+ */
+export function hasListingColumnFilters(view) {
+	const filters = getListingColumnFilters(view);
+	return filters.type.length > 0 || filters.status.length > 0;
+}
+
+/**
+ * @param {ListingView} view
  * @param {string[]}    statuses Checked statuses; empty clears.
  * @return {ListingView} The view on page 1.
  */
@@ -163,6 +172,18 @@ export function applyListingTypeFilter(view, keys) {
 			type: pickTypeKeys(keys),
 		},
 	};
+}
+
+/**
+ * Each section lists its own types, so a type checked in another one would
+ * narrow this one to nothing: the Type column filter is cleared.
+ *
+ * @param {ListingView} view
+ * @param {string}      section A list section's slug.
+ * @return {ListingView} The view on that section, page 1.
+ */
+export function applyListingSection(view, section) {
+	return { ...applyListingTypeFilter(view, []), section };
 }
 
 /**

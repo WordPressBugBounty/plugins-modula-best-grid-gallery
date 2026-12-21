@@ -10,11 +10,11 @@ import { useRegisterCanvasPrimaryAdd } from './CanvasPrimaryAddContext';
 
 /**
  * @typedef {Object} AddSplitRow
- * @property {string}                                               id         Stable row key.
- * @property {string}                                               label      Visible menu label.
- * @property {import('react').ReactElement}                         icon       Row icon.
- * @property {boolean}                                              actionable False renders the row disabled.
- * @property {{ text: string, hint: string, variant: string }|null} [badge]    Requirement badge for unavailable rows; `pro` draws the PRO pill.
+ * @property {string}                                                                   id         Stable row key.
+ * @property {string}                                                                   label      Visible menu label.
+ * @property {import('react').ReactElement}                                             icon       Row icon.
+ * @property {boolean}                                                                  actionable False renders the row disabled.
+ * @property {{ text: string, hint: string, variant: string, showHint?: boolean }|null} [badge]    Requirement badge for unavailable rows; `pro` draws the PRO pill; `showHint` writes the hint under the label.
  */
 
 /**
@@ -102,7 +102,7 @@ export default function AddSplit({
 
 /**
  * A disabled row keeps its requirement: the PRO pill or a short note, and
- * the hint for screen readers.
+ * the hint, for screen readers or (`showHint`) as the row's second line.
  *
  * @param {Object}      props
  * @param {AddSplitRow} props.row
@@ -110,6 +110,8 @@ export default function AddSplit({
  */
 function AddSplitMenuItem({ row, onSelect }) {
 	const { actionable, badge } = row;
+	// A reason the user must be able to read (`showHint`) is the row's second line.
+	const showsHint = !actionable && Boolean(badge?.hint && badge.showHint);
 	let badgeNode = null;
 	if (badge?.variant === 'pro') {
 		badgeNode = <PlanBadge plan={badge.text} tone="outline" lock />;
@@ -126,10 +128,11 @@ function AddSplitMenuItem({ row, onSelect }) {
 			icon={<Icon icon={row.icon} size={16} />}
 			badge={badgeNode}
 			disabled={!actionable}
+			description={showsHint ? badge.hint : null}
 			onSelect={onSelect}
 		>
 			{row.label}
-			{!actionable && badge?.hint ? (
+			{!actionable && badge?.hint && !showsHint ? (
 				<span className="modula-admin-sr-only">{` ${badge.hint}`}</span>
 			) : null}
 		</MenuItem>

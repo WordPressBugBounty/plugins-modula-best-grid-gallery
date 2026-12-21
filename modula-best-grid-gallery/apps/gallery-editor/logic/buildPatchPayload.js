@@ -1,4 +1,5 @@
 import { normalizeGroupedDefaults } from './groupedSettingsNormalize';
+import { omitPaginationNavigationFromPatch } from './paginationNavigation';
 
 /**
  * Build minimal PATCH body: only groups/keys that differ from baseline.
@@ -48,5 +49,6 @@ export function buildPatchPayload(current, baseline) {
 			patch[group] = out;
 		}
 	}
+	omitPaginationNavigationFromPatch(patch);
 	return patch;
 }

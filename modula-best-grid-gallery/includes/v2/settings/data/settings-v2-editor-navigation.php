@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Settings editor: tab categories + per-group card labels (English source strings).
@@ -252,6 +255,7 @@ return array(
 							$modula_nav_field( 'layout.gridImageSize' ),
 							$modula_nav_field( 'layout.gridImageDimensions' ),
 							$modula_nav_field( 'layout.gridImageCrop' ),
+							$modula_nav_field( 'layout.gridStorageImagesHint' ),
 							$modula_nav_field( 'polaroid.scatterMax' ),
 							$modula_nav_field( 'polaroid.showPin' ),
 							$modula_nav_field( 'polaroid.framePadding' ),
@@ -260,6 +264,7 @@ return array(
 							$modula_nav_field( 'slider.imageSize' ),
 							$modula_nav_field( 'slider.imageDimensions' ),
 							$modula_nav_field( 'slider.imageCrop' ),
+							$modula_nav_field( 'slider.storageImagesHint' ),
 							$modula_nav_field( 'slider.adaptiveHeight' ),
 							$modula_nav_field( 'slider.slidesToScroll' ),
 							$modula_nav_field( 'slider.centerMode' ),
@@ -450,6 +455,7 @@ return array(
 									$modula_nav_field( 'captions.belowImageAlignment' ),
 									$modula_nav_field( 'captions.belowImageSpacing' ),
 									$modula_nav_field( 'captions.belowImagePadding' ),
+									$modula_nav_field( 'captions.belowImageBackgroundColor' ),
 								),
 							),
 							$modula_nav_field( 'general.shuffle' ),
@@ -468,8 +474,7 @@ return array(
 									array(
 										'pagination.maxImagesCount',
 										'pagination.maxImagesCountMobile',
-										'pagination.enableInfiniteScroll',
-										'pagination.enableLoadMore',
+										'pagination.navigation',
 										'pagination.paginationNumber',
 										'pagination.paginationColor',
 										'pagination.activePaginationColor',
@@ -614,6 +619,7 @@ return array(
 							'Lightbox',
 							'lightbox.lightbox',
 							array(
+								$modula_nav_field( 'lightbox.chrome' ),
 								$modula_nav_field( 'lightbox.openOn' ),
 								$modula_nav_field( 'lightbox.loop' ),
 								$modula_nav_field( 'lightbox.showNavigation' ),
@@ -764,6 +770,7 @@ return array(
 									)
 								),
 								$modula_nav_field( 'exif.enableExifOffHint' ),
+								$modula_nav_field( 'exif.storageImagesHint' ),
 								$modula_nav_field( 'exif.sectionResult' ),
 								$modula_nav_field( 'exif.exifResultPreview' ),
 							),
@@ -998,6 +1005,7 @@ return array(
 									)
 								),
 								$modula_nav_field( 'download.downloadImageSizes' ),
+								$modula_nav_field( 'download.storageImagesHint' ),
 							),
 							array(
 								'icon'        => 'download',
@@ -1234,6 +1242,7 @@ return array(
 								$modula_nav_field( 'protection.blurProtection' ),
 								$modula_nav_field( 'protection.urlProtection' ),
 								$modula_nav_field( 'protection.urlProtectionCostHint' ),
+								$modula_nav_field( 'protection.storageImagesHint' ),
 							),
 						),
 						array(

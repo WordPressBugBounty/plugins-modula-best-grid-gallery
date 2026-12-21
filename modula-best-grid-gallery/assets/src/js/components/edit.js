@@ -4,8 +4,13 @@
 import Inspector from './inspector';
 import ModulaGallery from './ModulaGallery';
 import ModulaGallerySearch from './ModulaGallerySearch';
+import ModulaThumbnails from './ModulaThumbnails';
 import { withFilters } from '@wordpress/components';
 import icons from '../utils/icons';
+import {
+	getBlockPreviewSettings,
+	THUMBNAILS_TYPE,
+} from '../utils/blockPreviewSettings';
 import { getModulaGalleryPickerQuery } from '../utils/modulaGalleryPickerQuery';
 /**
  * WordPress dependencies
@@ -21,13 +26,11 @@ export const ModulaEdit = (props) => {
 	const { attributes, galleries, setAttributes } = props;
 	const {
 		id,
-		images,
+		images = [],
 		status,
 		settings,
 		jsConfig,
-		galleryId,
-		currentGallery,
-		currentSelectize,
+		currentSelectize = [],
 	} = attributes;
 
 	const [alignmentCheck, setAlignment] = useState(props.attributes.align);
@@ -74,7 +77,6 @@ export const ModulaEdit = (props) => {
 		id = parseInt(id);
 
 		wp.apiFetch({ path: `wp/v2/modula-gallery/${id}` }).then((res) => {
-			setAttributes({ currentGallery: res });
 			setAttributes({
 				currentSelectize: [
 					{
@@ -104,22 +106,21 @@ export const ModulaEdit = (props) => {
 		fetch(`${modulaVars.restURL}wp/v2/modula-gallery/${id}`)
 			.then((res) => res.json())
 			.then((result) => {
-				const settings = result;
+				const previewSettings = getBlockPreviewSettings(
+					result.modulaSettings
+				);
 				setAttributes({ status: 'loading' });
 				jQuery.ajax({
 					type: 'POST',
 					data: {
 						action: 'modula_get_jsconfig',
 						nonce: modulaVars.nonce,
-						settings: settings.modulaSettings,
+						settings: previewSettings,
 					},
 					url: modulaVars.ajaxURL,
 					success: (result) => {
-						const galleryId = Math.floor(Math.random() * 999);
-
 						setAttributes({
-							galleryId,
-							settings: settings.modulaSettings,
+							settings: previewSettings,
 							jsConfig: result,
 							status: 'ready',
 						});
@@ -325,7 +326,10 @@ export const ModulaEdit = (props) => {
 											}
 											isPrimary
 										>
-											{__('Edit Gallery')}
+											{__(
+												'Edit Gallery',
+												'modula-best-grid-gallery'
+											)}
 										</Button>
 									)}
 								</Fragment>
@@ -347,16 +351,19 @@ export const ModulaEdit = (props) => {
 					{...props}
 				/>
 				<div {...blockProps}>
-					<ModulaGallery
-						{...props}
-						settings={settings}
-						jsConfig={jsConfig}
-						modulaRun={modulaRun}
-						modulaCarouselRun={modulaCarouselRun}
-						checkHoverEffect={checkHoverEffect}
-						galleryId={galleryId}
-						galleryElRef={galleryElRef}
-					/>
+					{THUMBNAILS_TYPE === settings.type ? (
+						<ModulaThumbnails images={images} />
+					) : (
+						<ModulaGallery
+							{...props}
+							settings={settings}
+							jsConfig={jsConfig}
+							modulaRun={modulaRun}
+							modulaCarouselRun={modulaCarouselRun}
+							checkHoverEffect={checkHoverEffect}
+							galleryElRef={galleryElRef}
+						/>
+					)}
 				</div>
 			</Fragment>
 		);

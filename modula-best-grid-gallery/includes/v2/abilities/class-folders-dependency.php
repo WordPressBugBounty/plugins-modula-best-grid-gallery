@@ -40,10 +40,12 @@ final class Folders_Dependency {
 		if ( ! self::loaded() ) {
 			return false;
 		}
-		$classes = array( 'Rest\\Status_Controller', 'Rest\\Folders_Controller', 'Rest\\Memberships_Controller', 'Memberships\\Wpdb_Membership_Repository', 'Storage\\Folder_Transfer_State' );
+		// The transfer state is asked through the library's service slots (ticket 16, Q-A): it moves to Pro.
+		$classes = array( 'Rest\\Status_Controller', 'Rest\\Folders_Controller', 'Rest\\Memberships_Controller', 'Memberships\\Wpdb_Membership_Repository', 'Services\\Service_Registry' );
 		$tables  = array( 'folders', 'folder_memberships' );
 		if ( 'collections' === $family ) {
-			$classes = array_merge( $classes, array( 'Rest\\Collections_Controller', 'Rest\\Favorites_Controller', 'Folders\\Folder_Color' ) );
+			// Collections' own code is Pro's (paid-code-to-pro 27); their tables stay in the library's schema.
+			$classes = array_merge( $classes, array( 'Rest\\Favorites_Controller', 'Folders\\Folder_Color' ) );
 			$tables  = array_merge( $tables, array( 'collections', 'collection_labels', 'favorites' ) );
 		} elseif ( 'usage' === $family ) {
 			$classes  = array_merge( $classes, array( 'Usage\\Usage_Service', 'Storage\\Option_Provider_Map_Repository' ) );

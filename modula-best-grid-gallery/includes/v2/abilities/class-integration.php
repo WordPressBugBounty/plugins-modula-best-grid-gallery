@@ -27,7 +27,6 @@ final class Integration {
 		Media::boot();
 		Album_Explanation::boot();
 		Preset_Explanation::boot();
-		Intake_Explanation::boot();
 		Collection_Explanation::boot();
 		Storage_Explanation::boot();
 		Transfer_Explanation::boot();
@@ -39,7 +38,6 @@ final class Integration {
 		Site_Settings::boot();
 		Input_Context::boot();
 		Agent_Access::boot();
-		Site_Explanation::boot();
 		add_action( 'modula_abilities_cleanup', array( Requests::class, 'cleanup' ) );
 		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );

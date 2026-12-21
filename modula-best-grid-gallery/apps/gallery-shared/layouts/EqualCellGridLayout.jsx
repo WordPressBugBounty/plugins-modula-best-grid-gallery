@@ -18,6 +18,7 @@ import {
 import {
 	uniformGridCellAspectRatioFromConfig,
 	uniformGridCellMinHeightPx,
+	uniformGridFixedCellHeightPx,
 } from '../utils/uniformGridTileAspect';
 import { fitGridContainObjectPositionFromConfig } from '../utils/fitGridImageAlign';
 import {
@@ -151,11 +152,7 @@ export default function EqualCellGridLayout({ variant = 'uniform' }) {
 
 	const columnCount = useResponsiveColumns(config);
 	const gapPx = useResponsiveGutter(config);
-	const cellH = clampInt(
-		config?.desktopHeight ?? config?.height ?? 280,
-		40,
-		2000
-	);
+	const cellH = uniformGridFixedCellHeightPx(config);
 	const cellAspectRatio = uniformGridCellAspectRatioFromConfig(config);
 	const cellMinHeightPx =
 		mode === 'fixed'

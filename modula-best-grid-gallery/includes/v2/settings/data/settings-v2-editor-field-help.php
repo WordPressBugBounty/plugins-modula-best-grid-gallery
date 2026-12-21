@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Default under-field help (editorDescription) when settings-v2-document.php omits it.
@@ -36,6 +39,7 @@ return array(
 	'captions.belowImageAlignment'           => 'Horizontal alignment for title and caption when they are shown below the image.',
 	'captions.belowImageSpacing'             => 'Gap in pixels between the image and the text block below it.',
 	'captions.belowImagePadding'             => 'Padding around the title and caption text when they are shown below the image.',
+	'captions.belowImageBackgroundColor'     => 'Fills the frame behind the photo and the text, like a card. Empty is transparent.',
 	'captions.hideGalleryTitle'              => 'Shows the gallery’s own title above or within the gallery block.',
 	'captions.titleColor'                    => 'Color for title text in the overlay.',
 	'captions.mobileCaptionCopy'             => 'When the lightbox shows the image caption, visitors on phones and tablets can copy it with a double-tap.',
@@ -91,6 +95,7 @@ return array(
 	'slider.tabletSlides'                    => 'How many slides are visible at once on tablets.',
 	'pagination.enableInfiniteScroll'        => 'Loads the next page automatically when the visitor scrolls down.',
 	'pagination.enableLoadMore'              => 'Shows a Load more button instead of numbered page links.',
+	'pagination.navigation'                  => 'How visitors reach the next images: numbered page links, a Load more button, or Infinite scroll, which loads them as visitors scroll (only for gallery types that can grow as images load).',
 	'pagination.maxImagesCount'              => 'How many images show on each page on desktop (0 = no limit). Lightbox scope is controlled separately.',
 	'pagination.maxImagesCountMobile'        => 'Optional lower count on phones so pages stay lighter (0 = use the desktop value).',
 	'pagination.paginationPosition'          => 'Where pagination controls appear relative to the gallery.',

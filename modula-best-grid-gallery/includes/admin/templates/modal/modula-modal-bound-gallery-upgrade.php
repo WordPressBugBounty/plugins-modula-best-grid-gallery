@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $settings = array(
 	'classes'     => '',
 	'dismissible' => true,

@@ -24,6 +24,7 @@ import { shouldShowClearTrashForView } from './listingClearTrash';
  *   onApplyPreset?: (items: Object[]) => void|Promise<unknown>,
  *   onConvertToNewEditor?: (items: Object[]) => void|Promise<unknown>,
  *   onSelectionCleared?: () => void,
+ *   folderFiling?: import('./ListingMoveToFolderItems').ListingFolderFiling|null,
  * }} props
  */
 export function ListingToolbar({
@@ -40,6 +41,7 @@ export function ListingToolbar({
 	onApplyPreset,
 	onConvertToNewEditor,
 	onSelectionCleared,
+	folderFiling = null,
 }) {
 	const showClearTrash =
 		shouldShowClearTrashForView(view, statusCounts) &&
@@ -77,6 +79,7 @@ export function ListingToolbar({
 					onApplyPreset={onApplyPreset}
 					onConvertToNewEditor={onConvertToNewEditor}
 					onSelectionCleared={onSelectionCleared}
+					folderFiling={folderFiling}
 				/>
 			) : null}
 			<ListingSortSelect view={view} onChangeView={onChangeView} />

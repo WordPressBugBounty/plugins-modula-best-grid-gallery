@@ -1,8 +1,6 @@
 import { TEMPLATE_DEFINITIONS } from 'gallery-shared/preview';
 import { __ } from '@wordpress/i18n';
 import { SelectMenuControl } from 'editor-shell';
-import { getModulaSettingsEditorConfig } from '../../../config/modulaSettingsEditorConfig';
-import { gateLockHint, resolveProGateLock } from '../../../logic/proGateLock';
 import { TemplateLayoutPreviewIcon } from '../TemplateLayoutPreviewIcon';
 import { ControlHelp } from './ControlHelp';
 
@@ -19,54 +17,25 @@ export function renderTemplateLayoutSelectKind({
 	help,
 }) {
 	const labels = control.optionLabels || {};
-	const gates = control.optionGates || {};
-	const editor = getModulaSettingsEditorConfig();
 	const optionValues = Array.isArray(control.options)
 		? control.options.map(String).filter(Boolean)
 		: [];
 
-	const liteOptions = [];
-	const proOptions = [];
-
-	for (const slug of optionValues) {
-		const def = TEMPLATE_DEFINITIONS[slug];
-		const raw = labels[slug] ?? labels[String(slug)];
-		const label =
-			typeof raw === 'string' && raw !== '' ? raw : (def?.label ?? slug);
-		const gate = gates[slug];
-		const { allowed, reason } = resolveProGateLock(gate, editor);
-		const locked = Boolean(gate) && !allowed;
-		const hint = locked && reason ? gateLockHint(reason) : '';
-		const opt = {
+	const options = optionValues.map((slug) => {
+		const raw = labels[slug];
+		return {
 			value: slug,
-			label,
+			label:
+				typeof raw === 'string' && raw !== ''
+					? raw
+					: (TEMPLATE_DEFINITIONS[slug]?.label ?? slug),
 			icon: <TemplateLayoutPreviewIcon slug={slug} />,
-			disabled: locked,
-			badge: hint || undefined,
 		};
-		if (def?.tier === 'pro') {
-			proOptions.push(opt);
-		} else {
-			liteOptions.push(opt);
-		}
-	}
+	});
 
+	// One group without a label: the menu lists the layouts as plain items.
 	/** @type {import('editor-shell/fields/SelectMenuControl').SelectMenuGroup[]} */
-	const groups = [];
-	if (liteOptions.length) {
-		groups.push({
-			id: 'lite',
-			label: __('Free layouts', 'modula-best-grid-gallery'),
-			options: liteOptions,
-		});
-	}
-	if (proOptions.length) {
-		groups.push({
-			id: 'pro',
-			label: __('Pro layouts', 'modula-best-grid-gallery'),
-			options: proOptions,
-		});
-	}
+	const groups = [{ id: 'layouts', options }];
 
 	return (
 		<>

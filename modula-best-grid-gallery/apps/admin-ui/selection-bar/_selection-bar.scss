@@ -1,0 +1,28 @@
+// The bar over a grid while items are selected (artboard 22).
+.modula-admin-selection-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	min-height: 56px;
+	padding: 8px 12px;
+	border: 1px solid var(--modula-admin-border);
+	border-radius: var(--modula-admin-radius-md);
+	background: var(--modula-admin-surface);
+	color: var(--modula-admin-ink);
+}
+
+.modula-admin-selection-bar__count {
+	font-size: var(--modula-admin-text-control);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.modula-admin-selection-bar__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-left: auto;
+}

@@ -266,17 +266,21 @@ class Gallery_Post {
 	 * @param string $title Post title.
 	 */
 	private static function is_placeholder_gallery_title( $title ) {
-		$title = trim( (string) $title );
-		if ( '' === $title ) {
-			return true;
-		}
+		return '' === trim( (string) $title ) || self::is_core_auto_draft_title( $title );
+	}
 
-		$auto_draft = __( 'Auto Draft', 'default' );
-		if ( $auto_draft === $title ) {
-			return true;
-		}
-
-		return false;
+	/**
+	 * Whether a title is the one WordPress gives a new auto-draft, "Auto Draft" in the site language.
+	 *
+	 * Post status alone is not enough: a gallery saved before its title was replaced keeps
+	 * that title after it leaves `auto-draft`. The string is core's, so its translation is read
+	 * from core's loaded `default` domain rather than through a gettext call in that domain.
+	 *
+	 * @param mixed $title Post title.
+	 * @return bool
+	 */
+	public static function is_core_auto_draft_title( $title ) {
+		return get_translations_for_domain( 'default' )->translate( 'Auto Draft' ) === trim( (string) $title );
 	}
 
 	/**

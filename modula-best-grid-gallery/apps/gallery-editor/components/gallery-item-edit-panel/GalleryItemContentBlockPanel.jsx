@@ -3,7 +3,7 @@
  * with previous/next, cards) over the block's Content, Spacing & font and
  * Colors.
  */
-import { isTemplateProtectedEmbeddedRow } from 'gallery-shared/preview';
+import { canRemovePreviewItemFromTile } from 'gallery-shared/preview';
 import {
 	useCallback,
 	useEffect,
@@ -29,7 +29,7 @@ import {
 import { snapshotCaptionFromImageMetadataEditor } from '../../utils/galleryItemEditDirtyState';
 import { CONTENT_BLOCK_MODAL_SECTIONS } from '../../constants/contentBlockModalSections';
 import ContentBlockEditSectionContent from '../gallery-item-edit-modal/ContentBlockEditSectionContent';
-import FreeformStackingControls from './FreeformStackingControls';
+import CanvasItemPanelControls from './CanvasItemPanelControls';
 import { removeAfterFlush, useItemEditPager } from './useItemEditPager';
 
 /**
@@ -55,7 +55,8 @@ export default function GalleryItemContentBlockPanel({ storeIndex }) {
 		gallerySettingsForm.state.values?.general?.type ||
 		gallerySettingsForm.state.values?.type ||
 		'';
-	const isTemplateSlot = isTemplateProtectedEmbeddedRow(item, galleryType);
+	// The same rule as the block's tile: a template's own slot has no Remove.
+	const canRemove = canRemovePreviewItemFromTile(item, galleryType);
 
 	const rowKey = useMemo(
 		() => `${storeIndex}-${contentBlockRowStableKey(item)}`,
@@ -159,7 +160,7 @@ export default function GalleryItemContentBlockPanel({ storeIndex }) {
 							{__('Text tile', 'modula-best-grid-gallery')}
 						</span>
 					</div>
-					{isTemplateSlot ? null : (
+					{canRemove ? (
 						<Button
 							className="modula-gallery-item-edit-panel__remove"
 							disabled={!adminActions?.removeItem}
@@ -167,9 +168,9 @@ export default function GalleryItemContentBlockPanel({ storeIndex }) {
 						>
 							{__('Remove', 'modula-best-grid-gallery')}
 						</Button>
-					)}
+					) : null}
 				</ItemEditCard>
-				<FreeformStackingControls storeIndex={storeIndex} />
+				<CanvasItemPanelControls storeIndex={storeIndex} />
 				{CONTENT_BLOCK_MODAL_SECTIONS.map((section) => (
 					<ItemEditCard key={section.name} title={section.title}>
 						<ContentBlockEditSectionContent

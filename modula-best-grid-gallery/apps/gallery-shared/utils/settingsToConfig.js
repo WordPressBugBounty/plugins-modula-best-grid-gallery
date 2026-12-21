@@ -26,14 +26,16 @@ import {
 import {
 	galleryTypeSupportsBelowImageCaptions,
 	galleryTypeSupportsCompactCaptionPopover,
+	resolveBelowImageBackgroundColor,
 } from './captionPlacement';
 import { resolveCompactCaptionMinSize } from './compactCaptionTile';
 import {
-	lightboxSettingsToFancyboxOpts,
+	lightboxSettingsToLightboxOpts,
 	isLightboxToggleOn,
-} from './lightboxSettingsToFancyboxOpts';
+} from './lightboxSettingsToLightboxOpts';
 import { isResponsiveSettingsSupportedForGalleryType } from './galleryLayoutEditorSupport';
 import { resolveCreativeEngine } from './creativeEngine';
+import { resolveTemplateSlug } from '../layouts/template/templateImageSlots';
 import {
 	groupedUiSettingsToConfig,
 	mergeLegacyJsConfigIntoConfig,
@@ -47,7 +49,7 @@ import {
 import { normalizeGalleryAlignment } from './resolveGalleryAlignmentCss';
 import { resolveVideoMaxHeightCss } from './resolveVideoMaxHeightCss';
 import { coerceLightboxClickMode } from './resolveGalleryItemLink';
-import { normalizeBentoTracks } from './bentoLayout';
+import { normalizeBentoTracks } from './bentoTracks';
 
 /**
  * @param {unknown} openOn
@@ -147,7 +149,7 @@ export function isParallaxOverlayOn(raw) {
  * Same semantics as backend grouped schema for type, columns, gutter, etc.
  *
  * @param {Object} settings - Grouped settings { general, layout, lightbox, responsive, social, captions, ... }
- * @param {Object} opts     - Optional { inView?: boolean }
+ * @param {Object} opts     - Optional { inView?: boolean, hoverPresets?: Object } (hoverPresets: the hover presets Pro registered, `metadata.hoverPresets`)
  * @return {Object} Config object (type, columns, gutter, grid_type, rowHeight, lightbox, ...)
  */
 export function settingsToConfig(settings, opts = {}) {
@@ -451,10 +453,12 @@ export function settingsToConfig(settings, opts = {}) {
 		lightbox_devices: resolveLightboxDevices(lightbox.openOn),
 		doubleClick: isLightboxToggleOn(lightbox.doubleClick) ? 1 : 0,
 		mobileDoubleClick: isLightboxToggleOn(lightbox.doubleClick) ? 1 : 0,
-		lightboxOpts: lightboxSettingsToFancyboxOpts(settings, {
+		lightboxOpts: lightboxSettingsToLightboxOpts(settings, {
 			galleryId: opts.galleryId,
 			galleryComments: opts.galleryComments,
-			zoomExtensionActive: opts.zoomExtensionActive,
+			// The legacy options are not merged, but their texts are the
+			// server's translations (the PHP lightbox l10n map).
+			l10n: opts.legacyJsConfig?.lightboxOpts?.l10n,
 		}),
 		enableSocial: !!social.enableSocial,
 		enableTwitter: !!social.enableTwitter,
@@ -526,6 +530,8 @@ export function settingsToConfig(settings, opts = {}) {
 			48,
 			Math.max(0, parseInt(captions.belowImagePadding ?? 0, 10) || 0)
 		),
+		/** Captions → Background behind the under-image card; '' is transparent. */
+		belowImageBackgroundColor: resolveBelowImageBackgroundColor(captions),
 		lazyLoad: lazyLoadFlag,
 		randomFactor: parseInt(general.randomFactor ?? 50, 10) / 100,
 		/** Creative gallery tile engine: `packery` (fixed-height, default) or `mosaic`. */
@@ -536,7 +542,7 @@ export function settingsToConfig(settings, opts = {}) {
 		widenOnHover: playsLayoutMotion(settings, 'widen'),
 		movePrints: playsLayoutMotion(settings, 'movePrints'),
 		/** Motion → Hover: Social strip shows its icons inline, even when socialDesktopCollapsed folds them. */
-		inlineSocial: showsInlineSocial(settings),
+		inlineSocial: showsInlineSocial(settings, opts.hoverPresets),
 		email_subject: social.emailSubject || '',
 		email_message: social.emailMessage || '',
 		rowHeight: (() => {
@@ -563,7 +569,7 @@ export function settingsToConfig(settings, opts = {}) {
 				: '',
 		parallaxMotionPreset,
 		sliderCarousel,
-		/** Fancyapps Carousel options for story layout */
+		/** Carousel options for story layout */
 		storyCarousel,
 		/** Showcase portfolio strip options (v2 `settings.showcase`) */
 		showcase:
@@ -638,20 +644,9 @@ export function settingsToConfig(settings, opts = {}) {
 		template:
 			type === 'template'
 				? {
-						templateLayout: [
-							'split-stack',
-							'asymmetric-trio',
-							'offset-duo',
-							'minimal-feature',
-							'editorial-hero',
-							'magazine-spread',
-							'lookbook-ladder',
-							'corner-collage',
-							'portfolio-statement',
-							'editorial-cluster',
-						].includes(String(template.templateLayout || '').trim())
-							? String(template.templateLayout).trim()
-							: 'split-stack',
+						templateLayout: resolveTemplateSlug(
+							template.templateLayout
+						),
 					}
 				: undefined,
 		/** Story-only options (e.g. iframe advance); v2 `settings.story` */
@@ -735,7 +730,7 @@ export function settingsToConfig(settings, opts = {}) {
 							video.autoplayThumbnail === 1 ||
 							video.autoplayThumbnail === '1',
 					},
-		/** Fancyapps Thumbs plugin: slider + syncing (see sliderSettingsToCarousel) */
+		/** Thumbnail strip: slider + syncing (see sliderSettingsToCarousel) */
 		sliderThumbsEnabled:
 			type === 'slider' && sliderCarousel
 				? !!sliderCarousel.useThumbsPlugin

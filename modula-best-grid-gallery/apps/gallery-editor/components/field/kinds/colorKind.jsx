@@ -23,6 +23,7 @@ export function renderColorKind({
 				disabled={disabled}
 				acceptAlpha={Boolean(control?.acceptAlpha)}
 				clearable={Boolean(control?.clearable)}
+				clearLabel={control?.clearLabel || undefined}
 			/>
 			<ControlHelp help={help} controlId={controlId} />
 		</div>

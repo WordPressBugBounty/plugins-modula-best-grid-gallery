@@ -29,6 +29,7 @@ import { resolveEmbeddedCarouselSlideLayout } from '../utils/embeddedCarouselSli
 import { useEmbeddedContentMount } from '../hooks/useEmbeddedContentMount';
 import { isCaptionBelowImage } from '../utils/captionPlacement';
 import { uniformGridCellAspectRatioFromConfig } from '../utils/uniformGridTileAspect';
+import { classes } from '../lightbox/lightboxDomNames';
 
 /**
  * @param {Object} props
@@ -229,7 +230,8 @@ function EmbeddedGalleryItem({ itemData, config, style = null, catalogIndex }) {
 			className={[
 				'modula-item',
 				'modula-item--embedded',
-				isCarouselSlide ? 'f-carousel__slide' : '',
+				// Both slide classes, as prepareItemData gives image items.
+				isCarouselSlide ? classes('carouselSlide') : '',
 				kind
 					? `modula-item--embedded-${String(kind).replace(/_/g, '-')}`
 					: '',
@@ -274,7 +276,7 @@ function EmbeddedGalleryItem({ itemData, config, style = null, catalogIndex }) {
 					position: contentUsesFlowLayout ? 'relative' : 'absolute',
 					...(contentUsesFlowLayout ? {} : { inset: 0 }),
 					zIndex: 2,
-					/* AdaptiveHeight viewport uses this node's height (slide lastElementChild). */
+					/* AdaptiveHeight viewport uses this node's height (the slide's in-flow child). */
 					...(sliderAdaptiveHeight
 						? { minHeight: 'clamp(5.5rem, 16vw, 11rem)' }
 						: {}),

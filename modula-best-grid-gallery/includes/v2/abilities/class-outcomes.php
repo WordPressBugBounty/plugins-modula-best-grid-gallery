@@ -22,9 +22,14 @@ final class Outcomes {
 		}
 	}
 
+	/**
+	 * Whether the actor may recover the record now. An accepted protocol 2 operation's own
+	 * can_recover decides ahead of the authorizer its Lite stub family registered; Requests asks it.
+	 */
 	public static function authorize( array $record ): bool {
-		$operation = $record['operation'] ?? '';
-		if ( isset( self::$authorizers[ $operation ] ) ) {
+		$operation   = $record['operation'] ?? '';
+		$contributed = null !== Providers::recovery( $operation )['can_recover'];
+		if ( ! $contributed && isset( self::$authorizers[ $operation ] ) ) {
 			return (bool) call_user_func( self::$authorizers[ $operation ], $record );
 		}
 		return Requests::can_recover_record( $record );

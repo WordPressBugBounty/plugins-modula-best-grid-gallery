@@ -5,6 +5,7 @@
  * drop the draft. The editor owns the draft (`useReorderDraft`), the copy
  * and the save.
  */
+import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Dialog } from 'admin-ui';
 import {
@@ -17,6 +18,10 @@ import {
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import AdminUiScope from '../appearance/AdminUiScope';
 import CanvasReorderTile from './CanvasReorderTile';
+import {
+	createReorderAnnouncements,
+	reorderScreenReaderInstructions,
+} from './reorderAnnouncements';
 import '../styles/_reorder-dialog.scss';
 
 /**
@@ -44,6 +49,14 @@ export default function CanvasReorderDialog({
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
 	);
+	// Read by a screen reader by tile label and place, never by draft key.
+	const accessibility = useMemo(
+		() => ({
+			announcements: createReorderAnnouncements(items),
+			screenReaderInstructions: reorderScreenReaderInstructions(),
+		}),
+		[items]
+	);
 
 	// The dialog closes as the save starts; the write finishes behind it, so
 	// a failure shows in the save status and the Sort popover.
@@ -67,6 +80,7 @@ export default function CanvasReorderDialog({
 						<DndContext
 							sensors={sensors}
 							collisionDetection={closestCenter}
+							accessibility={accessibility}
 							onDragEnd={onDragEnd}
 						>
 							<SortableContext

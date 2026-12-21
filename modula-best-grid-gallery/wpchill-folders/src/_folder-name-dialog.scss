@@ -1,0 +1,36 @@
+// Folder name dialog (create and rename): body of the small admin-ui Dialog.
+.wpchill-folders-name-dialog {
+	width: min(440px, calc(100vw - 64px));
+}
+
+.wpchill-folders-name-dialog__body {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 0 32px 24px;
+}
+
+.wpchill-folders-name-dialog__field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.wpchill-folders-name-dialog__label {
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-control);
+	font-weight: 500;
+}
+
+.wpchill-folders-name-dialog__help {
+	margin: 0;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+	line-height: 1.4;
+}
+
+.wpchill-folders-name-dialog__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}

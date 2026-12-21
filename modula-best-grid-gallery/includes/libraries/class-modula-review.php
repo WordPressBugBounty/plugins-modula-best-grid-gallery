@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 class Modula_Review {
 
@@ -138,7 +141,7 @@ class Modula_Review {
 			function handleButtonClick( element ) {
 				var data = {
 					action: 'epsilon_modula_review',
-					security: '<?php echo $ajax_nonce; ?>',
+					security: '<?php echo esc_js( $ajax_nonce ); ?>',
 					check: element.url ? 'epsilon-rate' : element.id
 				};
 	

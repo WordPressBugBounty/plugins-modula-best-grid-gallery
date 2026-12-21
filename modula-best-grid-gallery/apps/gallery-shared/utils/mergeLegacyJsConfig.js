@@ -3,7 +3,6 @@
  *
  * @package
  */
-import { licensingTruthy } from './licensing';
 import { isThemeInheritControlsOn } from './themeInheritControls';
 
 /**
@@ -59,64 +58,11 @@ export function mergeLegacyJsConfigIntoConfig(config, legacy) {
 	if (out.lightbox_devices === undefined && legacy.lightbox_devices) {
 		out.lightbox_devices = legacy.lightbox_devices;
 	}
-
-	const legacyLightboxOpts =
-		legacy.lightboxOpts && typeof legacy.lightboxOpts === 'object'
-			? legacy.lightboxOpts
-			: null;
-	if (legacyLightboxOpts) {
-		const nextLightboxOpts = {
-			...(out.lightboxOpts && typeof out.lightboxOpts === 'object'
-				? out.lightboxOpts
-				: {}),
-		};
-		/*
-		 * Do not deep-merge legacy Carousel — PHP slideshow BC may force
-		 * `Carousel.infinite = true`. Loop slides is owned by React opts.
-		 */
-		if (
-			legacyLightboxOpts.mzoom &&
-			typeof legacyLightboxOpts.mzoom === 'object'
-		) {
-			nextLightboxOpts.mzoom = {
-				...(nextLightboxOpts.mzoom &&
-				typeof nextLightboxOpts.mzoom === 'object'
-					? nextLightboxOpts.mzoom
-					: {}),
-				...legacyLightboxOpts.mzoom,
-			};
-		}
-		const legacyElevateTpl =
-			legacyLightboxOpts.Toolbar?.items?.elevateZoom?.tpl;
-		if (typeof legacyElevateTpl === 'string' && legacyElevateTpl !== '') {
-			const carousel = {
-				...(nextLightboxOpts.Carousel &&
-				typeof nextLightboxOpts.Carousel === 'object'
-					? nextLightboxOpts.Carousel
-					: {}),
-			};
-			const toolbar = {
-				...(carousel.Toolbar && typeof carousel.Toolbar === 'object'
-					? carousel.Toolbar
-					: {}),
-			};
-			toolbar.items = {
-				...(toolbar.items && typeof toolbar.items === 'object'
-					? toolbar.items
-					: {}),
-				elevateZoom: {
-					...(toolbar.items?.elevateZoom &&
-					typeof toolbar.items.elevateZoom === 'object'
-						? toolbar.items.elevateZoom
-						: {}),
-					tpl: legacyElevateTpl,
-				},
-			};
-			carousel.Toolbar = toolbar;
-			nextLightboxOpts.Carousel = carousel;
-		}
-		out.lightboxOpts = nextLightboxOpts;
-	}
+	/*
+	 * Legacy `lightboxOpts` are not merged: Loop slides is owned by React opts
+	 * (PHP slideshow BC may force `Carousel.infinite = true`), and zoom (legacy
+	 * `mzoom`, the elevateZoom toolbar item) is Pro's module (ADR 0062).
+	 */
 
 	return out;
 }
@@ -141,11 +87,6 @@ export function groupedUiSettingsToConfig(settings) {
 	const pagination = settings?.pagination || {};
 	const loading = settings?.loadingEffects || {};
 	const deeplink = settings?.deeplink || {};
-	const download = settings?.download || {};
-	const zoom = settings?.zoom || {};
-	const protection = settings?.protection || {};
-	const licensing = settings?.licensing || {};
-	const exif = settings?.exif || {};
 	const comments = settings?.comments || {};
 
 	const filterLinkColor =
@@ -208,20 +149,6 @@ export function groupedUiSettingsToConfig(settings) {
 			: 0,
 		modulaDeeplink: !!deeplink.modulaDeeplink,
 		customLinkName: deeplink.customLinkName || '',
-		enableDownload: !!download.enableDownload,
-		enableZoom: !!zoom.enableZoom,
-		zoomOnHover: !!zoom.zoomOnHover,
-		protectionEnabled: !!protection.protection,
-		blurProtection: !!protection.blurProtection,
-		imageLicensing:
-			typeof licensing.imageLicensing === 'string'
-				? licensing.imageLicensing
-				: 'none',
-		displayWithDescription: licensingTruthy(
-			licensing.displayWithDescription
-		),
-		showOnLightbox: licensingTruthy(licensing.showOnLightbox),
-		enableExif: !!exif.enableExif,
 		enableComments: !!comments.toggleComments,
 		commentsStartCollapsed: !!comments.startCollapsed,
 	};

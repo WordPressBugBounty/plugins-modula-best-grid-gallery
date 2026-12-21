@@ -1,8 +1,8 @@
-/** Shortcode tiles expose Freeform stacking through the existing item sidebar. */
+/** Shortcode tiles expose their type's item controls (Freeform stacking) through the existing item sidebar. */
 import { __ } from '@wordpress/i18n';
 import { ItemEditPanelHeader } from 'editor-shell';
 import { useGalleryItemEditSidebar } from '../../context/GalleryItemEditSidebarContext';
-import FreeformStackingControls from './FreeformStackingControls';
+import CanvasItemPanelControls from './CanvasItemPanelControls';
 
 export default function GalleryItemShortcodePanel({ storeIndex }) {
 	const { back } = useGalleryItemEditSidebar();
@@ -13,7 +13,7 @@ export default function GalleryItemShortcodePanel({ storeIndex }) {
 				onBack={back}
 			/>
 			<div className="modula-settings-panel__scroll modula-gallery-item-edit-panel__scroll">
-				<FreeformStackingControls storeIndex={storeIndex} />
+				<CanvasItemPanelControls storeIndex={storeIndex} />
 			</div>
 		</div>
 	);

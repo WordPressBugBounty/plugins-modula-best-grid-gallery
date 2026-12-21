@@ -461,11 +461,11 @@ class Beta_Gallery_Admin {
 			return;
 		}
 
-		$nonce_action = self::CREATE_CHOICE_NONCE_ACTIONS[ $type ];
-		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), $nonce_action ) ) {
+		if ( ! self::is_create_choice_request( $type ) ) {
 			return;
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified by is_create_choice_request() above.
 		$choice = isset( $_GET[ self::QUERY_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ self::QUERY_ARG ] ) ) : '';
 		if ( 'beta' !== $choice ) {
 			return;
@@ -492,8 +492,24 @@ class Beta_Gallery_Admin {
 		\Modula\V2\Beta_Settings::mark_as_beta_gallery( $post_id );
 		\Modula\V2\Meta_Sync::apply_new_beta_gallery_create_defaults( $post_id );
 
-		$raw_preset = isset( $_GET[ self::PRESET_QUERY_ARG ] ) ? wp_unslash( $_GET[ self::PRESET_QUERY_ARG ] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- normalize_preset_choice() whitelists the value.
+		$raw_preset = isset( $_GET[ self::PRESET_QUERY_ARG ] ) ? wp_unslash( $_GET[ self::PRESET_QUERY_ARG ] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- normalize_preset_choice() whitelists the value; nonce verified by is_create_choice_request().
 		self::fire_new_beta_gallery_created( $post_id, self::normalize_preset_choice( $raw_preset ) );
+	}
+
+	/**
+	 * Whether this request carries a valid create-choice nonce for the post
+	 * type: the listing's New gallery / New album URL. Other create args
+	 * (the gallery folder) are read only on such a request.
+	 *
+	 * @param string $post_type Post type being created.
+	 * @return bool
+	 */
+	public static function is_create_choice_request( $post_type ) {
+		$nonce_actions = self::CREATE_CHOICE_NONCE_ACTIONS;
+		if ( ! isset( $nonce_actions[ $post_type ], $_GET['_wpnonce'] ) ) {
+			return false;
+		}
+		return false !== wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), $nonce_actions[ $post_type ] );
 	}
 
 	/**

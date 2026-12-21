@@ -1,0 +1,7 @@
+// admin-ui token values that styles outside the admin-ui root also read.
+// Variables only: this file emits no CSS, so other bundles can `@use` it
+// without a copy of the token rules. `_tokens.scss` reads them.
+
+// The light sunken surface. The gallery editor's canvas stage is this cream in
+// the Light appearance (`editor-shell/styles/_appearance-vars.scss`).
+$surface-sunken: #f6f5f2;

@@ -1,0 +1,40 @@
+// The kind of a thing before its title (artboard 22 header): tracked caps in
+// a squared box.
+.modula-admin-tag {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	box-sizing: border-box;
+	height: 24px;
+	padding: 0 9px;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	font-size: var(--modula-admin-text-pill);
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	line-height: 1;
+	text-transform: uppercase;
+	white-space: nowrap;
+
+	&.is-outline {
+		border-color: var(--modula-admin-ink-disabled);
+		background: var(--modula-admin-surface);
+		color: var(--modula-admin-ink-secondary);
+	}
+
+	&.is-subtle {
+		background: var(--modula-admin-tree-current);
+		color: var(--modula-admin-ink);
+	}
+
+	&.is-solid {
+		background: var(--modula-admin-ink);
+		color: var(--modula-admin-ink-inverse);
+	}
+
+	&.is-strong {
+		border: 1.5px solid var(--modula-admin-ink);
+		background: var(--modula-admin-surface);
+		color: var(--modula-admin-ink);
+	}
+}

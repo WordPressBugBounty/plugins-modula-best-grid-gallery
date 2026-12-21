@@ -35,12 +35,17 @@ function cycleTab(event) {
 }
 
 /**
- * Starts on Close, as in the canvas.
+ * Starts on the control the body marks (a name field), else on Close, as in
+ * the canvas.
  *
  * @param {HTMLDialogElement} dialog
  */
-function focusClose(dialog) {
-	dialog.querySelector('[data-dialog="close"]').focus();
+function focusInitial(dialog) {
+	(
+		dialog.querySelector(
+			'.modula-admin-dialog__body [data-autofocus="true"]:not(:disabled)'
+		) ?? dialog.querySelector('[data-dialog="close"]')
+	).focus();
 }
 
 /**
@@ -49,7 +54,8 @@ function focusClose(dialog) {
  * which fills the rest and decides what scrolls. It is a native modal
  * `<dialog>`; the body renders only while it is open. The page behind
  * it is inert and Tab cycles through the dialog's visible controls, so
- * focus stays inside. Focus starts on Close; Escape and Close call `onClose`,
+ * focus stays inside. Focus starts on the body's `[data-autofocus="true"]`
+ * control when it has one, else on Close; Escape and Close call `onClose`,
  * and the dialog closes only when the caller sets `open` to false; focus
  * then returns to where it was when the dialog opened (the button that
  * opened it).
@@ -89,7 +95,7 @@ export function Dialog({
 	const { dialogRef, onClose: onNativeClose } = useModalDialog(
 		open,
 		onClose,
-		focusClose
+		focusInitial
 	);
 	const titleId = `modula-admin-dialog-title-${useId()}`;
 

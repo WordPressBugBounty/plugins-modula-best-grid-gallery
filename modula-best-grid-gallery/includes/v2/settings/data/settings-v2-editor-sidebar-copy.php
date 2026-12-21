@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Takeover sidebar V2 copy — single source of truth for nav helpers, panel intros, and hub/drill help.
  *

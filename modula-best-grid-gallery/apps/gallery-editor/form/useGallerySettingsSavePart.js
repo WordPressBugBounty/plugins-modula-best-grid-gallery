@@ -6,7 +6,11 @@
  */
 import { useCallback, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { useEditorSavePart, useEditorSavedStateSync } from 'editor-shell';
+import {
+	useEditorSaveHeaders,
+	useEditorSavePart,
+	useEditorSavedStateSync,
+} from 'editor-shell';
 import { GALLERY_SAVE_PARTS } from '../constants/gallerySaveParts';
 import {
 	groupedSettingsFields,
@@ -48,14 +52,17 @@ export function useGallerySettingsSavePart({
 	subscribeStoredWrites,
 }) {
 	const syncSavedState = useEditorSavedStateSync();
+	const saveHeaders = useEditorSaveHeaders();
 	const hasUnsavedChanges = useCallback(
 		() => Object.keys(getPendingSettingsPatch()).length > 0,
 		[getPendingSettingsPatch]
 	);
-	// The settings PATCH does not run through the write queue: report its marker here.
+	// The settings PATCH does not run through the write queue: it sends the
+	// marker it is based on (refused when the gallery changed elsewhere) and
+	// reports the one it returned here.
 	const save = useCallback(async () => {
-		syncSavedState(await saveSettings());
-	}, [saveSettings, syncSavedState]);
+		syncSavedState(await saveSettings({ headers: saveHeaders() }));
+	}, [saveSettings, saveHeaders, syncSavedState]);
 
 	const restoreRecoverySnapshot = useCallback(
 		(snapshot) => {

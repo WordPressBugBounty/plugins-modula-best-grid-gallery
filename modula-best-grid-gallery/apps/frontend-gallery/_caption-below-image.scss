@@ -146,6 +146,8 @@
 .modula .modula-items .modula-item.modula-caption-below-image .modula-item-below-caption {
 	flex: 0 0 auto;
 	width: 100%;
+	/* "Padding around text" (and the rounded corners' clearance) stays inside the tile. */
+	box-sizing: border-box;
 	padding: 0;
 	color: #1e1e1e;
 }

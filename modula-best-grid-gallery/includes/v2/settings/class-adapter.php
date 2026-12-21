@@ -389,6 +389,11 @@ class Adapter {
 
 	/**
 	 * Numbered pagination vs infinite scroll vs load-more are mutually exclusive sub-modes.
+	 * Settings with both flags on keep what the visitor gets from them: Infinite scroll
+	 * where the type can append items, otherwise Load more. Same rule as the visitor
+	 * (`paginationNavigationFromSettings()` in gallery-shared, Pro's
+	 * `Pagination_Feature::mode()`), so a save does not change the visitor's mode.
+	 * With Pagination off the pair is resolved the same way, so no save stores both.
 	 *
 	 * @param array<string, array<string, mixed>> $grouped Grouped settings (by ref).
 	 */
@@ -396,15 +401,38 @@ class Adapter {
 		if ( ! isset( $grouped['pagination'] ) || ! is_array( $grouped['pagination'] ) ) {
 			return;
 		}
-		$pg = &$grouped['pagination'];
-		if ( empty( $pg['enablePagination'] ) ) {
-			return;
-		}
+		$pg        = &$grouped['pagination'];
 		$infinite  = ! empty( $pg['enableInfiniteScroll'] );
 		$load_more = ! empty( $pg['enableLoadMore'] );
-		if ( $infinite && $load_more ) {
-			$pg['enableInfiniteScroll'] = false;
+		if ( ! $infinite || ! $load_more ) {
+			return;
 		}
+		if ( self::pagination_type_can_append( $grouped ) ) {
+			$pg['enableLoadMore'] = false;
+			return;
+		}
+		$pg['enableInfiniteScroll'] = false;
+	}
+
+	/**
+	 * Whether the gallery type can grow with appended items (Infinite scroll). Only
+	 * fixed-height packery layouts cannot: Creative on Classic tiles and Polaroid with
+	 * Uniform size off. Mirrors `isInfiniteScrollSupportedForGalleryType()` in
+	 * gallery-shared.
+	 *
+	 * @param array<string, array<string, mixed>> $grouped Grouped settings.
+	 * @return bool
+	 */
+	private static function pagination_type_can_append( array $grouped ) {
+		$type = $grouped['general']['type'] ?? '';
+		if ( 'creative-gallery' === $type ) {
+			return 'mosaic' === ( $grouped['general']['creativeEngine'] ?? null );
+		}
+		if ( 'polaroid' === $type ) {
+			// Uniform size defaults on.
+			return ! in_array( $grouped['polaroid']['uniformSize'] ?? true, array( false, 0, '0' ), true );
+		}
+		return true;
 	}
 
 	/**
@@ -468,7 +496,8 @@ class Adapter {
 			return 'under';
 		}
 		if ( self::TERRY_EFFECT === $slug ) {
-			return self::CORNER_FRAME_FAMILY;
+			// Corner frame is a premium preset (ticket 38): without its row Terry imports as it did before it.
+			return self::terry_plays_corner_frame() ? self::CORNER_FRAME_FAMILY : 'title-only';
 		}
 		if ( 'greyscale' === $slug || false !== strpos( $slug, 'greyscale' ) ) {
 			return 'grayscale';
@@ -787,6 +816,14 @@ class Adapter {
 	 */
 	public static function hover_builder_from_terry_before_corner_frame() {
 		return self::hover_builder_for_family_and_slug( 'title-only', self::TERRY_EFFECT );
+	}
+
+	/**
+	 * Whether the catalog has the Corner frame preset a classic Terry gallery
+	 * plays: Modula Pro registers it (a premium preset since ticket 38).
+	 */
+	public static function terry_plays_corner_frame(): bool {
+		return isset( Animation_Catalog::presets( 'hover' )[ self::TERRY_HOVER_PRESET ] );
 	}
 
 	/**

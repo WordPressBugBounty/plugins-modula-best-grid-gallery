@@ -1,6 +1,6 @@
 /**
  * Takeover layout: top bar, then sidebar beside the canvas column (toolbar,
- * then the dark stage with an optional auxiliary panel, the artboard and the
+ * then the stage with an optional auxiliary panel, the artboard and the
  * floating device pill).
  *
  * The sidebar, the toolbar and the pill each sit in an admin-ui scope; the

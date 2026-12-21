@@ -19,6 +19,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, Notice } from 'admin-ui';
 import { useTakeoverSaveStatus } from '../save-status/TakeoverSaveStatusContext';
 import { readRestSavedState } from '../save-status/restPostStatus';
+import { savedStateRequestHeaders } from '../save-status/savedStateConflict';
 import { createRecoveryCopyController } from './recoveryCopyController';
 
 /**
@@ -33,11 +34,17 @@ const EditorRecoveryContext = createContext(null);
 
 /**
  * @param {Object}                    props
- * @param {Object}                    props.session  The editor save session.
- * @param {EditorRecoveryOptions}     props.recovery Read once, on mount.
+ * @param {Object}                    props.session      The editor save session.
+ * @param {EditorRecoveryOptions}     props.recovery     Read once, on mount.
+ * @param {boolean}                   props.isDiscarding The author chose to drop the unsaved changes (Reload without saving): the copy goes too.
  * @param {import('react').ReactNode} props.children
  */
-export function EditorRecoveryCopyProvider({ session, recovery, children }) {
+export function EditorRecoveryCopyProvider({
+	session,
+	recovery,
+	isDiscarding,
+	children,
+}) {
 	const [controller] = useState(() =>
 		createRecoveryCopyController({
 			session,
@@ -63,6 +70,12 @@ export function EditorRecoveryCopyProvider({ session, recovery, children }) {
 			}),
 		[controller, subscribeWriteResults]
 	);
+
+	useEffect(() => {
+		if (isDiscarding) {
+			controller.forget();
+		}
+	}, [controller, isDiscarding]);
 
 	// A change still waiting for its quiet time is kept when the tab goes away.
 	useEffect(() => {
@@ -94,6 +107,24 @@ export function useEditorSavedStateSync() {
 				controller.adoptSavedState(marker);
 			}
 		},
+		[controller]
+	);
+}
+
+/**
+ * For an editor save write: the headers that make the server refuse it,
+ * storing nothing, when the document changed since the editor loaded it or
+ * last saved it (ADR 0059). Call the returned function when the request is
+ * sent, so each write of a save sends the marker the previous one returned.
+ * Without a recovery copy, or for a never-saved document, it returns no
+ * header and the write goes through as before.
+ *
+ * @return {() => Record<string, string>} Request headers.
+ */
+export function useEditorSaveHeaders() {
+	const controller = useContext(EditorRecoveryContext);
+	return useCallback(
+		() => savedStateRequestHeaders(controller?.getSavedState()),
 		[controller]
 	);
 }

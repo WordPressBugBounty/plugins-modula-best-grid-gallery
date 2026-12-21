@@ -10,40 +10,20 @@ final class Intake {
 	/** Outcome results every intake operation sets, server import included; Contract::outcome() adds the target gallery. */
 	public const RESULTS = array( 'intake' );
 
-	/** @return array<int,string> */
-	public static function premium(): array {
-		return array_keys( self::executor_methods() );
-	}
-
 	/**
-	 * Signature contract for the Pro intake executor. Lite checks it without constructing Pro.
+	 * ZIP and server-folder intake, which were Pro operations until
+	 * paid-code-to-pro 07 and are Lite's own now (`Intake_Executor`).
 	 *
-	 * @return array<string,array<string,int>>
+	 * Shim: Pro up to 3.0.25 (its `Intake_Provider::contribute()`) calls it
+	 * while it contributes its own copy of the executors, which
+	 * Providers then rejects as `duplicate_operation`; Pro 3.0.26 contributes
+	 * none on this Lite. Delete once Lite's Compatible Pro floor is past 3.0.25
+	 * (ticket 20's matrix test lists it).
+	 *
+	 * @return array<int,string>
 	 */
-	public static function executor_methods(): array {
-		return array(
-			self::ZIP             => array(
-				'zip'        => 1,
-				'operations' => 0,
-			),
-			Server_Import::BROWSE => array(
-				'browse'     => 1,
-				'operations' => 0,
-			),
-			Server_Import::IMPORT => array(
-				'import'     => 1,
-				'operations' => 0,
-			),
-		);
-	}
-
-	/**
-	 * Inspect the executor signature without constructing a service.
-	 * An executor without its own MAX_EXPANDED still reads the archive limits Lite no longer ships.
-	 */
-	public static function executor_ready( string $name ): bool {
-		$methods = self::executor_methods();
-		return isset( $methods[ $name ] ) && Pro_Dependency::methods( '\Modula_Pro\Abilities\Intake_Executor', $methods[ $name ] ) && defined( '\Modula_Pro\Abilities\Intake_Executor::MAX_EXPANDED' );
+	public static function premium(): array {
+		return array_keys( Intake_Executor::callbacks() );
 	}
 
 	public static function operations(): array {
@@ -51,42 +31,44 @@ final class Intake {
 	}
 
 	public static function boot(): void {
+		// Contributed directly, so these come before any filter contribution:
+		// an older Pro's copy of the import executors is the duplicate.
 		Providers::contribute(
 			array(
 				'provider'   => self::PROVIDER,
 				'protocol'   => Providers::PROTOCOL,
-				'operations' => array(
-					self::UPLOAD => array( 'execute' => array( self::class, 'upload' ) ),
+				'operations' => array_map(
+					static function ( $execute ) {
+						return array( 'execute' => $execute );
+					},
+					self::callbacks()
 				),
 			)
 		);
-		Outcomes::register_recovery( self::UPLOAD, array( self::class, 'can_recover' ) );
+		foreach ( array( self::UPLOAD, self::ZIP, Server_Import::IMPORT ) as $name ) {
+			Outcomes::register_recovery( $name, array( self::class, 'can_recover' ) );
+		}
 	}
 
 	public static function callbacks(): array {
 		return array(
 			self::UPLOAD => array( self::class, 'upload' ),
-		) + Intake_Explanation::callbacks_for( self::premium() );
+		) + Intake_Executor::callbacks();
 	}
 	public static function abilities(): array {
 		$upload = array(
 			'permission' => array( self::class, 'can_upload' ),
 			'available'  => array( self::class, 'can_upload' ),
 		);
-		// requires_pro already reports the editor's Compatible Pro gate before any executor runs.
-		$premium = array(
-			'permission'     => array( self::class, 'can_upload' ),
-			'requires_pro'   => true,
-			'executor_ready' => array( self::class, 'executor_ready' ),
-			'gates'          => array(
+		$zip    = array(
+			'permission' => array( self::class, 'can_upload' ),
+			'gates'      => array(
 				array( self::class, 'can_upload' ),
 			),
 		);
-		$import  = array(
-			'permission'     => array( Server_Import::class, 'can_import' ),
-			'requires_pro'   => true,
-			'executor_ready' => array( self::class, 'executor_ready' ),
-			'gates'          => array(
+		$import = array(
+			'permission' => array( Server_Import::class, 'can_import' ),
+			'gates'      => array(
 				array( Server_Import::class, 'can_import' ),
 				array( self::class, 'can_upload' ),
 			),
@@ -98,7 +80,7 @@ final class Intake {
 				Server_Import::BROWSE => $import,
 				Server_Import::IMPORT => $import + array( 'destructive' => true ),
 				self::UPLOAD          => $upload,
-				self::ZIP             => $premium,
+				self::ZIP             => $zip,
 			)
 		);
 	}
@@ -171,7 +153,7 @@ final class Intake {
 			),
 			self::ZIP    => array(
 				'label'         => 'Import ZIP images',
-				'description'   => $description . ' ZIP: at most 100 entries, 32 MiB expanded and 100:1 ratio per entry. Reject traversal, links, encrypted/invalid/non-image entries and duplicate basenames before importing; ignore directories and macOS metadata. Temporary staging is removed on completion or shutdown. Requires the editor Compatible Pro gate; Lite explains that requirement before staging.',
+				'description'   => $description . ' ZIP: at most 100 entries, 32 MiB expanded and 100:1 ratio per entry. Reject traversal, links, encrypted/invalid/non-image entries and duplicate basenames before importing; ignore directories and macOS metadata. Temporary staging is removed on completion or shutdown.',
 				'input_schema'  => $input,
 				'output_schema' => Contract::outcome( self::ZIP, self::RESULTS ),
 			),

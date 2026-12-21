@@ -31,7 +31,7 @@ class Gallery_Type_Labels {
 		}
 		$labels = Settings_Schema_Document::get_enum_option_labels( 'general', 'type' );
 		if ( isset( $labels[ $type ] ) ) {
-			return __( $labels[ $type ], 'modula-best-grid-gallery' );
+			return Label_Translations::translate( $labels[ $type ] );
 		}
 		return $type;
 	}

@@ -14,8 +14,9 @@ import {
 	triggerAddNewRow,
 } from '../utils/takeoverAddNewMenuModel';
 import {
-	filterAddNewRowsForBoundGallery,
+	applyBoundGalleryAddPolicyToRows,
 	getBoundGallerySummaryFromEditor,
+	resolveBoundGalleryAddPolicy,
 } from '../utils/boundGalleryChromePolicy';
 import { openTakeoverVideoMediaLibrary } from '../utils/openTakeoverVideoMediaLibrary';
 import { useGalleryEditorChanges } from './useGalleryEditorChanges';
@@ -69,7 +70,10 @@ export function useTakeoverPreviewAddNewMenu({
 				? getTakeoverVideoGalleryAddNewMenuDefinition()
 				: getTakeoverAddNewMenuDefinition();
 		}
-		return filterAddNewRowsForBoundGallery(next, boundSummary);
+		return applyBoundGalleryAddPolicyToRows(
+			next,
+			resolveBoundGalleryAddPolicy(boundSummary)
+		);
 	}, [boundSummary, editor, isVideoGallery]);
 
 	const openVideoLibraryPicker = () => {
@@ -124,6 +128,10 @@ export function useTakeoverPreviewAddNewMenu({
 	};
 
 	const handleRowAction = (row) => {
+		// A row the bound gallery's add policy turned off is drawn disabled; it does nothing if reached.
+		if (row.boundAccess && row.boundAccess.state !== 'enabled') {
+			return;
+		}
 		if (editor.takeover && isVideoGallery && row.id === 'library') {
 			openVideoLibraryPicker();
 			return;

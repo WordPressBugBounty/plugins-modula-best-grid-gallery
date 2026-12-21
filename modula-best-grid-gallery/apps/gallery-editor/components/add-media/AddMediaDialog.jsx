@@ -20,8 +20,15 @@ import { useModulaSettingsEditorConfig } from '../../hooks/useModulaSettingsEdit
 import { resolveGalleryAdminPostId } from '../../utils/resolveGalleryAdminPostId';
 import { uploadBrowserImageFilesToMediaLibrary } from '../../api/galleryUploadApi';
 import { getGalleryPreviewReduxStore } from '../../utils/previewReduxStoreRef';
+import { addAttachmentsToGallery } from '../../utils/addAttachmentsToGallery';
 import {
-	addAttachmentsToPreviewCatalog,
+	BOUND_GALLERY_DROP_PATH_ID,
+	getBoundGalleryAddPathAccess,
+	getBoundGallerySummaryFromEditor,
+	resolveBoundGalleryAddPolicy,
+} from '../../utils/boundGalleryChromePolicy';
+import {
+	unavailableFilesMessage,
 	workingTileLayout,
 } from '../../utils/galleryItemRowsCommit';
 import { resolveVideoLinkAvailability } from './addMediaAvailability';
@@ -55,6 +62,15 @@ export default function AddMediaDialog() {
 	);
 	const [error, setError] = useState('');
 	const videoLink = resolveVideoLinkAvailability(config);
+	// The tabs are reachable from one another, so each asks the add policy itself.
+	const addPolicy = resolveBoundGalleryAddPolicy(
+		getBoundGallerySummaryFromEditor(config)
+	);
+	const uploadAccess = getBoundGalleryAddPathAccess(
+		addPolicy,
+		BOUND_GALLERY_DROP_PATH_ID
+	);
+	const libraryAccess = getBoundGalleryAddPathAccess(addPolicy, 'library');
 	// While closed the dialog renders no body, so any tab will do.
 	const tab = openTab ?? 'library';
 
@@ -89,7 +105,8 @@ export default function AddMediaDialog() {
 	/**
 	 * Runs one add; the dialog closes when it succeeds. A failure stays in
 	 * the dialog's notice and the editor's error toast, and the gallery is
-	 * unchanged.
+	 * unchanged. An add the user declined (`false`) leaves the dialog open
+	 * with its selection.
 	 *
 	 * @param {() => Promise<unknown>} task
 	 * @param {string}                 fallbackError
@@ -98,8 +115,10 @@ export default function AddMediaDialog() {
 		setBusy(true);
 		setError('');
 		try {
-			await task();
-			closeAddMedia();
+			const added = await task();
+			if (added !== false) {
+				closeAddMedia();
+			}
 		} catch (err) {
 			const message = errorMessage(err, fallbackError);
 			setError(message);
@@ -112,12 +131,15 @@ export default function AddMediaDialog() {
 
 	/**
 	 * Put attachments in the gallery as an unsaved change (nothing is
-	 * stored until Save).
+	 * stored until Save). A bound gallery takes them on its bind target
+	 * first, and asks before a pick moves files.
 	 *
-	 * @param {number[]}      ids
-	 * @param {'start'|'end'} uploadPosition
+	 * @param {number[]}              ids
+	 * @param {'start'|'end'}         uploadPosition
+	 * @param {{ newFiles: boolean }} options        `newFiles`: the dialog just uploaded them.
+	 * @return {Promise<boolean>} False when the user declined to move files: nothing was added.
 	 */
-	const addToCatalog = (ids, uploadPosition) => {
+	const addToCatalog = async (ids, uploadPosition, { newFiles }) => {
 		const store = getGalleryPreviewReduxStore();
 		if (!store) {
 			throw new Error(
@@ -127,14 +149,27 @@ export default function AddMediaDialog() {
 				)
 			);
 		}
-		return addAttachmentsToPreviewCatalog({
+		let wasCancelled = false;
+		await addAttachmentsToGallery({
+			editor: config,
 			store,
 			galleryId,
 			attachmentIds: ids,
 			position: uploadPosition,
 			layout: workingTileLayout(form.state.values),
 			commitItemsStep: undoRedo.commitItemsStep,
+			onUnavailable: (count) =>
+				toast?.show({
+					message: unavailableFilesMessage(count),
+					tone: 'error',
+				}),
+			newFiles,
+			notify: (notice) => toast?.show(notice),
+			onCancelled: () => {
+				wasCancelled = true;
+			},
 		});
+		return !wasCancelled;
 	};
 
 	const uploadFiles = (uploadPosition, files) =>
@@ -156,14 +191,22 @@ export default function AddMediaDialog() {
 					);
 				}
 				try {
-					await addToCatalog(ids, uploadPosition);
+					await addToCatalog(ids, uploadPosition, {
+						newFiles: true,
+					});
 				} catch (err) {
 					// The files are stored already; only joining the gallery failed.
 					throw new Error(
-						__(
-							'The files are in the Media Library, but could not be added to the gallery.',
-							'modula-best-grid-gallery'
-						),
+						[
+							__(
+								'The files are in the Media Library, but could not be added to the gallery.',
+								'modula-best-grid-gallery'
+							),
+							// A bound gallery says which file its bind target did not take, and why.
+							addPolicy.bound ? errorMessage(err, '') : '',
+						]
+							.filter(Boolean)
+							.join(' '),
 						{ cause: err }
 					);
 				}
@@ -176,7 +219,7 @@ export default function AddMediaDialog() {
 
 	const addFromLibrary = (uploadPosition, ids) =>
 		runAdd(
-			() => addToCatalog(ids, uploadPosition),
+			() => addToCatalog(ids, uploadPosition, { newFiles: false }),
 			__(
 				'Could not add images to the gallery.',
 				'modula-best-grid-gallery'
@@ -235,24 +278,42 @@ export default function AddMediaDialog() {
 								className="modula-add-media__tab"
 								hidden={tab !== 'upload'}
 							>
-								<AddMediaUploadTab
-									busy={busy}
-									progress={uploadProgress}
-									onFiles={(files) =>
-										void uploadFiles(uploadPosition, files)
-									}
-								/>
+								{uploadAccess.state === 'enabled' ? (
+									<AddMediaUploadTab
+										busy={busy}
+										progress={uploadProgress}
+										onFiles={(files) =>
+											void uploadFiles(
+												uploadPosition,
+												files
+											)
+										}
+									/>
+								) : (
+									<Notice tone="warning">
+										{uploadAccess.reason}
+									</Notice>
+								)}
 							</div>
 							<div
 								className="modula-add-media__tab"
 								hidden={tab !== 'library'}
 							>
-								<AddMediaLibraryTab
-									busy={busy}
-									onAdd={(ids) =>
-										void addFromLibrary(uploadPosition, ids)
-									}
-								/>
+								{libraryAccess.state === 'enabled' ? (
+									<AddMediaLibraryTab
+										busy={busy}
+										onAdd={(ids) =>
+											void addFromLibrary(
+												uploadPosition,
+												ids
+											)
+										}
+									/>
+								) : (
+									<Notice tone="warning">
+										{libraryAccess.reason}
+									</Notice>
+								)}
 							</div>
 							<div
 								className="modula-add-media__tab"

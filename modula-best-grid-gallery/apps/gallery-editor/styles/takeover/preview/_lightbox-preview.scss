@@ -12,7 +12,7 @@
 	background: var(--mod-se-preview-bg, #{$mod-takeover-surface-raised});
 }
 
-// Desktop with the lightbox open: the body lets the dark stage show through a
+// Desktop with the lightbox open: the body lets the stage show through a
 // lightbox background with alpha. The empty and gated notices keep the framed
 // body.
 .modula-takeover__preview-wrap:not(.modula-takeover__preview-wrap--tablet):not(.modula-takeover__preview-wrap--mobile) .modula-gallery-takeover__live-preview-body--lightbox-preview:has(.modula-gallery-takeover__lightbox-preview-wrap) {

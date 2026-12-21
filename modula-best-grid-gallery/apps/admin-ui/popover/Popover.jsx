@@ -8,7 +8,12 @@ import {
 	useState,
 } from '@wordpress/element';
 import { placePopover } from './placePopover';
-import { scrollContainersOf, visibleBounds } from './visibleBounds';
+import {
+	declaredFrameEdges,
+	declaredFrameTop,
+	scrollContainersOf,
+	visibleBounds,
+} from './visibleBounds';
 
 // Lets content inside a popover (MenuItem) close it and return focus.
 const PopoverCloseContext = createContext(() => {});
@@ -49,6 +54,33 @@ function placementStyle(placement) {
 		'--modula-admin-popover-room': `${placement.maxHeight}px`,
 		visibility: placement.hidden ? 'hidden' : undefined,
 	};
+}
+
+/**
+ * The frame of a `boundary="window"` panel: the window's foot and sides,
+ * past a short scroll container with other panels under it. Above, it ends
+ * where the host says its fixed chrome ends (`declaredFrameTop`, the Media
+ * Library page's admin bar); else at the container's top, so the panel
+ * never goes under the chrome above it (a sticky page head, a modal's title
+ * bar). A host that is a layer under chrome above and below it declares
+ * itself the frame (`declaredFrameEdges`, the media modal's folders column):
+ * the panel then keeps to its top and foot, and to the window beside.
+ *
+ * @param {import('./placePopover').Box} bounds What the trigger's scroll containers show.
+ * @param {import('./placePopover').Box} view   The window.
+ * @param {Element}                      anchor The trigger's anchor.
+ * @return {import('./placePopover').Box} Frame.
+ */
+function belowAndBeside(bounds, view, anchor) {
+	const host = declaredFrameEdges(anchor);
+	if (host) {
+		return {
+			...view,
+			top: Math.max(view.top, host.top),
+			bottom: Math.min(view.bottom, host.bottom),
+		};
+	}
+	return { ...view, top: declaredFrameTop(anchor) ?? bounds.top };
 }
 
 /**
@@ -98,6 +130,8 @@ export function usePopoverClose() {
  * @param {'dialog'|'menu'}           [props.role]
  * @param {'start'|'end'}             [props.align]       Panel edge lined up with the trigger.
  * @param {'bottom'|'top'}            [props.side]        The side it prefers (above for a trigger at the window's foot).
+ * @param {'scroll'|'window'}         [props.boundary]    Where its room ends: what the trigger's scroll containers show, or, below and beside, the window (a sidebar row menu whose rows scroll above other panels; above, it stops at the containers' top, or higher where the host sets `--modula-admin-popover-top`; inside a host marked `data-modula-popover-frame` it keeps to that host's top and foot). With `window`, a panel that fits neither side slides along the frame over its trigger, and scrolls inside only when taller than the frame. It hides with its trigger either way.
+ * @param {{ x: number, y: number }}  [props.anchorPoint] Opens at this point (window coordinates) instead of at the trigger, e.g. where a right-click landed; focus still returns to the trigger.
  * @param {Function}                  [props.onKeyDown]   Panel key handler (Menu's arrow keys).
  * @param {string}                    [props.className]   Added to the panel.
  * @param {boolean}                   [props.focusOnOpen] Opening moves focus into the panel.
@@ -111,6 +145,8 @@ export function Popover({
 	role = 'dialog',
 	align = 'start',
 	side = 'bottom',
+	boundary = 'scroll',
+	anchorPoint = null,
 	onKeyDown,
 	className = '',
 	focusOnOpen = true,
@@ -123,6 +159,9 @@ export function Popover({
 	// reads the latest callback instead of re-subscribing on each render.
 	const onOpenChangeRef = useRef(onOpenChange);
 	const [placement, setPlacement] = useState(null);
+	// By value: a caller may pass a new object with the same point.
+	const pointX = anchorPoint?.x;
+	const pointY = anchorPoint?.y;
 
 	useEffect(() => {
 		onOpenChangeRef.current = onOpenChange;
@@ -139,16 +178,33 @@ export function Popover({
 		const doc = panel.ownerDocument;
 		const view = doc.defaultView;
 		const containers = scrollContainersOf(anchorRef.current);
+		const anchorBox = () =>
+			undefined === pointX
+				? anchorRef.current.getBoundingClientRect()
+				: { top: pointY, bottom: pointY, left: pointX, right: pointX };
 		const place = () => {
 			const borders = panel.offsetHeight - panel.clientHeight;
+			const bounds = visibleBounds(containers, doc);
+			const toWindow = 'window' === boundary;
 			const next = placePopover(
-				anchorRef.current.getBoundingClientRect(),
+				anchorBox(),
 				{
 					width: panel.offsetWidth,
 					height: panel.scrollHeight + borders,
 				},
-				visibleBounds(containers, doc),
-				{ align, side }
+				bounds,
+				{
+					align,
+					side,
+					frame: toWindow
+						? belowAndBeside(
+								bounds,
+								visibleBounds([], doc),
+								anchorRef.current
+							)
+						: bounds,
+					shift: toWindow,
+				}
 			);
 			setPlacement((current) =>
 				isSamePlacement(current, next) ? current : next
@@ -168,7 +224,7 @@ export function Popover({
 			resizeObserver?.disconnect();
 			setPlacement(null);
 		};
-	}, [open, align, side]);
+	}, [open, align, side, boundary, pointX, pointY]);
 
 	// Focus moves in once the panel is placed: before its first measure it
 	// is hidden, and a hidden element cannot take focus.

@@ -28,6 +28,13 @@ class Settings_Schema_Exporter {
 	public const SETTINGS_EDITOR_GENERATED_RELATIVE = 'apps/gallery-editor/generated';
 
 	/**
+	 * Control kinds that list enum options and take their labels from `enumOptionLabels`.
+	 *
+	 * @var string[]
+	 */
+	private const ENUM_LABELED_CONTROL_KINDS = array( 'select', 'segmentedEnum', 'licenseImageSelect', 'positionGrid', 'watermarkApplyScope', 'paginationNavigation' );
+
+	/**
 	 * Relative path to the animation catalog's runtime projection, which the
 	 * gallery runtime (visitor and preview) imports. Unlike the editor's
 	 * `generated/` files it is committed: Pro's albums editor bundles
@@ -37,6 +44,17 @@ class Settings_Schema_Exporter {
 	 * @var string
 	 */
 	public const MOTION_RUNTIME_RELATIVE = 'apps/gallery-shared/motion/modula-motion-runtime.json';
+
+	/**
+	 * Flat keys the form schema marks deprecated.
+	 *
+	 * @var array<string, true>
+	 */
+	private const DEPRECATED_FLAT_KEYS = array(
+		'slider_slidesToScroll' => true,
+		'slider_tablet_scrolls' => true,
+		'slider_mobile_scrolls' => true,
+	);
 
 	/**
 	 * Infer editor control from v2 field definition (parity with generate-modula-settings-form-schema.mjs).
@@ -385,6 +403,7 @@ class Settings_Schema_Exporter {
 			'/^groups\.\d+\.fields\.\d+\.schema\.editorLightboxLiteUpsell\.upgradeSubscriptionLabel$/',
 			'/^groups\.\d+\.fields\.\d+\.control\.toggleLabel$/',
 			'/^groups\.\d+\.fields\.\d+\.control\.buttonLabel$/',
+			'/^groups\.\d+\.fields\.\d+\.control\.clearLabel$/',
 			'/^groups\.\d+\.fields\.\d+\.control\.mediaFrameTitle$/',
 			'/^groups\.\d+\.fields\.\d+\.control\.selectButtonLabel$/',
 			'/^groups\.\d+\.fields\.\d+\.control\.replaceButtonLabel$/',
@@ -587,17 +606,13 @@ class Settings_Schema_Exporter {
 	}
 
 	/**
-	 * @param array<string, array> $mapping
-	 * @param array<string, mixed> $settings_schema
+	 * @param array<string, array>              $mapping
+	 * @param array<string, mixed>              $settings_schema
+	 * @param array<string, array<int, string>> $presented_values Paid values Lite presents by name, by grouped path
+	 *                                                            (`Settings_Schema_Document::presented_values()`); shown as select options.
 	 * @return array<string, mixed>
 	 */
-	public static function build_form_schema( array $mapping, array $settings_schema ) {
-		$deprecated_flat_keys = array(
-			'slider_slidesToScroll' => true,
-			'slider_tablet_scrolls' => true,
-			'slider_mobile_scrolls' => true,
-		);
-
+	public static function build_form_schema( array $mapping, array $settings_schema, array $presented_values = array() ) {
 		$group_labels = Settings_Editor_Presenter::get_group_labels_for_export();
 
 		$groups = array();
@@ -615,96 +630,13 @@ class Settings_Schema_Exporter {
 			$schema_field = isset( $settings_schema[ $group ][ $key ] ) && is_array( $settings_schema[ $group ][ $key ] )
 				? $settings_schema[ $group ][ $key ]
 				: null;
-
-			$schema_export = self::schema_for_form_export( $schema_field );
-			if ( null === $schema_export ) {
-				$schema_export = array(
-					'type' => 'unknown',
-					'note' => 'missing from v2 settings document (PHP)',
-				);
+			// A mapped key with no definition is a field Pro registers (its flat mapping stays for
+			// the reducer, paid-code-to-pro 21): the editor gets it from the boot data's contributions.
+			if ( null === $schema_field ) {
+				continue;
 			}
 
-			$field            = array(
-				'flatKey'     => $flat_key,
-				'groupedPath' => $group . '.' . $key,
-				'groupedKey'  => $key,
-				'schema'      => $schema_export,
-				'control'     => self::infer_control( $schema_field, $flat_key, $key ),
-			);
-			$field['control'] = self::apply_editor_control( $field['control'], $schema_field, $field );
-
-			$collapsible_ui = self::collapsible_editor_ui_for_grouped_path( $field['groupedPath'] );
-			if ( ! empty( $collapsible_ui ) ) {
-				$field['editorUi'] = $collapsible_ui;
-			}
-
-			if ( is_array( $schema_field ) && ! empty( $schema_field['editorSidebarNestedOnly'] ) ) {
-				$field['sidebarNestedOnly'] = true;
-			}
-			if ( is_array( $schema_field ) && ! empty( $schema_field['editorSidebarNestedPanel'] ) && is_array( $schema_field['editorSidebarNestedPanel'] ) ) {
-				$nested = self::normalize_sidebar_nested_panel_export( $schema_field['editorSidebarNestedPanel'] );
-				if ( null !== $nested && isset( $field['control']['kind'] ) && 'toggle' === $field['control']['kind'] ) {
-					$field['control']['kind']               = 'toggleWithNested';
-					$field['control']['sidebarNestedPanel'] = $nested;
-				}
-			}
-
-			if ( is_array( $schema_field ) && ! empty( $schema_field['editorLabel'] ) && is_string( $schema_field['editorLabel'] ) ) {
-				$field['editorLabel'] = $schema_field['editorLabel'];
-			}
-			if ( is_array( $schema_field ) && ! empty( $schema_field['editorDescription'] ) && is_string( $schema_field['editorDescription'] ) ) {
-				$field['editorDescription'] = $schema_field['editorDescription'];
-			}
-			if ( is_array( $schema_field ) && ! empty( $schema_field['editorTooltip'] ) && is_string( $schema_field['editorTooltip'] ) ) {
-				$field['editorTooltip'] = $schema_field['editorTooltip'];
-			}
-			if (
-				is_array( $schema_field ) && ! empty( $schema_field['enumOptionLabels'] ) && is_array( $schema_field['enumOptionLabels'] )
-				&& isset( $field['control']['kind'] ) && in_array( $field['control']['kind'], array( 'select', 'segmentedEnum', 'licenseImageSelect', 'positionGrid', 'watermarkApplyScope' ), true )
-				&& ! empty( $field['control']['options'] ) && is_array( $field['control']['options'] )
-			) {
-				$map    = $schema_field['enumOptionLabels'];
-				$merged = isset( $field['control']['optionLabels'] ) && is_array( $field['control']['optionLabels'] )
-					? $field['control']['optionLabels']
-					: array();
-				foreach ( $field['control']['options'] as $opt_val ) {
-					$opt_key = is_scalar( $opt_val ) ? (string) $opt_val : '';
-					if ( '' === $opt_key ) {
-						continue;
-					}
-					if ( isset( $map[ $opt_key ] ) && is_string( $map[ $opt_key ] ) ) {
-						$merged[ $opt_key ] = $map[ $opt_key ];
-					}
-				}
-				if ( ! empty( $merged ) ) {
-					$field['control']['optionLabels'] = $merged;
-				}
-			}
-
-			if (
-				is_array( $schema_field )
-				&& ! empty( $schema_field['editorOptionGroups'] )
-				&& is_array( $schema_field['editorOptionGroups'] )
-				&& isset( $field['control']['kind'] )
-				&& 'select' === $field['control']['kind']
-			) {
-				$option_groups = self::normalize_editor_option_groups_export(
-					$schema_field['editorOptionGroups'],
-					isset( $field['control']['options'] ) && is_array( $field['control']['options'] )
-						? $field['control']['options']
-						: array()
-				);
-				if ( ! empty( $option_groups ) ) {
-					$field['control']['optionGroups'] = $option_groups;
-				}
-			}
-
-			if ( isset( $deprecated_flat_keys[ $flat_key ] ) ) {
-				$field['deprecated']     = true;
-				$field['deprecatedNote'] = 'Kept for legacy Slick/admin; v2 React carousel may ignore.';
-			}
-
-			$groups[ $group ]['fields'][] = $field;
+			$groups[ $group ]['fields'][] = self::build_form_field( $flat_key, $group, $key, $schema_field, $presented_values[ $group . '.' . $key ] ?? array() );
 		}
 
 		foreach ( array_keys( $groups ) as $g ) {
@@ -750,6 +682,181 @@ class Settings_Schema_Exporter {
 			$out = apply_filters( 'modula_settings_form_schema_export', $out );
 		}
 
+		return $out;
+	}
+
+	/**
+	 * A select lists the paid values Lite presents after its own, so the editor
+	 * shows their names (and PRO pill) while Pro is away. Labels and option
+	 * groups follow the options. Pro's registration adds them to the enum.
+	 *
+	 * @param array<string, mixed> $control   Inferred control.
+	 * @param array<int, string>   $presented Presented paid values.
+	 * @return array<string, mixed>
+	 */
+	private static function with_presented_options( array $control, array $presented ) {
+		$is_select = isset( $control['kind'], $control['options'] ) && 'select' === $control['kind'] && is_array( $control['options'] );
+		if ( ! $is_select || array() === $presented ) {
+			return $control;
+		}
+		$control['options'] = array_values( array_unique( array_merge( $control['options'], $presented ) ) );
+		return $control;
+	}
+
+	/**
+	 * One field of the editor's form schema.
+	 *
+	 * @param string                    $flat_key     Flat settings key.
+	 * @param string                    $group        Group id.
+	 * @param string                    $key          Field key.
+	 * @param array<string, mixed>|null $schema_field The field's definition in the settings document.
+	 * @param array<int, string>        $presented    Paid values Lite presents on the field: options of its
+	 *                                                select (the upsell names), not values of its enum.
+	 * @return array<string, mixed>
+	 */
+	public static function build_form_field( $flat_key, $group, $key, $schema_field, array $presented = array() ) {
+		$schema_export = self::schema_for_form_export( $schema_field );
+		if ( null === $schema_export ) {
+			$schema_export = array(
+				'type' => 'unknown',
+				'note' => 'missing from v2 settings document (PHP)',
+			);
+		}
+
+		$field            = array(
+			'flatKey'     => $flat_key,
+			'groupedPath' => $group . '.' . $key,
+			'groupedKey'  => $key,
+			'schema'      => $schema_export,
+			'control'     => self::infer_control( $schema_field, $flat_key, $key ),
+		);
+		$field['control'] = self::apply_editor_control( $field['control'], $schema_field, $field );
+		$field['control'] = self::with_presented_options( $field['control'], $presented );
+
+		$collapsible_ui = self::collapsible_editor_ui_for_grouped_path( $field['groupedPath'] );
+		if ( ! empty( $collapsible_ui ) ) {
+			$field['editorUi'] = $collapsible_ui;
+		}
+
+		if ( is_array( $schema_field ) && ! empty( $schema_field['editorSidebarNestedOnly'] ) ) {
+			$field['sidebarNestedOnly'] = true;
+		}
+		if ( is_array( $schema_field ) && ! empty( $schema_field['editorSidebarNestedPanel'] ) && is_array( $schema_field['editorSidebarNestedPanel'] ) ) {
+			$nested = self::normalize_sidebar_nested_panel_export( $schema_field['editorSidebarNestedPanel'] );
+			if ( null !== $nested && isset( $field['control']['kind'] ) && 'toggle' === $field['control']['kind'] ) {
+				$field['control']['kind']               = 'toggleWithNested';
+				$field['control']['sidebarNestedPanel'] = $nested;
+			}
+		}
+
+		if ( is_array( $schema_field ) && ! empty( $schema_field['editorLabel'] ) && is_string( $schema_field['editorLabel'] ) ) {
+			$field['editorLabel'] = $schema_field['editorLabel'];
+		}
+		if ( is_array( $schema_field ) && ! empty( $schema_field['editorDescription'] ) && is_string( $schema_field['editorDescription'] ) ) {
+			$field['editorDescription'] = $schema_field['editorDescription'];
+		}
+		if ( is_array( $schema_field ) && ! empty( $schema_field['editorTooltip'] ) && is_string( $schema_field['editorTooltip'] ) ) {
+			$field['editorTooltip'] = $schema_field['editorTooltip'];
+		}
+		if (
+			is_array( $schema_field ) && ! empty( $schema_field['enumOptionLabels'] ) && is_array( $schema_field['enumOptionLabels'] )
+			&& isset( $field['control']['kind'] ) && in_array( $field['control']['kind'], self::ENUM_LABELED_CONTROL_KINDS, true )
+			&& ! empty( $field['control']['options'] ) && is_array( $field['control']['options'] )
+		) {
+			$map    = $schema_field['enumOptionLabels'];
+			$merged = isset( $field['control']['optionLabels'] ) && is_array( $field['control']['optionLabels'] )
+				? $field['control']['optionLabels']
+				: array();
+			foreach ( $field['control']['options'] as $opt_val ) {
+				$opt_key = is_scalar( $opt_val ) ? (string) $opt_val : '';
+				if ( '' === $opt_key ) {
+					continue;
+				}
+				if ( isset( $map[ $opt_key ] ) && is_string( $map[ $opt_key ] ) ) {
+					$merged[ $opt_key ] = $map[ $opt_key ];
+				}
+			}
+			if ( ! empty( $merged ) ) {
+				$field['control']['optionLabels'] = $merged;
+			}
+		}
+
+		if (
+			is_array( $schema_field )
+			&& ! empty( $schema_field['editorOptionGroups'] )
+			&& is_array( $schema_field['editorOptionGroups'] )
+			&& isset( $field['control']['kind'] )
+			&& 'select' === $field['control']['kind']
+		) {
+			$option_groups = self::normalize_editor_option_groups_export(
+				$schema_field['editorOptionGroups'],
+				isset( $field['control']['options'] ) && is_array( $field['control']['options'] )
+					? $field['control']['options']
+					: array()
+			);
+			if ( ! empty( $option_groups ) ) {
+				$field['control']['optionGroups'] = $option_groups;
+			}
+		}
+
+		if ( isset( self::DEPRECATED_FLAT_KEYS[ $flat_key ] ) ) {
+			$field['deprecated']     = true;
+			$field['deprecatedNote'] = 'Kept for legacy Slick/admin; v2 React carousel may ignore.';
+		}
+
+		return $field;
+	}
+
+	/**
+	 * What Pro registered into the settings document, in the editor's form-schema shape, for its
+	 * boot data (`modulaSettingsEditor.settingsContributions`). The compiled form schema only knows
+	 * Lite's document; the editor merges these before its first render (ADR 0062, part 1).
+	 *
+	 * @param array<string, mixed> $document Merged settings document.
+	 * @return array{fields: array<int, array{groupId: string, groupLabel: string, field: array}>, values: array<int, array{groupedPath: string, value: string, label: string}>, rules: array<int, array{pathPattern: string, when: array}>}
+	 */
+	public static function editor_contributions( array $document ) {
+		$record = isset( $document['contributions'] ) && is_array( $document['contributions'] ) ? $document['contributions'] : array();
+		$labels = isset( $document['editorNavigation']['groupLabels'] ) && is_array( $document['editorNavigation']['groupLabels'] ) ? $document['editorNavigation']['groupLabels'] : array();
+		$paths  = array();
+		foreach ( (array) ( $record['groups'] ?? array() ) as $group => $fields ) {
+			foreach ( array_keys( (array) $fields ) as $key ) {
+				$paths[] = array( (string) $group, (string) $key );
+			}
+		}
+		foreach ( array_keys( (array) ( $record['fields'] ?? array() ) ) as $path ) {
+			$paths[] = explode( '.', (string) $path, 2 );
+		}
+
+		$out = array(
+			'fields' => array(),
+			'values' => array(),
+			'rules'  => array(),
+		);
+		foreach ( $paths as list( $group, $key ) ) {
+			$definition = $document['settings'][ $group ][ $key ] ?? null;
+			// A registered field has no flat key: the field registry maps Lite's fields only.
+			$out['fields'][] = array(
+				'groupId'    => $group,
+				'groupLabel' => isset( $labels[ $group ] ) && is_string( $labels[ $group ] ) ? $labels[ $group ] : self::title_case_group( $group ),
+				'field'      => self::build_form_field( $group . '_' . $key, $group, $key, is_array( $definition ) ? $definition : null ),
+			);
+		}
+		foreach ( (array) ( $record['values'] ?? array() ) as $path => $entries ) {
+			foreach ( (array) $entries as $value => $entry ) {
+				$out['values'][] = array(
+					'groupedPath' => (string) $path,
+					'value'       => (string) $value,
+					'label'       => (string) $entry['label'],
+				);
+			}
+		}
+		foreach ( (array) ( $record['rules'] ?? array() ) as $rule ) {
+			$out['rules'][] = array(
+				'pathPattern' => '^' . preg_quote( $rule['path'], '/' ) . '$',
+				'when'        => $rule['when'],
+			);
+		}
 		return $out;
 	}
 
@@ -834,7 +941,7 @@ class Settings_Schema_Exporter {
 				}
 				if (
 					is_array( $schema_field ) && ! empty( $schema_field['enumOptionLabels'] ) && is_array( $schema_field['enumOptionLabels'] )
-					&& isset( $field['control']['kind'] ) && in_array( $field['control']['kind'], array( 'select', 'segmentedEnum', 'licenseImageSelect', 'positionGrid', 'watermarkApplyScope' ), true )
+					&& isset( $field['control']['kind'] ) && in_array( $field['control']['kind'], self::ENUM_LABELED_CONTROL_KINDS, true )
 					&& ! empty( $field['control']['options'] ) && is_array( $field['control']['options'] )
 				) {
 					$map    = $schema_field['enumOptionLabels'];
@@ -921,12 +1028,17 @@ class Settings_Schema_Exporter {
 		if ( isset( $types_doc['settings'] ) && is_array( $types_doc['settings'] ) ) {
 			$types_doc['settings'] = Settings_Schema_Document::strip_editor_presentation_keys_from_settings( $types_doc['settings'] );
 		}
-		unset( $types_doc['editorNavigation'], $types_doc['imageMetadataModal'] );
+		unset( $types_doc['editorNavigation'], $types_doc['imageMetadataModal'], $types_doc['contributionKeys'], $types_doc['contributions'] );
 		self::write_json_file( $types_doc, $out_dir . '/modula-settings-schema-v2.json' );
+
+		$presented = array();
+		foreach ( array_keys( (array) ( $doc['contributionKeys']['values'] ?? array() ) ) as $presented_path ) {
+			$presented[ $presented_path ] = Settings_Schema_Document::presented_values( $doc, $presented_path );
+		}
 
 		$settings_schema            = isset( $doc['settings'] ) && is_array( $doc['settings'] ) ? $doc['settings'] : array();
 		$mapping                    = Field_Registry::get_flat_to_grouped_mapping();
-		$form                       = self::build_form_schema( $mapping, $settings_schema );
+		$form                       = self::build_form_schema( $mapping, $settings_schema, $presented );
 		$form['imageMetadataModal'] = self::build_image_metadata_modal_schema( $doc );
 		self::write_form_schema_js( $form, $out_dir . '/modula-settings-form-schema.js' );
 

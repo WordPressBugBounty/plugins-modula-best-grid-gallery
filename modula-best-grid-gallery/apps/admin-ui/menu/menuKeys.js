@@ -23,3 +23,19 @@ export function menuIndexForKey(key, index, count) {
 
 	return undefined === tabKey ? null : tabKeyTarget(tabKey, index, count);
 }
+
+// Along a row of swatches: Left and Right only; the menu keeps the others.
+const ROW_KEYS = ['ArrowLeft', 'ArrowRight'];
+
+/**
+ * The swatch a key moves focus to inside a menu's swatch row: Left and Right
+ * wrap. Up, Down, Home and End stay the menu's (the row is one stop there).
+ *
+ * @param {string} key   `KeyboardEvent.key`.
+ * @param {number} index Focused swatch.
+ * @param {number} count Number of swatches.
+ * @return {number|null} The next index, or null when the key is not the row's.
+ */
+export function swatchIndexForKey(key, index, count) {
+	return ROW_KEYS.includes(key) ? tabKeyTarget(key, index, count) : null;
+}

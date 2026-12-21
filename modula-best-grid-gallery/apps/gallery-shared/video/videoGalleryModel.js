@@ -380,7 +380,7 @@ export function formatVideoPlaybackUrl(rawUrl, flags = {}) {
 			}
 			return u.toString();
 		}
-		// HTML5 / hosted — Fancybox uses the file URL; loop/autoplay via slide opts.
+		// HTML5 / hosted — Lightbox uses the file URL; loop/autoplay via slide opts.
 		return abs;
 	} catch {
 		return abs;
@@ -408,7 +408,7 @@ export function resolveItemLightboxVideoFlags(item, videoSettings = {}) {
 }
 
 /**
- * Fancybox may keep custom fields on slide.opts or flatten them onto the slide.
+ * Lightbox may keep custom fields on slide.opts or flatten them onto the slide.
  *
  * @param {Object|null|undefined} slide
  * @return {boolean}
@@ -423,7 +423,7 @@ export function readModulaVideoSlideLoop(slide) {
 }
 
 /**
- * Fancybox v6 Video plugin fields for loop (HTML5 tpl + YT/Vimeo query merge).
+ * Lightbox v6 Video plugin fields for loop (HTML5 tpl + YT/Vimeo query merge).
  *
  * @param {{ autoplay: boolean, loop: boolean }} flags
  * @param {string}                               playbackUrl Original or formatted playback URL.

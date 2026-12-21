@@ -2,7 +2,7 @@
  * Vertical nav + section copy for content block editing in the unified modal.
  */
 import { __ } from '@wordpress/i18n';
-import { edit, typography, color } from '@wordpress/icons';
+import { pencil, typography, color } from '@wordpress/icons';
 
 /** @type {{ name: string, title: string, description: string, icon: import('@wordpress/icons').Icon }[]} */
 export const CONTENT_BLOCK_MODAL_SECTIONS = [
@@ -13,7 +13,7 @@ export const CONTENT_BLOCK_MODAL_SECTIONS = [
 			'Headline, subtitle, and optional formatted copy for this tile.',
 			'modula-best-grid-gallery'
 		),
-		icon: edit,
+		icon: pencil,
 	},
 	{
 		name: 'spacing-font',

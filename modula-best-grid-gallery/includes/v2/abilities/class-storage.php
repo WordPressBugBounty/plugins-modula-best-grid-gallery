@@ -1,10 +1,13 @@
 <?php
-/** Storage descriptors, availability and authorized retained-result inspection. Pro owns execution. */
+/**
+ * Storage's operations, a stub family: storage moved to Pro (paid-code-to-pro 29, ADR 0062
+ * part 7). Pro executes them and sends their schemas; Lite keeps the rows, the explanation, the
+ * caller's admission and the recovery of a retained outcome.
+ */
 namespace Modula\V2\Abilities;
 
-use WPChill\Folders\Mutation_Lock;
-use WPChill\Folders\Rest\Connections_Controller;
-use WPChill\Folders\Storage\S3_Compatible_Source_Group_List_Adapter;
+use Modula\V2\Extension_Contract;
+
 defined( 'ABSPATH' ) || exit;
 final class Storage {
 	public const LISTING  = 'modula/list-storage-connections';
@@ -13,7 +16,10 @@ final class Storage {
 	public const DELETE   = 'modula/delete-storage-object';
 	public const UNINGEST = 'modula/uningest-storage-object';
 
-	/** Outcome results the Pro executor sets; delete shares the uningest schema. */
+	/** The feature slug of the storage and transfer operations in Extension_Contract::features(). */
+	public const FEATURE = 'storage';
+
+	/** Outcome results Pro's executor sets; delete shares the uningest schema (Contract::results() defines `storage`). */
 	private const RESULTS = array( 'storage' );
 
 	/** @return array<int,string> */
@@ -21,64 +27,63 @@ final class Storage {
 		return array_merge( array( self::LISTING, self::BROWSE ), self::mutations() );
 	}
 
+	/**
+	 * The operations Pro supplies: all of them.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function premium(): array {
+		return self::names();
+	}
+
+	/** Whether Pro supplies storage: the moved feature's handshake. */
 	public static function entitled(): bool {
-		return Folders_Dependency::loaded() && \WPChill\Folders\Plugin::instance()->config()->storage();
+		return Folders_Dependency::loaded() && Extension_Contract::pro_accepts( self::FEATURE );
 	}
 
 	public static function can_invoke( $input = array() ): bool {
 		return Media_Folders::can_manage() || Integration::can_discover();
 	}
 
-	/**
-	 * Signature contract for the Pro storage executor, including its owned operation table.
-	 *
-	 * @return array<string,array<string,int>>
-	 */
-	public static function executor_methods(): array {
-		return array_fill_keys(
-			self::names(),
-			array(
-				'run'        => 2,
-				'operations' => 0,
-			)
-		);
-	}
-
-	/** Inspect the executor signature without constructing a service. */
-	public static function executor_ready( string $name ): bool {
-		$methods = self::executor_methods();
-		return isset( $methods[ $name ] ) && Pro_Dependency::methods( '\Modula_Pro\Abilities\Storage_Executor', $methods[ $name ] );
-	}
-
 	public static function mutations(): array {
-		return array( self::INGEST, self::UNINGEST, self::DELETE ); }
-	public static function available(): bool {
-		return Media_Folders::can_manage() && Folders_Dependency::available( 'usage' ) && class_exists( Connections_Controller::class ) && class_exists( Mutation_Lock::class ) && method_exists( S3_Compatible_Source_Group_List_Adapter::class, 'list_page' ) && method_exists( '\WPChill\Folders\Storage\S3_Compatible_Object_Store', 'head' ) && self::entitled();
+		return array( self::INGEST, self::UNINGEST, self::DELETE );
 	}
+
+	/** Discovery: media administration over the library Pro's storage reads, while Pro supplies storage (as before the move). */
+	public static function available(): bool {
+		return Media_Folders::can_manage() && Folders_Dependency::available( 'usage' ) && self::entitled();
+	}
+
 	public static function callbacks(): array {
-		return Storage_Explanation::callbacks_for( self::names() ); }
-	/** Additional host requirements; inspection never initializes services or changes entitlement. */
+		return Storage_Explanation::callbacks_for( self::names() );
+	}
+
+	/**
+	 * Additional host requirements; inspection never initializes services. Pro's presence is the
+	 * moved feature's handshake (the row's executor check), not a blocker here.
+	 *
+	 * @param string              $name     Operation name.
+	 * @param array<string,mixed> $snapshot Feature snapshot (unused: the family asks the library only).
+	 * @return array<int,array<string,mixed>>
+	 */
 	public static function blockers( string $name, array $snapshot ): array {
-		$blockers = array();
-		if ( ! Folders_Dependency::available( 'usage' ) ) {
-			$blockers[] = Availability::blocker( 'dependency_unavailable', 'folders', 'configure_service', __( 'Restore the Folders library or complete its tables before using this operation.', 'modula-best-grid-gallery' ) );
+		if ( Folders_Dependency::available( 'usage' ) ) {
+			return array();
 		}
-		if ( 'compatible' === $snapshot['pro_state'] && Folders_Dependency::available( 'usage' ) && ! self::entitled() ) {
-			$blockers[] = Availability::blocker( 'configuration_required', 'folders', 'configure_service', __( 'Storage entitlement is required for connection inspection, ingest and guarded cloud deletion.', 'modula-best-grid-gallery' ) );
-		}
-		return $blockers;
+		return array( Availability::blocker( 'dependency_unavailable', 'folders', 'configure_service', __( 'Restore the Folders library or complete its tables before using this operation.', 'modula-best-grid-gallery' ) ) );
 	}
 
 	public static function abilities(): array {
 		return Operation_Table::from_callbacks(
 			self::callbacks(),
 			array(
-				'permission'     => array( self::class, 'can_invoke' ),
-				'available'      => array( self::class, 'available' ),
-				'requires_pro'   => true,
-				'blockers'       => array( self::class, 'blockers' ),
-				'executor_ready' => array( self::class, 'executor_ready' ),
-				'dependency'     => 'folders',
+				'permission'    => array( self::class, 'can_invoke' ),
+				'available'     => array( self::class, 'available' ),
+				'requires_pro'  => true,
+				'blockers'      => array( self::class, 'blockers' ),
+				// A stub family, whose executor check is the handshake.
+				'moved_feature' => self::FEATURE,
+				'dependency'    => 'folders',
 			),
 			array(
 				self::UNINGEST => array( 'destructive' => true ),
@@ -86,6 +91,8 @@ final class Storage {
 			)
 		);
 	}
+
+	/** The `storage` result of an outcome; Contract::results() reads it. */
 	public static function result_schema(): array {
 		return Contract::object(
 			array(
@@ -106,123 +113,23 @@ final class Storage {
 			array( 'attachment_id', 'phase', 'representation', 'mapping', 'remote_bytes' )
 		);
 	}
+
+	/**
+	 * A stub per operation: Pro sends the schemas with protocol 2 (ADR 0062 part 7).
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
 	public static function definitions(): array {
-		$string                = array(
-			'type'      => 'string',
-			'maxLength' => 1024,
-		);
-		$connection            = array(
-			'type'      => 'string',
-			'minLength' => 1,
-			'maxLength' => 100,
-			'pattern'   => '^[A-Za-z0-9-]+$',
-		);
-		$entry                 = Contract::object(
-			array(
-				'key'           => $string,
-				'name'          => $string,
-				'kind'          => array(
-					'type' => 'string',
-					'enum' => array( 'prefix', 'object' ),
-				),
-				'attachment_id' => array( 'type' => 'integer' ),
-			),
-			array( 'key', 'name', 'kind', 'attachment_id' )
-		);
-		$common                = array(
-			'schema_version' => array( 'type' => 'string' ),
-			'revision'       => Contract::revision_schema(),
-		);
-		$names                 = array(
-			self::LISTING  => array(
-				'input_schema'  => Contract::object( Contract::pagination() ) + array( 'default' => array() ),
-				'output_schema' => Contract::admitting(
-					Contract::object(
-						Contract::page_output() + $common + array(
-							'connections' => array(
-								'type'  => 'array',
-								'items' => Contract::object(
-									array(
-										'id'   => $connection,
-										'name' => $string,
-									),
-									array( 'id', 'name' )
-								),
-							),
-						),
-						array( 'schema_version', 'revision', 'page', 'per_page', 'total', 'total_pages', 'connections' )
-					)
-				),
-			),
-			self::BROWSE   => array(
-				'input_schema'  => Contract::object(
-					array(
-						'connection_id' => $connection,
-						'prefix'        => $string,
-						'cursor'        => array(
-							'type'      => 'string',
-							'maxLength' => 4096,
-						),
-						'per_page'      => array(
-							'type'    => 'integer',
-							'minimum' => 1,
-							'maximum' => 100,
-						),
-					),
-					array( 'connection_id' )
-				),
-				'output_schema' => Contract::admitting(
-					Contract::object(
-						$common + array(
-							'entries'     => array(
-								'type'  => 'array',
-								'items' => $entry,
-							),
-							'next_cursor' => array( 'type' => 'string' ),
-						),
-						array( 'schema_version', 'revision', 'entries', 'next_cursor' )
-					)
-				),
-			),
-			self::INGEST   => array(
-				'input_schema'  => Contract::object(
-					array(
-						'request_id'    => Contract::request_id_schema(),
-						'revision'      => Contract::revision_schema(),
-						'connection_id' => $connection,
-						'key'           => $string + array( 'minLength' => 1 ),
-					),
-					array( 'request_id', 'revision', 'connection_id', 'key' )
-				),
-				'output_schema' => Contract::outcome( self::INGEST, self::RESULTS ),
-			),
-			self::UNINGEST => array(
-				'input_schema'  => Contract::object(
-					array(
-						'request_id'       => Contract::request_id_schema(),
-						'id'               => array(
-							'type'    => 'integer',
-							'minimum' => 1,
-						),
-						'revision'         => Contract::revision_schema(),
-						'storage_revision' => Contract::revision_schema(),
-					),
-					array( 'request_id', 'id', 'revision', 'storage_revision' )
-				),
-				'output_schema' => Contract::outcome( self::UNINGEST, self::RESULTS ),
-			),
-		);
-		$names[ self::DELETE ] = $names[ self::UNINGEST ];
-		$names[ self::DELETE ]['input_schema']['properties']['connection_id'] = $connection;
-		$names[ self::DELETE ]['input_schema']['properties']['key']           = $string + array( 'minLength' => 1 );
-		$names[ self::DELETE ]['input_schema']['required']                    = array_merge( $names[ self::DELETE ]['input_schema']['required'], array( 'connection_id', 'key' ) );
-		foreach ( $names as $name => &$definition ) {
-			$definition['label']       = str_replace( array( 'modula/', '-' ), array( '', ' ' ), $name );
-			$definition['description'] = 'Existing entitled storage only; current upload/organizer rights. Read-only connections expose id/name, never credentials, bucket, endpoint or signed URLs. Browse uses provider pagination, 1–100 entries, opaque next_cursor; errors are explicit. Reads never ingest or reconfigure. Ingest requires the current listing/browse organization revision and reuses an existing authorized mapping; no folder assignment. Uningest requires read-attachment revision plus listing/browse storage_revision, delete permission and no known usage; removes only the WordPress representation, preserving remote and local bytes. Active transfers refused. Mutations retain phases and IDs for 30 days; replay/uncertainty never repeats effects.';
+		$description = 'Existing entitled storage only; current upload/organizer rights. Read-only connections expose id/name, never credentials, bucket, endpoint or signed URLs. Browse uses provider pagination, 1–100 entries, opaque next_cursor; errors are explicit. Reads never ingest or reconfigure. Ingest requires the current listing/browse organization revision and reuses an existing authorized mapping; no folder assignment. Uningest requires read-attachment revision plus listing/browse storage_revision, delete permission and no known usage; removes only the WordPress representation, preserving remote and local bytes. Active transfers refused. Mutations retain phases and IDs for 30 days; replay/uncertainty never repeats effects.';
+		$delete      = 'Explicit guarded cloud delete of one ingested attachment and its original/generated remote objects. Requires exact connection_id/key, read-attachment revision, storage_revision, current read/edit/delete/upload/organizer permissions and no known usage or active transfer. Actual WordPress refusal occurs before any provider DELETE. Local files are preserved. Each failed or uncertain phase reports retained representation/mapping/remote state. Same request never repeats effects; recover for 30 days.';
+		$defs        = array();
+		foreach ( self::names() as $name ) {
+			$label         = str_replace( array( 'modula/', '-' ), array( '', ' ' ), $name );
+			$defs[ $name ] = Contract::stub_definition( $name, $label, self::DELETE === $name ? $delete : $description, self::RESULTS );
 		}
-		$names[ self::DELETE ]['description'] = 'Explicit guarded cloud delete of one ingested attachment and its original/generated remote objects. Requires exact connection_id/key, read-attachment revision, storage_revision, current read/edit/delete/upload/organizer permissions and no known usage or active transfer. Actual WordPress refusal occurs before any provider DELETE. Local files are preserved. Each failed or uncertain phase reports retained representation/mapping/remote state. Same request never repeats effects; recover for 30 days.';
-		return $names;
+		return $defs;
 	}
+
 	public static function can_recover( array $record ): bool {
 		if ( ! Media_Folders::can_manage() ) {
 			return false; }

@@ -41,6 +41,9 @@ function setPresetStart(url, choice, start, presetQueryArg) {
 
 /**
  * Build post-new URL with editor choice (matches modula-beta-gallery-create.js).
+ * A positive `folderId` files the new gallery in that gallery folder, under
+ * `folderQueryArg` (the boot data's `createQueryArg`); the server checks the
+ * create nonce and the user's right to file it.
  *
  * @param {{
  *   postNewUrl: string,
@@ -49,6 +52,8 @@ function setPresetStart(url, choice, start, presetQueryArg) {
  *   choice: 'beta' | 'classic',
  *   presetQueryArg?: string,
  *   start?: number | 'blank',
+ *   folderQueryArg?: string,
+ *   folderId?: number,
  * }} params
  * @return {string} Create URL, or '' without a post-new URL.
  */
@@ -59,6 +64,8 @@ export function buildCreateGalleryUrl({
 	choice,
 	presetQueryArg = 'modula_preset',
 	start,
+	folderQueryArg = '',
+	folderId,
 }) {
 	if (!postNewUrl) {
 		return '';
@@ -73,6 +80,9 @@ export function buildCreateGalleryUrl({
 			url.searchParams.set('_wpnonce', createNonce);
 		}
 		setPresetStart(url, choice, start, presetQueryArg);
+		if (folderQueryArg && Number.isInteger(folderId) && folderId > 0) {
+			url.searchParams.set(folderQueryArg, String(folderId));
+		}
 		return url.toString();
 	} catch {
 		return postNewUrl;

@@ -94,7 +94,7 @@ export function isGalleryTypeWithoutFilterPagination(type) {
 }
 
 /**
- * In-gallery viewers (slider, story, video) — no Fancybox tile links or lightbox settings.
+ * In-gallery viewers (slider, story, video) — no Lightbox tile links or lightbox settings.
  *
  * @type {ReadonlySet<string>}
  */

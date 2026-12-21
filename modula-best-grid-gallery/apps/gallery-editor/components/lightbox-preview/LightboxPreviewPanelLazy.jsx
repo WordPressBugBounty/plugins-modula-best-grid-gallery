@@ -1,5 +1,5 @@
 /**
- * Code-split entry for the Lightbox category Fancybox preview.
+ * Code-split entry for the Lightbox category Lightbox preview.
  */
 import { lazy } from '@wordpress/element';
 import { Spinner } from 'admin-ui';
@@ -14,7 +14,7 @@ const LightboxPreviewPanel = lazy(
 );
 
 /**
- * @param {Omit<React.ComponentProps<typeof LightboxPreviewPanel>, 'shareButtons'|'exifCaption'>} props
+ * @param {Omit<React.ComponentProps<typeof LightboxPreviewPanel>, 'shareButtons'>} props
  */
 export default function LightboxPreviewPanelLazy(props) {
 	const editorConfig = getModulaSettingsEditorConfig();
@@ -42,7 +42,6 @@ export default function LightboxPreviewPanelLazy(props) {
 			<LightboxPreviewPanel
 				{...props}
 				shareButtons={editorConfig.lightboxShareButtons}
-				exifCaption={editorConfig.exifCaption}
 			/>
 		</LazySettingsEditorBoundary>
 	);

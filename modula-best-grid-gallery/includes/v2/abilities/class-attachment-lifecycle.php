@@ -8,6 +8,7 @@ use WPChill\Folders\Rest\Folders_Controller;
 use WPChill\Folders\Memberships\Wpdb_Membership_Repository;
 use Modula\V2\Meta_Sync;
 use Modula\V2\Beta_Settings;
+use Modula\V2\Shortcode\Gallery_Pipeline;
 
 defined( 'ABSPATH' ) || exit;
 final class Attachment_Lifecycle {
@@ -98,7 +99,7 @@ final class Attachment_Lifecycle {
 			);
 			foreach ( $query->posts as $gallery_id ) {
 				$items = Beta_Settings::is_beta_gallery( $gallery_id ) ? Meta_Sync::get_images_v2( $gallery_id ) : get_post_meta( $gallery_id, 'modula-images', true );
-				if ( \Modula\Bound_Gallery\Bound_Gallery::references_attachment( $gallery_id, $id, is_array( $items ) ? $items : array() ) ) {
+				if ( array() !== Gallery_Pipeline::used_attachment_ids( $items, (int) $gallery_id, array( $id ), $query->posts ) ) {
 					return true; }
 			}
 			$found = count( $query->posts );
@@ -231,6 +232,7 @@ final class Attachment_Lifecycle {
 				// Paths already passed WordPress's filters and our uploads boundary.
 				// Do not run filters twice: a refusal remains a refusal.
 				foreach ( array_unique( $staged_files ) as $path ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Not wp_delete_file(): its filter already ran on these paths (see above), and a failed delete must throw.
 					if ( is_file( $path ) && ! @unlink( $path ) ) {
 						throw new \RuntimeException( 'File deletion failed.' ); }
 				}

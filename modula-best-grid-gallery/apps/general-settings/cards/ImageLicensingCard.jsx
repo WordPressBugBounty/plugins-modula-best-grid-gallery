@@ -44,7 +44,7 @@ export function ImageLicensingCard({ card }) {
 				label={fieldLabel(card.config, 'image_licensing')}
 				controlId={`${ID_PREFIX}-license`}
 				help={__(
-					'Adds the chosen license, with the author and company, to the gallery’s code, so search engines know how the photos may be reused.',
+					'Adds the site-wide license, with the author and company, to the gallery’s code, so search engines know how the photos may be reused.',
 					'modula-best-grid-gallery'
 				)}
 			>

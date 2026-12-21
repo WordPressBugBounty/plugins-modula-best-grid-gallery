@@ -1,3 +1,50 @@
+= 3.0.23 - 21.12.2026 =
+Security: The Modula Gallery block no longer saves the gallery's password and username in the page. If you use password-protected galleries in the block, change their passwords after updating.
+Changed: Modula's icon in the WordPress admin menu is the Modula logo drawn as a vector, sharp on every screen and in the colour of the other menu icons, instead of a small grey picture. It takes the menu's colours when you point at it and while Modula is open.
+Added: Media folders in the Media Library, with a sidebar in Modula's look that also lists your galleries. Choose a gallery to see its images in the grid; for a gallery made in the new editor, add or remove images there by dragging them onto it or with the selection bar's Add to gallery and Remove from gallery, without leaving the Media Library. In the grid view this replaces the Add to Modula Gallery button; the list view keeps its bulk action.
+Added: Folders for your galleries on the Content page. Open the Folders sidebar beside the list to make folders and subfolders, file galleries in them by dragging or with Move to folder (with Undo, which stays above the list after its message closes), and choose a folder to see only its galleries, or Not in a folder for the rest. Deleting a folder says which folders go with it and returns its galleries to Not in a folder; it is refused, with nothing deleted, when the folder holds galleries you may not change. A Galleries section in the sidebar lists the galleries you can open: choose one to see its photos with Edit gallery and Find a photo, or drag it onto a folder to file it. The sidebar and your last choice are remembered. Filing a gallery changes nothing inside it, and gallery folders stay apart from your media folders.
+Added: On the Content page, select photos in a gallery made in the new editor and move them to another such gallery with Move to gallery, or drag them onto it in the Galleries section. They keep their captions, links and settings, join the end of that gallery, and Undo puts them back where they were, Freeform placement included.
+Added: On the Content page, Remove from gallery takes the selected photos out of a gallery made in the new editor, with Undo; the files stay in your Media Library and in your other galleries. Content blocks, shortcodes and videos added by link exist only in the gallery, so removing them asks first.
+Changed: The new gallery editor no longer saves over a gallery that was changed somewhere else after you opened it, for example photos moved in or out on the Content page, images added or removed in the Media Library, or another Save. It keeps your changes on screen, saves nothing, and offers to reload the saved gallery.
+Changed: In the Modula menu, the Galleries entry is now called Content, like the page it opens, which lists your galleries and albums. Its address is the same, so saved links keep working.
+Changed: Modula's admin scripts and styles load only on Modula's own screens, so the rest of the WordPress admin no longer loads them.
+Added: Drag and drop reorder in the new gallery editor no longer needs Modula PRO. Use the Sort button above the canvas and choose Custom order to drag images into your own order. Sorting by date, title or file name, or at random, comes with Modula PRO; a gallery sorted that way keeps its order without it.
+Added: The Rotate and Slide loading effects in the new gallery editor no longer need Modula PRO.
+Added: The lightbox options in the new gallery editor no longer need Modula PRO: the devices it opens on, looping, title and caption with their position, the toolbar and its close, thumbnails, share, fullscreen and counter buttons, the thumbnail strip and its position, transitions and animations, background color, double-click to open, close on image click and showing every image.
+Added: All ten layouts of the Template gallery type no longer need Modula PRO, including Editorial Hero, Magazine Spread, Lookbook Ladder, Corner Collage, Portfolio Statement and Editorial Cluster.
+Added: In the new gallery editor, Add › A ZIP archive and Add › A folder on the server no longer need Modula PRO, as in the classic editor. Your AI assistant can import a ZIP or files from a server folder too.
+Fixed: Galleries made in the new editor show the license from Settings › Image licensing under the gallery when "Show the license under galleries" is on, as classic galleries do.
+Fixed: On the Content page, a gallery made in the new editor that holds photos and also content blocks or shortcodes counts every item, as your visitors see them, instead of its photos only, and choosing it shows its content blocks and shortcodes among its photos, in their places.
+Fixed: On the Content page, the "Select on this page" dialog is only as tall as its content and centred in the window, instead of running the full height of the window.
+Fixed: On the Content page, the Notifications panel opens below the WordPress admin bar, so its title and Close button are no longer cut off, and the page header stays in view while you scroll the list.
+Fixed: In the lightbox of a gallery made in the new editor, an image no longer covers its caption in Firefox; the image sits above the caption, at the caption's width.
+Fixed: In the lightbox of a gallery made in the new editor, the lightbox transition you chose (for example Fade or Slide) also plays while the Comments column is open, instead of every image sliding over.
+Fixed: In the new gallery editor, an image whose file was deleted from the Media Library shows as Unavailable, and you can remove it with the tile's trash button. Before, it disappeared from the editor and the next Save removed it from the gallery.
+Fixed: On the Content page, a photo whose file was deleted from the Media Library shows as Unavailable instead of an empty tile.
+Fixed: The `default_active_filter` shortcode attribute opens the gallery on that filter again.
+Fixed: Security hardening in the scripts that lay out and filter classic galleries.
+Fixed: Security hardening in the structured data (schema.org) that galleries add to the page.
+Fixed: A Uniform Grid or Fit Grid gallery made in the new editor keeps its space on the page while it loads, so the content below it no longer jumps down when the images appear (a layout shift that lowered the page's CLS score).
+Fixed: The uninstall form on the Plugins screen deactivates Modula again, and also removes the data of Modula's usage tracking.
+Fixed: Opening an upgrade window from the Modula menu no longer writes "Undefined variable" warnings to the debug log.
+Fixed: Security hardening in the admin screens and the uninstall form.
+Fixed: Security hardening in the folder and ZIP import.
+Fixed: Security hardening in the content blocks of galleries made in the new editor.
+Fixed: A Polaroid gallery with "Same size for each" off shows every photo whole, at its own shape, in prints of different sizes. Before, small prints showed only a sliver of the photo, or none. The gallery grows taller than Minimum height when the photos need the room.
+Fixed: Galleries saved in the classic editor as Parallax, or as Slider, Video or BnB while Modula PRO is not active, showed no photos; they now show as Masonry. The classic editor no longer offers Parallax, which is in the new editor.
+Fixed: The lightbox of a Template gallery no longer includes the photos the template has no slot for.
+Fixed: The editor choice that opens for a new gallery no longer says a copy of your gallery will be created.
+Fixed: The Reorder dialog shows the gallery's current title, and screen readers announce photos by name and position while you drag them.
+Fixed: The classic gallery editor says "Gallery published." or "Gallery updated." instead of "Post published.", and the notices after a bulk action in the Galleries list speak of galleries.
+Fixed: Duplicating a gallery or album in the admin creates a draft, and a copy of a copy is named "Copy of … (2)" instead of "Copy of Copy of …".
+Fixed: A new gallery in the new editor no longer shows "Published" before its first save; its status reads "Not saved yet".
+Fixed: The license shown under galleries reads "This work is licensed under the …" instead of "under a …".
+Changed: The license in Settings › Galleries is now called "Site-wide license".
+Fixed: The Modula Gallery block's preview in the WordPress editor shows Justified grid, Uniform grid, Fit grid, Polaroid and other gallery types of the new editor without photos covering each other.
+Fixed: The Modula Gallery block's preview shows the text of image captions instead of their HTML code, such as links and bold text.
+Fixed: In the new gallery editor, typing in a Lightbox setting, such as the link slug, no longer loses the focus after each letter.
+Deprecated: For developers: the AJAX action add_images_to_gallery and its filters modula_grid_add_images_to_gallery and modula_grid_add_images_to_gallery_message, used by the retired Add to Modula Gallery button, still work but are deprecated and will be removed in a future release.
+
 = 3.0.22 - 17.11.2026 =
 Changed: In a Video gallery made in the new editor, a playlist placed on the right moves under the player on phones and wherever the gallery has only a phone's width. There it scrolls sideways, and the video uses the full width. On wider screens it stays on the right, and existing galleries need no setting change.
 Added: The Sort menu of the new gallery editor can order images by file name, A–Z or Z–A. Numbers are read as numbers, so IMG_2 comes before IMG_10, and letter case and the file extension are ignored.

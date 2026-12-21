@@ -80,13 +80,14 @@ final class Modula_Elementor_Check {
 		}
 
 		$message = sprintf(
+			/* translators: 1: "Modula Elementor widget", 2: "Elementor", 3: the minimum Elementor version */
 			esc_html__( '"%1$s" requires "%2$s" version %3$s or greater.', 'modula-best-grid-gallery' ),
 			'<strong>' . esc_html__( 'Modula Elementor widget', 'modula-best-grid-gallery' ) . '</strong>',
 			'<strong>' . esc_html__( 'Elementor', 'modula-best-grid-gallery' ) . '</strong>',
 			self::MINIMUM_ELEMENTOR_VERSION
 		);
 
-		printf( '<div class="notice notice-warning is-dismissible"><p>%1$s</p></div>', $message );
+		printf( '<div class="notice notice-warning is-dismissible"><p>%1$s</p></div>', wp_kses_post( $message ) );
 	}
 
 	/**
@@ -103,13 +104,14 @@ final class Modula_Elementor_Check {
 		}
 
 		$message = sprintf(
+			/* translators: 1: "Modula Elementor widget", 2: "PHP", 3: the minimum PHP version */
 			esc_html__( '"%1$s" requires "%2$s" version %3$s or greater.', 'modula-best-grid-gallery' ),
 			'<strong>' . esc_html__( 'Modula Elementor widget', 'modula-best-grid-gallery' ) . '</strong>',
 			'<strong>' . esc_html__( 'PHP', 'modula-best-grid-gallery' ) . '</strong>',
 			self::MINIMUM_PHP_VERSION
 		);
 
-		printf( '<div class="notice notice-warning is-dismissible"><p>%1$s</p></div>', $message );
+		printf( '<div class="notice notice-warning is-dismissible"><p>%1$s</p></div>', wp_kses_post( $message ) );
 	}
 
 	/* Remove WordPress widget because we have a dedicated Elementor Widget */

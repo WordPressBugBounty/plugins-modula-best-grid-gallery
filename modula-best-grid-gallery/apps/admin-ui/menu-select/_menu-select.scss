@@ -1,0 +1,41 @@
+@use '../styles/mixins';
+
+.modula-admin-menu-select {
+	width: var(--modula-admin-field-width);
+	max-width: 100%;
+}
+
+// Drawn as the field (TextInput, Select): same height, border and focus.
+.modula-admin-menu-select__trigger {
+	@include mixins.field;
+	@include mixins.control-label;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: var(--modula-admin-control-height);
+	text-align: left;
+	cursor: pointer;
+
+	&[aria-expanded="true"] {
+		border-color: var(--modula-admin-ink);
+	}
+
+	svg {
+		flex-shrink: 0;
+		color: var(--modula-admin-ink-soft);
+	}
+}
+
+.modula-admin-menu-select__value {
+	flex-grow: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+// A nested option (a folder inside a folder) steps in 16px per level.
+.modula-admin-menu-select__option {
+	display: block;
+	padding-inline-start: calc(var(--modula-admin-menu-depth, 0) * 16px);
+}

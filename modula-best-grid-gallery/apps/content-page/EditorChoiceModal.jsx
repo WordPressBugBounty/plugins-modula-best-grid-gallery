@@ -8,6 +8,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, close } from '@wordpress/icons';
 import { EditorChoiceSplitButton } from './EditorChoiceSplitButton';
 import { skipActiveViewTransition } from './completeEditorChoice';
+import { editorChoiceLede } from './editorChoiceLede';
 import { getClassicPresetOptions } from './listingCreatePresets';
 
 /**
@@ -88,7 +89,7 @@ const FEATURES = [
  *
  * @param {{
  *   isOpen: boolean,
- *   mode?: 'create' | 'open',
+ *   mode?: 'create' | 'create-album' | 'open',
  *   heroUrl?: string,
  *   presetOptions?: import('./listingCreatePresets').CreatePresetOptions | null,
  *   settingsUrl?: string,
@@ -233,10 +234,7 @@ export function EditorChoiceModal({
 							)}
 						</h2>
 						<p className="modula-editor-choice-modal__lede">
-							{__(
-								'Faster to move through, easier to understand, better organised. By opting for the new editor, a copy of your gallery will be created so you can safely test out the editor without disrupting your live gallery.',
-								'modula-best-grid-gallery'
-							)}
+							{editorChoiceLede(mode)}
 						</p>
 					</div>
 					<button

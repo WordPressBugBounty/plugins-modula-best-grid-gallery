@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Handles upsell buttons in the media selection area
  *
@@ -61,7 +65,8 @@ class Modula_Button_Handler extends Modula_Upsell_Base {
 	}
 
 	/**
-	 * Add upsells to the Add New image button when editing a gallery
+	 * Add the Bulk Editor button when editing a gallery: its modal says bulk
+	 * editing is free in the new editor.
 	 *
 	 * @since 2.10.0
 	 */

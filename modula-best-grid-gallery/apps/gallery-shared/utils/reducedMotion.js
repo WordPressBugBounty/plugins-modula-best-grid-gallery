@@ -13,7 +13,7 @@
 
 import { isSettingsEditorPreview } from './displayContext';
 
-/** Fancyapps tween friction high enough to feel instant. */
+/** Carousel tween friction high enough to feel instant. */
 export const REDUCED_MOTION_CAROUSEL_FRICTION = 100000;
 
 /**
@@ -40,7 +40,7 @@ export function shouldSuppressGalleryMotion(metadata) {
 /**
  * Visitor gallery roots have `.modula-respect-reduced-motion` (the PHP
  * container and useGalleryRootClasses). Combined with OS reduce → suppress
- * Fancybox / runtime motion.
+ * Lightbox / runtime motion.
  *
  * @param {Element|null|undefined} hostEl Gallery host or descendant.
  * @return {boolean}
@@ -58,7 +58,7 @@ export function shouldSuppressGalleryMotionFromHost(hostEl) {
 }
 
 /**
- * Instant / no-animation Fancyapps Carousel options (slider + story).
+ * Instant / no-animation carousel options (slider + story).
  *
  * @param {Object} carouselOptions
  * @return {Object}
@@ -77,7 +77,7 @@ export function applyReducedMotionToCarouselOptions(carouselOptions) {
 }
 
 /**
- * Instant open/close + slide change for Fancybox v6 (mounted outside gallery DOM).
+ * Instant open/close + slide change for Lightbox v6 (mounted outside gallery DOM).
  *
  * @param {Object} v6Opts
  * @return {Object}

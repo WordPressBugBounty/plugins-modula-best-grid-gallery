@@ -29,6 +29,18 @@ export function isLocalSiteHost(hostname) {
 }
 
 /**
+ * Whether Modula AI is in use on this site: switched on, with a key stored.
+ * Until then nothing may ask for the AI settings, which the site answers by
+ * checking the key with ai.wpchill.com.
+ *
+ * @param {{ enabled?: boolean, hasKey?: boolean }|null|undefined} modulaAi State PHP sends (`Ai_Helper::editor_boot_data()`).
+ * @return {boolean} False when the page sent no state.
+ */
+export function isModulaAiInUse(modulaAi) {
+	return true === modulaAi?.enabled && true === modulaAi?.hasKey;
+}
+
+/**
  * Map WordPress Site Language locale to an AI language list value.
  *
  * @param {string}   locale        WP locale (e.g. en_US, ro_RO, zh_TW).

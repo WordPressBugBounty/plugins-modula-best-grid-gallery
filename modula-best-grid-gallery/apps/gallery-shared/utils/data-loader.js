@@ -12,55 +12,14 @@
  * @return {Object|null} Gallery data object or null
  */
 export function loadGalleryData(element) {
-	// Look for script tag with data-modula-gallery-id matching the gallery
-	const galleryId = element.id || element.getAttribute('data-gallery-id');
-
-	if (!galleryId) {
-		// Try to find script tag immediately before or after the gallery
-		const scriptTag = element.previousElementSibling;
-		if (
-			scriptTag &&
-			scriptTag.tagName === 'SCRIPT' &&
-			scriptTag.type === 'application/json' &&
-			scriptTag.hasAttribute('data-modula-gallery')
-		) {
-			return parseScriptData(scriptTag);
-		}
-
-		// Try next sibling
-		const nextScriptTag = element.nextElementSibling;
-		if (
-			nextScriptTag &&
-			nextScriptTag.tagName === 'SCRIPT' &&
-			nextScriptTag.type === 'application/json' &&
-			nextScriptTag.hasAttribute('data-modula-gallery')
-		) {
-			return parseScriptData(nextScriptTag);
-		}
-
-		// Try parent's previous sibling
-		const parent = element.parentElement;
-		if (parent) {
-			const parentPrevScript = parent.previousElementSibling;
-			if (
-				parentPrevScript &&
-				parentPrevScript.tagName === 'SCRIPT' &&
-				parentPrevScript.type === 'application/json' &&
-				parentPrevScript.hasAttribute('data-modula-gallery')
-			) {
-				return parseScriptData(parentPrevScript);
-			}
-		}
-
-		return null;
-	}
-
-	// Look for script tag with matching ID
-	const scriptSelector = `script[data-modula-gallery-id="${galleryId}"]`;
-	const scriptTag = document.querySelector(scriptSelector);
-
+	const scriptTag = findGalleryJsonScriptTag(element);
 	if (scriptTag) {
 		return parseScriptData(scriptTag);
+	}
+
+	const galleryId = element.id || element.getAttribute('data-gallery-id');
+	if (!galleryId) {
+		return null;
 	}
 
 	// Fallback: look for window object
@@ -131,6 +90,19 @@ function parseScriptData(scriptTag) {
 }
 
 /**
+ * @param {Element|null} node
+ * @return {boolean} Whether the node is an inline gallery JSON script.
+ */
+function isGalleryJsonScript(node) {
+	return (
+		!!node &&
+		node.tagName === 'SCRIPT' &&
+		node.type === 'application/json' &&
+		node.hasAttribute('data-modula-gallery')
+	);
+}
+
+/**
  * @param {HTMLElement} element
  * @return {HTMLElement|null}
  */
@@ -141,37 +113,24 @@ function findGalleryJsonScriptTag(element) {
 		const siblings = [
 			element.previousElementSibling,
 			element.nextElementSibling,
+			element.parentElement?.previousElementSibling,
 		];
-		for (const scriptTag of siblings) {
-			if (
-				scriptTag &&
-				scriptTag.tagName === 'SCRIPT' &&
-				scriptTag.type === 'application/json' &&
-				scriptTag.hasAttribute('data-modula-gallery')
-			) {
-				return scriptTag;
-			}
-		}
+		return siblings.find(isGalleryJsonScript) || null;
+	}
 
-		const parent = element.parentElement;
-		if (parent) {
-			const parentPrevScript = parent.previousElementSibling;
-			if (
-				parentPrevScript &&
-				parentPrevScript.tagName === 'SCRIPT' &&
-				parentPrevScript.type === 'application/json' &&
-				parentPrevScript.hasAttribute('data-modula-gallery')
-			) {
-				return parentPrevScript;
-			}
-		}
-
-		return null;
+	// The same gallery embedded twice shares its id, and each embed can carry
+	// its own shortcode attributes; the shortcode prints each root's data right
+	// after it, so that script wins over the page's first match.
+	const ownScript = element.nextElementSibling;
+	if (
+		isGalleryJsonScript(ownScript) &&
+		ownScript.getAttribute('data-modula-gallery-id') === galleryId
+	) {
+		return ownScript;
 	}
 
 	const scriptSelector = `script[data-modula-gallery-id="${galleryId}"]`;
-	const scriptTag = document.querySelector(scriptSelector);
-	return scriptTag || null;
+	return document.querySelector(scriptSelector);
 }
 
 /**

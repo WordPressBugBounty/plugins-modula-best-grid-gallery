@@ -1,10 +1,20 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Handles media integrations for Modula admin.
  */
 class Modula_Media {
 
+	/**
+	 * The gallery select of the list-mode bulk action "Add Images to Modula
+	 * Gallery". Grid mode gets nothing: there the Media Library's selection
+	 * bar offers "Add to gallery" (folders-admin-ui ticket 14).
+	 *
+	 * @return void
+	 */
 	public function modula_enqueue_media() {
 
 		if ( ! is_admin() || ! function_exists( 'get_current_screen' ) ) {
@@ -19,6 +29,10 @@ class Modula_Media {
 			return;
 		}
 
+		if ( 'list' !== self::library_mode() ) {
+			return;
+		}
+
 		$args = array(
 			'post_type'      => 'modula-gallery',
 			'posts_per_page' => -1,
@@ -30,13 +44,7 @@ class Modula_Media {
 		$posts = get_posts( $args );
 
 		$data = array(
-			'posts'    => array(),
-			'l10n'     => array(
-				'add_to_gallery' => 'Add to Modula Gallery',
-				'ajax_failed'    => 'Failed to add images to gallery: ',
-			),
-			'nonce'    => wp_create_nonce( 'modula-ajax-save' ),
-			'ajax_url' => admin_url( 'admin-ajax.php' ),
+			'posts' => array(),
 		);
 
 		if ( $posts ) {
@@ -48,9 +56,25 @@ class Modula_Media {
 			}
 		}
 
-		wp_enqueue_script( 'modula-media-screen', MODULA_URL . 'assets/js/admin/modula-media.js', array( 'media-views', 'media-editor' ), MODULA_LITE_VERSION, true );
+		wp_enqueue_script( 'modula-media-screen', MODULA_URL . 'assets/js/admin/modula-media.js', array( 'jquery', 'wp-util' ), MODULA_LITE_VERSION, true );
 
 		wp_localize_script( 'modula-media-screen', 'modulaGalleries', $data );
+	}
+
+	/**
+	 * The Media Library's mode as upload.php decides it: `?mode=` when it is
+	 * grid or list, else the user's saved choice, else grid.
+	 *
+	 * @return string `grid` or `list`.
+	 */
+	private static function library_mode() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only view switch, as upload.php reads it.
+		$requested = isset( $_GET['mode'] ) ? sanitize_key( wp_unslash( $_GET['mode'] ) ) : '';
+		if ( in_array( $requested, array( 'grid', 'list' ), true ) ) {
+			return $requested;
+		}
+
+		return 'list' === get_user_option( 'media_library_mode', get_current_user_id() ) ? 'list' : 'grid';
 	}
 
 	/**

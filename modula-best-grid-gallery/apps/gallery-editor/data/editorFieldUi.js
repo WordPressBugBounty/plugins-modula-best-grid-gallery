@@ -82,6 +82,7 @@ export const EDITOR_UI_BY_PATH = {
 	'layout.gridImageSize': { sortIndex: 30 },
 	'layout.gridImageDimensions': { sortIndex: 31 },
 	'layout.gridImageCrop': { sortIndex: 32 },
+	'layout.gridStorageImagesHint': { sortIndex: 33 },
 	'layout.parallaxOverlayEnabled': { sortIndex: 35 },
 	'layout.parallaxOverlayBackground': { sortIndex: 36 },
 	'layout.parallaxCaption': { sortIndex: 37 },
@@ -159,6 +160,7 @@ export const EDITOR_UI_BY_PATH = {
 	'captions.belowImageAlignment': { sortIndex: 155 },
 	'captions.belowImageSpacing': { sortIndex: 156 },
 	'captions.belowImagePadding': { sortIndex: 157 },
+	'captions.belowImageBackgroundColor': { sortIndex: 158 },
 	'captions.sectionTitleStyle': { sortIndex: 165 },
 	'captions.titleColor': {
 		sortIndex: 170,
@@ -207,6 +209,7 @@ export const EDITOR_UI_BY_PATH = {
 	'captions.mobileCaptionCopy': { sortIndex: 350 },
 
 	'lightbox.lightbox': { sortIndex: 10 },
+	'lightbox.chrome': { sortIndex: 11 },
 	'lightbox.openOn': { sortIndex: 12 },
 	'lightbox.showNavigation': { sortIndex: 15 },
 	'lightbox.doubleClick': { sortIndex: 25 },
@@ -281,8 +284,7 @@ export const EDITOR_UI_BY_PATH = {
 
 	'pagination.enablePagination': { sortIndex: 9990 },
 	'pagination.themeInheritControls': { sortIndex: 9995 },
-	'pagination.enableInfiniteScroll': { sortIndex: 10000 },
-	'pagination.enableLoadMore': { sortIndex: 10020 },
+	'pagination.navigation': { sortIndex: 10000 },
 	'deeplink.modulaDeeplink': { sortIndex: 10 },
 	'deeplink.modulaDeeplinkOffHint': { sortIndex: 15 },
 	'deeplink.customLinkName': { sortIndex: 20 },
@@ -367,9 +369,11 @@ export const EDITOR_UI_BY_PATH = {
 	'protection.blurProtection': { sortIndex: 50 },
 	'protection.urlProtection': { sortIndex: 60 },
 	'protection.urlProtectionCostHint': { sortIndex: 70 },
+	'protection.storageImagesHint': { sortIndex: 71 },
 
 	'exif.enableExif': { sortIndex: 10 },
 	'exif.enableExifOffHint': { sortIndex: 15 },
+	'exif.storageImagesHint': { sortIndex: 16 },
 	'exif.exifCamera': { sortIndex: 20 },
 	'exif.exifLens': { sortIndex: 30 },
 	'exif.exifShutterSpeed': { sortIndex: 40 },
@@ -417,6 +421,7 @@ export const EDITOR_UI_BY_PATH = {
 	'download.downloadGalleryButton': { sortIndex: 30 },
 	'download.downloadAllGalleryButton': { sortIndex: 40 },
 	'download.downloadImageSizes': { sortIndex: 50 },
+	'download.storageImagesHint': { sortIndex: 51 },
 	'download.sectionGalleryButton': { sortIndex: 60, compactHeading: true },
 	'download.downloadAllLabel': { sortIndex: 70 },
 	'download.downloadAllPosition': { sortIndex: 80 },
@@ -474,6 +479,7 @@ export const EDITOR_UI_BY_PATH = {
 	'slider.imageSize': { sortIndex: 20 },
 	'slider.imageDimensions': { sortIndex: 21 },
 	'slider.imageCrop': { sortIndex: 22 },
+	'slider.storageImagesHint': { sortIndex: 22.5 },
 	'slider.adaptiveHeight': { sortIndex: 23 },
 
 	'slider.sectionSlides': { sortIndex: 30 },

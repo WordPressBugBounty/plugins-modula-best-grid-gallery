@@ -291,6 +291,10 @@ export default {
 						},
 						{
 							type: "field",
+							groupedPath: "layout.gridStorageImagesHint"
+						},
+						{
+							type: "field",
 							groupedPath: "polaroid.scatterMax"
 						},
 						{
@@ -320,6 +324,10 @@ export default {
 						{
 							type: "field",
 							groupedPath: "slider.imageCrop"
+						},
+						{
+							type: "field",
+							groupedPath: "slider.storageImagesHint"
 						},
 						{
 							type: "field",
@@ -738,6 +746,10 @@ export default {
 								{
 									type: "field",
 									groupedPath: "captions.belowImagePadding"
+								},
+								{
+									type: "field",
+									groupedPath: "captions.belowImageBackgroundColor"
 								}
 							],
 							hubHelp: __( "Titles, captions, and where they sit on the image", 'modula-best-grid-gallery' ),
@@ -761,7 +773,8 @@ export default {
 								"captions.compactCaptionMinSize",
 								"captions.belowImageAlignment",
 								"captions.belowImageSpacing",
-								"captions.belowImagePadding"
+								"captions.belowImagePadding",
+								"captions.belowImageBackgroundColor"
 							]
 						},
 						{
@@ -870,11 +883,7 @@ export default {
 								},
 								{
 									type: "field",
-									groupedPath: "pagination.enableInfiniteScroll"
-								},
-								{
-									type: "field",
-									groupedPath: "pagination.enableLoadMore"
+									groupedPath: "pagination.navigation"
 								},
 								{
 									type: "field",
@@ -900,8 +909,7 @@ export default {
 							groupedPaths: [
 								"pagination.maxImagesCount",
 								"pagination.maxImagesCountMobile",
-								"pagination.enableInfiniteScroll",
-								"pagination.enableLoadMore",
+								"pagination.navigation",
 								"pagination.paginationNumber",
 								"pagination.paginationColor",
 								"pagination.activePaginationColor",
@@ -1116,6 +1124,10 @@ export default {
 							items: [
 								{
 									type: "field",
+									groupedPath: "lightbox.chrome"
+								},
+								{
+									type: "field",
 									groupedPath: "lightbox.openOn"
 								},
 								{
@@ -1282,6 +1294,7 @@ export default {
 							],
 							hubHelp: __( "Opening, navigation, text, zoom and slideshow in the lightbox", 'modula-best-grid-gallery' ),
 							groupedPaths: [
+								"lightbox.chrome",
 								"lightbox.openOn",
 								"lightbox.loop",
 								"lightbox.showNavigation",
@@ -1538,6 +1551,10 @@ export default {
 								},
 								{
 									type: "field",
+									groupedPath: "exif.storageImagesHint"
+								},
+								{
+									type: "field",
 									groupedPath: "exif.sectionResult"
 								},
 								{
@@ -1556,6 +1573,7 @@ export default {
 								"exif.exifIso",
 								"exif.exifDate",
 								"exif.enableExifOffHint",
+								"exif.storageImagesHint",
 								"exif.sectionResult",
 								"exif.exifResultPreview"
 							]
@@ -2115,6 +2133,10 @@ export default {
 								{
 									type: "field",
 									groupedPath: "download.downloadImageSizes"
+								},
+								{
+									type: "field",
+									groupedPath: "download.storageImagesHint"
 								}
 							],
 							icon: "download",
@@ -2132,7 +2154,8 @@ export default {
 								"download.downloadAllGalleryButtonIcon",
 								"download.downloadAllGalleryIconColor",
 								"download.customZipName",
-								"download.downloadImageSizes"
+								"download.downloadImageSizes",
+								"download.storageImagesHint"
 							]
 						},
 						{
@@ -2543,6 +2566,10 @@ export default {
 								{
 									type: "field",
 									groupedPath: "protection.urlProtectionCostHint"
+								},
+								{
+									type: "field",
+									groupedPath: "protection.storageImagesHint"
 								}
 							],
 							hubHelp: __( "Modula’s name for the anti-saving tools. They make casual saving harder. None of them stops a screenshot.", 'modula-best-grid-gallery' ),
@@ -2552,7 +2579,8 @@ export default {
 								"protection.blockDragging",
 								"protection.blurProtection",
 								"protection.urlProtection",
-								"protection.urlProtectionCostHint"
+								"protection.urlProtectionCostHint",
+								"protection.storageImagesHint"
 							]
 						},
 						{

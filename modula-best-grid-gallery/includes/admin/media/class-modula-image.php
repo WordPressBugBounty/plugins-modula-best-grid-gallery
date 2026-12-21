@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 class Modula_Image {
 
@@ -19,6 +22,10 @@ class Modula_Image {
 	public function get_image_size( $id, $type = 'creative-gallery', $sizes = array(), $crop = false ) {
 
 		$image_full = wp_get_attachment_image_src( $id, 'full' );
+
+		if ( $image_full && Modula_Storage_Image::is_on_storage( $id ) ) {
+			return $this->get_storage_image_size( $id, $image_full, $sizes, $crop );
+		}
 
 		if ( $image_full ) {
 			$return = array(
@@ -95,6 +102,73 @@ class Modula_Image {
 	}
 
 	/**
+	 * `get_image_size()` for an image on storage: no Modula crop, whatever the
+	 * layout's crop setting; the tile shows the closest WordPress size in the
+	 * bucket (`thumb_url`, with that size's own dimensions). `url` stays the
+	 * full image, as for a local image. `on_storage` tells callers there is
+	 * nothing to resize.
+	 *
+	 * @param int          $id         Attachment id.
+	 * @param array        $image_full `wp_get_attachment_image_src( $id, 'full' )`.
+	 * @param string|array $sizes      Size name, or `array( 'width', 'height' )`.
+	 * @param bool         $crop       Whether the layout would crop to the box; without a crop
+	 *                                 the box is first fitted to the image, as for a local image.
+	 * @return array{url: string, thumb_url: string, width: int, height: int, on_storage: true}
+	 */
+	private function get_storage_image_size( $id, array $image_full, $sizes, $crop ) {
+		if ( is_array( $sizes ) && ! empty( $sizes ) ) {
+			$size = $crop ? $sizes : self::fit_box_to_image( $sizes, (int) $image_full[1], (int) $image_full[2] );
+		} else {
+			$size = is_string( $sizes ) && '' !== $sizes ? $sizes : 'full';
+		}
+		$thumbnail = Modula_Storage_Image::thumbnail( $id, $size );
+		if ( null === $thumbnail ) {
+			$thumbnail = array(
+				'url'    => $image_full[0],
+				'width'  => (int) $image_full[1],
+				'height' => (int) $image_full[2],
+			);
+		}
+		return array(
+			'url'        => $image_full[0],
+			'thumb_url'  => $thumbnail['url'],
+			'width'      => $thumbnail['width'],
+			'height'     => $thumbnail['height'],
+			'on_storage' => true,
+		);
+	}
+
+	/**
+	 * The part of an uncropped box the image fills, as get_image_size() sizes a
+	 * local image without a crop: the box's shorter side keeps its length.
+	 *
+	 * @param array $box          `array( 'width' => int, 'height' => int )`; 0 means any.
+	 * @param int   $image_width  Image width; 0 when unknown.
+	 * @param int   $image_height Image height; 0 when unknown.
+	 * @return array{width: int, height: int}
+	 */
+	private static function fit_box_to_image( array $box, $image_width, $image_height ) {
+		$width  = absint( $box['width'] ?? 0 );
+		$height = absint( $box['height'] ?? 0 );
+		if ( $width <= 0 || $height <= 0 || $image_width <= 0 || $image_height <= 0 ) {
+			return array(
+				'width'  => $width,
+				'height' => $height,
+			);
+		}
+		$ratio = $image_width / $image_height;
+		if ( $width <= $height ) {
+			$height = (int) round( $width / $ratio );
+		} else {
+			$width = (int) round( $height * $ratio );
+		}
+		return array(
+			'width'  => $width,
+			'height' => $height,
+		);
+	}
+
+	/**
 	 * Helper method to return common information about an image.
 	 *
 	 * @since 2.0.0
@@ -112,28 +186,10 @@ class Modula_Image {
 			return new WP_Error( 'modula-gallery-error-no-url', esc_html__( 'No image URL specified for cropping.', 'modula-best-grid-gallery' ) );
 		}
 
-		// Get the image file path.
-		$urlinfo       = wp_parse_url( $url );
-		$wp_upload_dir = wp_upload_dir();
+		$file_path = self::upload_file_path( $url );
 
-		// Interpret the file path of the image.
-		if ( preg_match( '/\/[0-9]{4}\/[0-9]{2}\/.+$/', $urlinfo['path'], $matches ) ) {
-			$file_path = $wp_upload_dir['basedir'] . $matches[0];
-		} else {
-			$pathinfo = wp_parse_url( $url );
-			// $uploads_dir = is_multisite() ? '/files/' : '/wp-content/';
-			$uploads_dir = is_multisite() ? '/files/' : '/' . str_replace( ABSPATH, '', WP_CONTENT_DIR ) . '/';
-			$file_path   = ABSPATH . str_replace( dirname( isset( $_SERVER['SCRIPT_NAME'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SCRIPT_NAME'] ) ) : '' ) . '/', '', strstr( $pathinfo['path'], $uploads_dir ) );
-			$file_path   = preg_replace( '/(\/\/)/', '/', $file_path );
-		}
-
-		// Attempt to stream and import the image if it does not exist based on URL provided.
-		if ( ! file_exists( $file_path ) ) {
-			return new WP_Error( 'modula-gallery-error-no-file', esc_html__( 'No file could be found for the image URL specified.', 'modula-best-grid-gallery' ) );
-		}
-
-		// Attempt to stream and import the image if it does not exist based on URL provided.
-		if ( ! file_exists( $file_path ) ) {
+		// Not in uploads, or not on disk: the caller keeps the original URL.
+		if ( '' === $file_path || ! is_file( $file_path ) ) {
 			return new WP_Error( 'modula-gallery-error-no-file', esc_html__( 'No file could be found for the image URL specified.', 'modula-best-grid-gallery' ) );
 		}
 
@@ -203,6 +259,46 @@ class Modula_Image {
 		);
 
 		return $info;
+	}
+
+	/**
+	 * The file behind an image URL in this site's uploads: the path of the
+	 * uploads base URL maps to the uploads base directory (on a multisite
+	 * sub-site, its own). Scheme, host and query string are ignored, so an
+	 * http/https or language-domain variant maps too; resize_image() has
+	 * already checked that the URL belongs to the site.
+	 *
+	 * @param string $url Image URL.
+	 * @return string The file path, or '' when the URL is not under uploads.
+	 */
+	private static function upload_file_path( $url ) {
+		$uploads = wp_upload_dir();
+		if ( ! empty( $uploads['error'] ) ) {
+			return '';
+		}
+
+		$base_path = rtrim( self::url_path( $uploads['baseurl'] ), '/' ) . '/';
+		$url_path  = self::url_path( $url );
+		if ( 0 !== strpos( $url_path, $base_path ) ) {
+			return '';
+		}
+
+		$relative = substr( $url_path, strlen( $base_path ) );
+		// A ".." segment climbs out, whether separated by "/" or by "\" (a folder separator on Windows).
+		if ( '' === $relative || 1 === preg_match( '#(^|[/\\\\])\.\.([/\\\\]|$)#', $relative ) ) {
+			return '';
+		}
+
+		return rtrim( $uploads['basedir'], '/\\' ) . '/' . $relative;
+	}
+
+	/**
+	 * @param string $url URL.
+	 * @return string Its path, or '' when it has none.
+	 */
+	private static function url_path( $url ) {
+		$parts = wp_parse_url( $url );
+		return ( is_array( $parts ) && isset( $parts['path'] ) ) ? (string) $parts['path'] : '';
 	}
 
 	/**
@@ -303,7 +399,7 @@ class Modula_Image {
 
 			// We only want to resize Media Library images, so we can be sure they get deleted correctly when appropriate.
 			$_wp_attached_file = str_replace( $upload_dir['baseurl'] . '/', '', $url );
-			$get_attachment    = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key='_wp_attached_file' AND meta_value='%s'", $_wp_attached_file ) );
+			$get_attachment    = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key='_wp_attached_file' AND meta_value=%s", $_wp_attached_file ) );
 
 			// Load the WordPress image editor.
 			$editor = wp_get_image_editor( $file_path );
@@ -372,7 +468,7 @@ class Modula_Image {
 
 			// Print possible out of memory errors.
 			if ( is_wp_error( $saved ) ) {
-				@unlink( $dest_file_name );
+				wp_delete_file( $dest_file_name );
 				return $saved;
 			}
 

@@ -1,5 +1,5 @@
 /**
- * Attach vanilla Fancybox open handlers to a gallery React host.
+ * Attach vanilla Lightbox open handlers to a gallery React host.
  * Part of the lightbox open facade bind surface (`lightboxOpenFacade.js`).
  *
  * @package
@@ -58,10 +58,6 @@ export function useModulaGalleryLightbox(config, options = {}) {
 		config?.lightboxDevices,
 		config?.doubleClick,
 		config?.mobileDoubleClick,
-		config?.showOnLightbox,
-		config?.imageLicensing,
-		config?.imageLicensingExtensionActive,
-		config?.licenseCatalog,
 		options.items,
 		options.settings,
 		options.resolveItems,

@@ -81,7 +81,7 @@ export function resolveGalleryItemImageIdFromDom(itemEl) {
 }
 
 /**
- * @param {object|null|undefined} slide Fancybox user slide.
+ * @param {object|null|undefined} slide Lightbox user slide.
  * @return {number}
  */
 export function resolveGalleryItemImageIdFromLightboxSlide(slide) {

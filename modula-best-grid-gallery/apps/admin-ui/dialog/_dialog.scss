@@ -104,9 +104,12 @@
 }
 
 // A short dialog fits its content (a choice of a few buttons, one field).
+// fit-content, not auto: a modal dialog is fixed with top and bottom at 0,
+// so `auto` stretches it to the window's height; the browser's own dialog
+// height is fit-content, which `margin: auto` then centres.
 .modula-admin-dialog.is-small {
 	width: min(480px, calc(100vw - 32px));
-	height: auto;
+	height: fit-content;
 	max-height: calc(100vh - 64px);
 
 	.modula-admin-dialog__title {

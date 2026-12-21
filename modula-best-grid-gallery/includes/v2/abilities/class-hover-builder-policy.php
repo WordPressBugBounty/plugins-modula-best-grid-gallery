@@ -1,7 +1,7 @@
 <?php
 /**
- * Hover Builder nested policy: the catalog's free presets stay writable; premium presets and
- * customization follow Compatible Pro. Effective configuration is authoritative.
+ * Hover Builder presets against builders: the builder a preset writes, and the preset a
+ * builder plays. The effective configuration decides, not its `sourcePresetId` stamp.
  *
  * @package Modula
  */
@@ -13,34 +13,6 @@ use Modula\V2\Motion\Animation_Catalog;
 defined( 'ABSPATH' ) || exit;
 
 final class Hover_Builder_Policy {
-	public const FEATURE = 'hover-builder';
-
-	/**
-	 * @param array<int,array<string,mixed>> $blockers Existing blockers for the patch.
-	 * @param mixed                          $value    Requested field value.
-	 * @return array<int,array<string,mixed>>
-	 */
-	public static function append( array $blockers, string $path, $value ): array {
-		if ( 'hover.builder' !== $path || ! is_array( $value ) ) {
-			return $blockers;
-		}
-		if ( self::compatible_pro_ready() ) {
-			return $blockers;
-		}
-		$matched = self::matching_preset_id( $value );
-		if ( in_array( $matched, self::free_ids(), true ) ) {
-			return $blockers;
-		}
-		$label = '' !== $matched ? $matched : 'customization';
-		$added = Availability::for_requirement( self::requirement(), $path, $label );
-		// Base-scope Availability labels Compatible Pro as modula-pro; this family names hover-builder.
-		foreach ( $added as &$blocker ) {
-			$blocker['feature'] = self::FEATURE;
-		}
-		unset( $blocker );
-		return array_merge( $blockers, $added );
-	}
-
 	/**
 	 * Hover presets the catalog does not mark Pro, in catalog order.
 	 *
@@ -70,13 +42,14 @@ final class Hover_Builder_Policy {
 	}
 
 	/**
-	 * Whether the editor lets this site pick the preset: the free presets, or
-	 * every preset with Compatible Pro (the catalog's `pro` flag, the
-	 * editor's `isHoverPresetLocked`). An image's own hover follows the same
-	 * rule on the frontend (`Images\Item_Fields::hover_builder_for_item`).
+	 * Whether the editor lets this site pick the preset: it has a row in the
+	 * merged catalog. A premium preset has one only when Pro registered it
+	 * (ticket 38); the editor lists the others by name, locked. An image's own
+	 * hover follows the same rule on the frontend
+	 * (`Images\Item_Fields::hover_builder_for_item`).
 	 */
 	public static function preset_available_in_editor( string $id ): bool {
-		return in_array( $id, self::free_ids(), true ) || modula_is_compatible_pro();
+		return isset( Animation_Catalog::presets( 'hover' )[ $id ] );
 	}
 
 	public static function matching_preset_id( array $builder ): string {
@@ -102,25 +75,6 @@ final class Hover_Builder_Policy {
 	 */
 	public static function same_motion( array $a, array $b ): bool {
 		return self::motion_fingerprint( $a ) === self::motion_fingerprint( $b );
-	}
-
-	/**
-	 * @return array{feature:string,scope:string}
-	 */
-	public static function requirement(): array {
-		return array(
-			'feature' => self::FEATURE,
-			'scope'   => 'base',
-		);
-	}
-
-	private static function compatible_pro_ready(): bool {
-		return Field_Requirements::satisfied(
-			array(
-				'feature' => 'modula-pro',
-				'scope'   => 'base',
-			)
-		);
 	}
 
 	/**

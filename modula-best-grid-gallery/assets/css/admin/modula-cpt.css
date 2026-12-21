@@ -3097,19 +3097,10 @@ Some responsive fixes
 	color: white;
 }
 
-#modula-pro-bulk-editor-upsell {
-	position: relative;
-}
-
 #modula-pro-bulk-editor-upsell .button {
 	margin-left: 10px;
-	padding: 0 25px;
-	color: grey;
-	border-color: grey;
-	position: relative;
 }
 
-#modula-pro-bulk-editor-upsell .button:after,
 #modula-video-upsell:after,
 #modula-video-playlist-upsell:after,
 #modula-instagram-upsell:after,

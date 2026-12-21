@@ -62,7 +62,7 @@ function whenIdle(task) {
  * @param {RecoveryDocumentIdentity} args.identity
  * @param {SavedStateMarker}         args.savedState The document's saved-state marker when the editor opened (null: never saved).
  * @param {number}                   [args.delayMs]  Quiet time before a write.
- * @return {Object} The controller: `start`, `stop`, `getOffer`, `subscribe`, `restore`, `discard`, `adoptSavedState`, `flush`.
+ * @return {Object} The controller: `start`, `stop`, `getOffer`, `subscribe`, `restore`, `discard`, `adoptSavedState`, `getSavedState`, `forget`, `flush`.
  */
 export function createRecoveryCopyController({
 	session,
@@ -165,6 +165,13 @@ export function createRecoveryCopyController({
 		}
 	}
 
+	/** Stop following the session; a write still waiting is dropped. */
+	function stop() {
+		unsubscribers.forEach((unsubscribe) => unsubscribe());
+		unsubscribers = [];
+		cancelPendingWrite();
+	}
+
 	return {
 		/** Follow the session's changes and save runs. */
 		start() {
@@ -174,12 +181,7 @@ export function createRecoveryCopyController({
 				session.subscribe(onStatusChange),
 			];
 		},
-		/** Stop following the session; a write still waiting is dropped. */
-		stop() {
-			unsubscribers.forEach((unsubscribe) => unsubscribe());
-			unsubscribers = [];
-			cancelPendingWrite();
-		},
+		stop,
 		/** @return {RecoveryCopyOffer|null} The copy waiting for Restore or Discard. */
 		getOffer: () => pendingOffer?.offer ?? null,
 		/**
@@ -216,6 +218,27 @@ export function createRecoveryCopyController({
 		 */
 		adoptSavedState(marker) {
 			currentSavedState = marker ?? null;
+		},
+		/**
+		 * The marker of the saved state the editor's changes are based on:
+		 * the one it opened with, then the one its last write returned. The
+		 * editor's next save write sends it, and the server refuses the write
+		 * when the document changed since (ADR 0059). A refused write returns
+		 * no marker to adopt, so a Retry never saves over the newer state.
+		 *
+		 * @return {SavedStateMarker} Null for a never-saved document.
+		 */
+		getSavedState: () => currentSavedState,
+		/**
+		 * The author chose to drop the unsaved changes (Reload without
+		 * saving): remove the copy, an offered one included, and stop
+		 * following the session, so no later change, save run or flush
+		 * writes another before the page goes.
+		 */
+		forget() {
+			stop();
+			pendingOffer = null;
+			removeRecoveryCopy(identity);
 		},
 		/** Write a pending change now (the page is being hidden or left). */
 		flush() {

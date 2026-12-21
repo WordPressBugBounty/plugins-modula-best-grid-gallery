@@ -2,10 +2,12 @@
 /**
  * Gallery sorting: the modes a gallery's `modulaSorting` meta can hold.
  *
- * The gallery editor computes the order when a mode is picked; the server
- * stores the order and the mode, and visitors see the stored order. The REST
- * route that stores the mode and the gallery preset ability both read the
- * list from here.
+ * The gallery editor computes the order when a mode is picked (Custom order
+ * is Lite's; the automatic modes' order is Pro's, through the `sortMode`
+ * editor slot, paid-code-to-pro 61); the server stores the order and the
+ * mode, and visitors see the stored order. The REST route that stores the mode
+ * and the gallery preset ability both read the list from here. It keeps every
+ * name without Pro: a stored automatic mode survives a Lite save.
  *
  * @package Modula
  */

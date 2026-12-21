@@ -208,27 +208,6 @@
 	user-select: none;
 }
 
-/* Download-all gallery button (React mount; Pro front CSS may also apply on site). */
-.modula-download-all-button {
-	margin-top: 10px;
-	margin-bottom: 10px;
-	margin-left: 5px;
-}
-
-.modula-download-all-button .modula-download-all {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35em;
-}
-
-.modula-download-all-button .modula-download-all svg {
-	display: block;
-	width: 1.2em;
-	height: 1.2em;
-	flex: 0 0 auto;
-	fill: currentColor;
-}
-
 /* Filter + gallery layout (replaces legacy `.vertical-filters` float rules). */
 .modula-gallery-filter-layout {
 	display: block;

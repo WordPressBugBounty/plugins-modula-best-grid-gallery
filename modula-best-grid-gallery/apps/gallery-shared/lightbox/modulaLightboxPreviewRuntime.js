@@ -26,7 +26,7 @@ function shareButtonsToJson(shareButtons) {
  * @param {Object}                                                                   lightboxOpts
  * @param {number}                                                                   index
  * @param {Record<string, string>}                                                   [shareButtons] Network → share button HTML (`Modula_Helper::render_lightbox_share_template()`).
- * @return {unknown} The Fancybox instance.
+ * @return {unknown} The Lightbox instance.
  */
 export function openModulaLightboxPreview(
 	links,

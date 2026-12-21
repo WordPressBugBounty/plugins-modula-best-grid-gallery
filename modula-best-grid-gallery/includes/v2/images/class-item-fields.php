@@ -15,6 +15,7 @@
 namespace Modula\V2\Images;
 
 use Modula\V2\Abilities\Hover_Builder_Policy;
+use Modula\V2\Motion\Animation_Catalog;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -118,15 +119,22 @@ final class Item_Fields {
 	}
 
 	/**
+	 * A premium preset Lite names for Pro is kept whether or not Pro registered
+	 * it, so a save without Pro does not drop it (ADR 0062: stored values are kept).
+	 *
 	 * @param mixed $raw Preset id.
-	 * @return string A catalog preset id, or '' (the gallery's hover).
+	 * @return string A catalog or premium preset id, or '' (the gallery's hover).
 	 */
 	public static function sanitize_hover_preset( $raw ): string {
 		if ( ! is_string( $raw ) ) {
 			return '';
 		}
 		$id = sanitize_key( $raw );
-		return '' !== $id && null !== Hover_Builder_Policy::applied_builder( $id ) ? $id : '';
+		if ( '' === $id ) {
+			return '';
+		}
+		$known = null !== Hover_Builder_Policy::applied_builder( $id ) || isset( Animation_Catalog::premium_hover_names()[ $id ] );
+		return $known ? $id : '';
 	}
 
 	/**

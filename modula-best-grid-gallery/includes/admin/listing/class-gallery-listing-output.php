@@ -39,6 +39,12 @@ class Gallery_Listing_Output {
 			'assets/js/admin/gallery-listing-ai'
 		);
 
+		wp_set_script_translations(
+			'modula-ai-gallery',
+			'modula-best-grid-gallery',
+			MODULA_PATH . 'languages'
+		);
+
 		$scripts->load_css_asset(
 			'modula-ai-gallery',
 			'assets/js/admin/gallery-listing-ai',

@@ -1,5 +1,5 @@
 /**
- * Lazy-load Fancybox open pipeline + styles on first lightbox interaction.
+ * Lazy-load Lightbox open pipeline + styles on first lightbox interaction.
  *
  * @package
  */

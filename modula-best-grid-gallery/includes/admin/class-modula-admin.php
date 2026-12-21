@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Modula Admin class
@@ -8,6 +11,8 @@ class Modula_Admin {
 	public function __construct() {
 		// Register our submenus
 		add_action( 'admin_menu', array( $this, 'register_submenus' ) );
+		// The last hook before WordPress checks that the requested page exists.
+		add_action( 'admin_menu', array( $this, 'redirect_upgrade_menu_link' ) );
 		add_action( 'modula_scripts_before_wp_modula', array( $this, 'add_autosuggest_scripts' ) );
 		add_action( 'wp_ajax_modula_autocomplete', array( $this, 'autocomplete_url' ) );
 		add_action( 'delete_attachment', array( $this, 'delete_resized_image' ) );
@@ -16,7 +21,8 @@ class Modula_Admin {
 
 		add_filter( 'admin_body_class', array( $this, 'add_body_class' ) );
 
-		// WP Media ajax hook to add images to gallery
+		// The retired grid toolbar's AJAX add, kept deprecated for one release (since 3.0.23)
+		// for a site or add-on that still posts to it.
 		add_action( 'wp_ajax_add_images_to_gallery', array( $this, 'add_images_to_gallery_callback' ) );
 
 		// WP Media( list view ) add images to gallery bulk action
@@ -134,6 +140,33 @@ class Modula_Admin {
 	}
 
 	/**
+	 * The menu's upgrade entries (`#modula-albums` and the like) open a modal
+	 * from a script that only Modula's screens load. Followed from any other
+	 * screen, the link is a request for an empty `page`, which WordPress
+	 * refuses. Send it to the galleries instead: the browser keeps the
+	 * fragment, and the script there opens the modal it names.
+	 *
+	 * @return void
+	 */
+	public function redirect_upgrade_menu_link() {
+		global $pagenow;
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- a menu link; only compared, nothing is changed.
+		$is_empty_modula_page = 'edit.php' === $pagenow
+			&& isset( $_GET['page'], $_GET['post_type'] )
+			&& '' === $_GET['page']
+			&& 'modula-gallery' === $_GET['post_type'];
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! $is_empty_modula_page ) {
+			return;
+		}
+
+		wp_safe_redirect( admin_url( 'edit.php?post_type=modula-gallery' ) );
+		exit;
+	}
+
+	/**
 	 * Update modula-checks option for lightbox upgrade notice 1
 	 *
 	 * @since 2.3.0
@@ -211,10 +244,16 @@ class Modula_Admin {
 	}
 
 	/**
-	 * Adds images to a specific gallery
+	 * Adds images to a specific gallery: the AJAX action `add_images_to_gallery`
+	 * of the Media Library grid's former "Add to Modula Gallery" control.
+	 *
+	 * @deprecated 3.0.23 The Media Library's selection bar adds to Beta
+	 *             galleries ("Add to gallery"); list mode keeps its bulk action.
+	 *             Kept, unchanged, for one release for code that still posts here.
 	 */
 	public function add_images_to_gallery_callback() {
-		// Verifică nonce-ul pentru securitate
+		_deprecated_function( __METHOD__, '3.0.23', esc_html__( 'the Media Library\'s "Add to gallery"', 'modula-best-grid-gallery' ) );
+
 		check_ajax_referer( 'modula-ajax-save', 'nonce' );
 
 		$post_images = isset( $_POST['selected'] ) ? json_decode( stripslashes( $_POST['selected'] ), true ) : array();
@@ -277,21 +316,25 @@ class Modula_Admin {
 		$skipped_text = ( $data['counter']['skipped'] === 1 ) ? __( 'image was', 'modula-best-grid-gallery' ) : __( 'images were', 'modula-best-grid-gallery' );
 
 		// Construct the response message
-		$message = apply_filters(
+		$message = apply_filters_deprecated(
 			'modula_grid_add_images_to_gallery_message',
-			sprintf(
-				esc_html__( '%1$d %2$s added, and %3$d %4$s skipped (already added in the gallery or incorrect extension).', 'modula-best-grid-gallery' ),
-				absint( $data['counter']['added'] ),
-				esc_html( $image_text ),
-				absint( $data['counter']['skipped'] ),
-				esc_html( $skipped_text ),
+			array(
+				sprintf(
+					/* translators: 1: number of images added, 2: "image was" or "images were", 3: number of images skipped, 4: "image was" or "images were" */
+					esc_html__( '%1$d %2$s added, and %3$d %4$s skipped (already added in the gallery or incorrect extension).', 'modula-best-grid-gallery' ),
+					absint( $data['counter']['added'] ),
+					esc_html( $image_text ),
+					absint( $data['counter']['skipped'] ),
+					esc_html( $skipped_text )
+				),
+				$post_images,
+				$gallery_id,
+				$current_images,
 			),
-			$post_images,
-			$gallery_id,
-			$current_images
+			'3.0.23'
 		);
 
-		$data = apply_filters( 'modula_grid_add_images_to_gallery', $data, $post_images, $gallery_id, $current_images );
+		$data = apply_filters_deprecated( 'modula_grid_add_images_to_gallery', array( $data, $post_images, $gallery_id, $current_images ), '3.0.23' );
 		update_post_meta( $gallery_id, 'modula-images', $data['old_images'] );
 
 		$notice = array(

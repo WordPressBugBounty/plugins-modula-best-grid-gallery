@@ -1,14 +1,14 @@
 /**
  * Image edit panel (canvas "Edit image"): replaces the settings panel in its
  * column. The header pages through the gallery; the cards hold the file, the
- * text, the link, the filters and the hover effect, and "More settings" holds
- * Video, EXIF, Watermark and Advanced. Edits change the item in the preview at
- * once; the editor save stores them (ADR 0059).
+ * text, the link, the cards Pro adds (the filters) and the hover effect, and
+ * "More settings" holds Video, the sections Pro adds (EXIF, Watermark) and
+ * Advanced. Edits change the item in the preview at once; the editor save
+ * stores them (ADR 0059).
  */
 import { useCallback, useEffect, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { ItemEditCard, ItemEditPanelHeader } from 'editor-shell';
-import { isWpTruthy } from '../../logic/wpTruthy';
+import { ItemEditPanelHeader } from 'editor-shell';
 import { useModulaSettingsEditorConfig } from '../../hooks/useModulaSettingsEditorConfig';
 import { usePreviewReduxStoreItems } from '../../hooks/usePreviewReduxStoreItems';
 import { useImageMetadataForm } from '../../form/useImageMetadataForm';
@@ -18,11 +18,11 @@ import { useGalleryItemEditSidebar } from '../../context/GalleryItemEditSidebarC
 import { useGalleryPreviewAdminActionsOptional } from '../../hooks/useGalleryPreviewAdminActionsOptional';
 import { buildImageMetadataPreviewChips } from '../../utils/imageMetadataPreviewMeta';
 import { resolveGalleryAdminPostId } from '../../utils/resolveGalleryAdminPostId';
-import FreeformStackingControls from './FreeformStackingControls';
+import CanvasItemPanelControls from './CanvasItemPanelControls';
 import ImageEditFileCard from './ImageEditFileCard';
-import ImageEditFiltersField from './ImageEditFiltersField';
 import ImageEditHoverCard from './ImageEditHoverCard';
 import ImageEditLinkCard from './ImageEditLinkCard';
+import ImageEditMainSections from './ImageEditMainSections';
 import ImageEditMoreSettings from './ImageEditMoreSettings';
 import ImageEditTextCard from './ImageEditTextCard';
 import { removeAfterFlush, useItemEditPager } from './useItemEditPager';
@@ -73,13 +73,14 @@ export default function GalleryItemEditPanel({ storeIndex }) {
 	);
 	const media = mediaQuery.data;
 
-	const { filtersGate, videoGate, exifGate, flush } =
-		useGalleryItemMetadataEdits({
-			storeIndex,
-			attachmentId,
-			form,
-			enabled: Boolean(item && galleryId),
-		});
+	const { videoGate, flush } = useGalleryItemMetadataEdits({
+		storeIndex,
+		attachmentId,
+		form,
+		item,
+		onStorage: item?.onStorage === true,
+		enabled: Boolean(item && galleryId),
+	});
 
 	useEffect(() => {
 		return () => {
@@ -124,7 +125,6 @@ export default function GalleryItemEditPanel({ storeIndex }) {
 
 	const values = gallerySettingsForm.state.values;
 	const galleryType = values?.general?.type || values?.type || '';
-	const watermarkApplied = isWpTruthy(item.watermarkApplied);
 
 	return (
 		<div className="modula-settings-panel modula-gallery-item-edit-panel">
@@ -145,35 +145,28 @@ export default function GalleryItemEditPanel({ storeIndex }) {
 						.join(' · ')}
 					onRemove={onRemove}
 				/>
-				<FreeformStackingControls storeIndex={storeIndex} />
+				<CanvasItemPanelControls storeIndex={storeIndex} />
 				<ImageEditTextCard
 					form={form}
 					storeIndex={storeIndex}
 					attachmentId={attachmentId}
 				/>
 				<ImageEditLinkCard form={form} />
-				{filtersGate.allowed ? (
-					<ItemEditCard>
-						<form.Field name="filters">
-							{(field) => (
-								<ImageEditFiltersField
-									value={field.state.value ?? ''}
-									onChange={(v) => field.handleChange(v)}
-								/>
-							)}
-						</form.Field>
-					</ItemEditCard>
-				) : null}
+				<ImageEditMainSections
+					form={form}
+					item={item}
+					attachmentId={attachmentId}
+					settings={values}
+					onStorage={item.onStorage === true}
+				/>
 				<ImageEditHoverCard form={form} />
 				<ImageEditMoreSettings
 					form={form}
+					item={item}
 					attachmentId={attachmentId}
 					showVideo={videoGate.allowed}
-					showExif={
-						exifGate.allowed && Boolean(values?.exif?.enableExif)
-					}
-					showWatermark={Boolean(editor.isPro) || watermarkApplied}
-					watermarkApplied={watermarkApplied}
+					settings={values}
+					onStorage={item.onStorage === true}
 				/>
 			</div>
 		</div>

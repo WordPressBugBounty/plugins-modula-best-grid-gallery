@@ -1,3 +1,8 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
 <!-- Modula Social Tags -->
 <meta property='og:type' content="<?php
 echo esc_html( $og_data['type'] ); ?>"/>

@@ -13,13 +13,7 @@ import {
 import { releaseModulaGalleryItemPointerFocus } from './releaseModulaGalleryItemPointerFocus';
 import { bindModulaLightboxActivation } from './bindModulaLightboxActivation';
 import { buildModulaLightboxSlidesFromItems } from './buildModulaLightboxSlidesFromItems';
-import { withDeeplinkHashes } from './modulaDeeplinkFromHash';
-import {
-	buildLicenseCaptionHtml,
-	getLicenseEntry,
-	licensingTruthy,
-	mergeLightboxCaptionWithLicensing,
-} from '../utils/licensing';
+import { withLightboxPositions } from './lightboxItemPositions';
 import {
 	normalizeGalleryItemImageId,
 	resolveGalleryItemImageIdFromDom,
@@ -284,32 +278,6 @@ export function resolveLightboxStartIndex(clickedLink, slides, rootEl) {
 }
 
 /**
- * @param {HTMLElement} link
- * @param {Object}      [config]
- * @return {string}
- */
-function resolveLicensingCaptionForLink(link, config) {
-	if (
-		!config ||
-		!licensingTruthy(config.showOnLightbox) ||
-		!licensingTruthy(config.imageLicensingExtensionActive)
-	) {
-		return '';
-	}
-	const itemKey =
-		link?.getAttribute('data-image-licensing') ||
-		link?.dataset?.imageLicensing ||
-		'';
-	const galleryKey =
-		typeof config.imageLicensing === 'string'
-			? config.imageLicensing
-			: 'none';
-	const effectiveKey = itemKey && itemKey !== 'none' ? itemKey : galleryKey;
-	const entry = getLicenseEntry(config.licenseCatalog, effectiveKey);
-	return buildLicenseCaptionHtml(entry);
-}
-
-/**
  * @param {HTMLElement} itemEl
  * @param {Object}      [config]
  * @return {{ src: string, opts: object }|null}
@@ -343,12 +311,8 @@ export function buildModulaLightboxSlideFromItemElement(itemEl, config) {
 	if (!full && !isVideo) {
 		return null;
 	}
-	const baseCaption =
+	const caption =
 		link.dataset.caption || link.getAttribute('data-caption') || '';
-	const caption = mergeLightboxCaptionWithLicensing(
-		baseCaption,
-		resolveLicensingCaptionForLink(link, config)
-	);
 	const thumb =
 		link.getAttribute('data-thumb') ||
 		link.dataset.thumb ||
@@ -402,7 +366,7 @@ export function buildModulaLightboxSlideFromItemElement(itemEl, config) {
 		item_id: link.getAttribute('data-image-id') || '',
 		image_id: imageIdStr,
 		/*
-		 * Fancybox Video plugin: slide.autoplay ?? Carousel.Video.autoplay.
+		 * Lightbox Video plugin: slide.autoplay ?? Carousel.Video.autoplay.
 		 * Always set explicitly on video slides so item overrides win.
 		 */
 		...(videoPlayback
@@ -482,7 +446,7 @@ async function resolveLightboxSourceItems(context = {}) {
 /**
  * @param {HTMLElement}                        rootEl
  * @param {Object}                             config
- * @param {number|((slides: Array) => number)} startIndex Resolve a deeplink after its catalog loads; -1 means no match.
+ * @param {number|((slides: Array) => number)} startIndex Resolve the start after the catalog loads (`useGalleryLightboxOpener`); -1 means no match.
  * @param {Object}                             context
  * @return {Promise<boolean>}
  */
@@ -500,7 +464,7 @@ export async function openModulaGalleryLightboxAtRoot(
 	}
 	return requestModulaLightboxOpen(rootEl, async () => {
 		const items = await resolveLightboxSourceItems(context);
-		const slides = withDeeplinkHashes(
+		const slides = withLightboxPositions(
 			resolveModulaLightboxSlides({
 				items,
 				settings: context.settings,
@@ -508,7 +472,6 @@ export async function openModulaGalleryLightboxAtRoot(
 				rootEl,
 			}),
 			context.catalogItems,
-			context.settings,
 			config
 		);
 		if (slides.length === 0) {
@@ -528,6 +491,7 @@ export async function openModulaGalleryLightboxAtRoot(
 				settings: context.settings,
 				galleryId: config.galleryId,
 				galleryComments: config.galleryComments,
+				metadata: config.metadata,
 				shareButtonsJson: resolveModulaShareButtonsJson(config),
 				openedViaKeyboard: Boolean(context.openedViaKeyboard),
 				galleryHostEl: rootEl,
@@ -575,7 +539,7 @@ export async function openModulaGalleryLightboxFromClick({
 			items,
 			resolveItems,
 		});
-		const slides = withDeeplinkHashes(
+		const slides = withLightboxPositions(
 			resolveModulaLightboxSlides({
 				items: sourceItems,
 				settings,
@@ -583,7 +547,6 @@ export async function openModulaGalleryLightboxFromClick({
 				rootEl,
 			}),
 			catalogItems,
-			settings,
 			config
 		);
 		if (slides.length === 0) {
@@ -607,6 +570,7 @@ export async function openModulaGalleryLightboxFromClick({
 				settings,
 				galleryId: config.galleryId,
 				galleryComments: config.galleryComments,
+				metadata: config.metadata,
 				shareButtonsJson: resolveModulaShareButtonsJson(config),
 				openedViaKeyboard,
 				triggerEl: clickedLink,

@@ -1007,521 +1007,61 @@ export default {
 			id: "caption-spotlight",
 			kind: "hover",
 			label: __( "Caption spotlight", 'modula-best-grid-gallery' ),
-			description: __( "For storytelling galleries where the caption is the main content layer.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "blur-in",
-					captionEnter: "slide-up",
-					socialEnter: "fade",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 340,
-					cardEnterDelayMs: 40,
-					titleEnterDurationMs: 340,
-					captionEnterDurationMs: 340,
-					socialEnterDurationMs: 340,
-					titleEnterDelayMs: 40,
-					captionEnterDelayMs: 40,
-					socialEnterDelayMs: 40,
-					titleEnterStaggerMs: 70,
-					captionEnterStaggerMs: 70,
-					socialEnterStaggerMs: 70,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 56
-						},
-						caption: {
-							x: 50,
-							y: 70
-						},
-						social: {
-							x: 50,
-							y: 86
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(17,24,39,.64)",
-					hoverOpacity: 64
-				}
-			}
+			premium: true
 		},
 		{
 			id: "cinematic-dark",
 			kind: "hover",
 			label: __( "Cinematic dark", 'modula-best-grid-gallery' ),
-			description: __( "Darker, slower, dramatic reveal for large photography tiles.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "lift",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "blur-in",
-					captionEnter: "slide-up",
-					socialEnter: "slide-up",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 420,
-					cardEnterDelayMs: 50,
-					titleEnterDurationMs: 420,
-					captionEnterDurationMs: 420,
-					socialEnterDurationMs: 420,
-					titleEnterDelayMs: 50,
-					captionEnterDelayMs: 50,
-					socialEnterDelayMs: 50,
-					titleEnterStaggerMs: 80,
-					captionEnterStaggerMs: 80,
-					socialEnterStaggerMs: 80,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 60
-						},
-						caption: {
-							x: 50,
-							y: 74
-						},
-						social: {
-							x: 50,
-							y: 88
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(2,6,23,.72)",
-					hoverOpacity: 72
-				}
-			}
+			premium: true
 		},
 		{
 			id: "editorial-corner-left",
 			kind: "hover",
 			label: __( "Editorial corner left", 'modula-best-grid-gallery' ),
-			description: __( "Magazine-like top-left stack: copy reveals together on hover.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "slide-right",
-					captionEnter: "slide-right",
-					socialEnter: "fade",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 280,
-					cardEnterDelayMs: 10,
-					titleEnterDurationMs: 280,
-					captionEnterDurationMs: 280,
-					socialEnterDurationMs: 280,
-					titleEnterDelayMs: 10,
-					captionEnterDelayMs: 10,
-					socialEnterDelayMs: 10,
-					titleEnterStaggerMs: 35,
-					captionEnterStaggerMs: 35,
-					socialEnterStaggerMs: 35,
-					slotPositions: {
-						title: {
-							x: 12,
-							y: 16
-						},
-						caption: {
-							x: 12,
-							y: 30
-						},
-						social: {
-							x: 12,
-							y: 46
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(16,24,39,.3)",
-					hoverOpacity: 30
-				}
-			}
+			premium: true
 		},
 		{
 			id: "editorial-corner-right",
 			kind: "hover",
 			label: __( "Editorial corner right", 'modula-best-grid-gallery' ),
-			description: __( "Clean top-right editorial layout: stacked copy reveals on hover.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "slide-left",
-					captionEnter: "slide-left",
-					socialEnter: "fade",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 280,
-					cardEnterDelayMs: 10,
-					titleEnterDurationMs: 280,
-					captionEnterDurationMs: 280,
-					socialEnterDurationMs: 280,
-					titleEnterDelayMs: 10,
-					captionEnterDelayMs: 10,
-					socialEnterDelayMs: 10,
-					titleEnterStaggerMs: 35,
-					captionEnterStaggerMs: 35,
-					socialEnterStaggerMs: 35,
-					slotPositions: {
-						title: {
-							x: 88,
-							y: 16
-						},
-						caption: {
-							x: 88,
-							y: 30
-						},
-						social: {
-							x: 88,
-							y: 46
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(15,23,42,.34)",
-					hoverOpacity: 34
-				}
-			}
+			premium: true
 		},
 		{
 			id: "monochrome-frame",
 			kind: "hover",
 			label: __( "Monochrome", 'modula-best-grid-gallery' ),
-			description: __( "Grayscale editorial hover with compact stacked content.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "grayscale",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "slide-up",
-					captionEnter: "slide-up",
-					socialEnter: "fade",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 300,
-					cardEnterDelayMs: 15,
-					titleEnterDurationMs: 300,
-					captionEnterDurationMs: 300,
-					socialEnterDurationMs: 300,
-					titleEnterDelayMs: 15,
-					captionEnterDelayMs: 15,
-					socialEnterDelayMs: 15,
-					titleEnterStaggerMs: 45,
-					captionEnterStaggerMs: 45,
-					socialEnterStaggerMs: 45,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 24
-						},
-						caption: {
-							x: 50,
-							y: 42
-						},
-						social: {
-							x: 50,
-							y: 62
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(15,17,21,.36)",
-					hoverOpacity: 36
-				}
-			}
+			premium: true
 		},
 		{
 			id: "social-strip-bottom",
 			kind: "hover",
 			label: __( "Social strip bottom", 'modula-best-grid-gallery' ),
-			description: __( "Keeps social actions predictable at the bottom while text enters above.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: true,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "slide-down",
-					captionEnter: "slide-right",
-					socialEnter: "slide-up",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 300,
-					cardEnterDelayMs: 25,
-					titleEnterDurationMs: 300,
-					captionEnterDurationMs: 300,
-					socialEnterDurationMs: 300,
-					titleEnterDelayMs: 25,
-					captionEnterDelayMs: 25,
-					socialEnterDelayMs: 25,
-					titleEnterStaggerMs: 55,
-					captionEnterStaggerMs: 55,
-					socialEnterStaggerMs: 55,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 20
-						},
-						caption: {
-							x: 50,
-							y: 36
-						},
-						social: {
-							x: 50,
-							y: 88
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(11,18,32,.56)",
-					hoverOpacity: 56
-				}
-			}
+			premium: true
 		},
 		{
 			id: "product-card-clean",
 			kind: "hover",
 			label: __( "Product card clean", 'modula-best-grid-gallery' ),
-			description: __( "A restrained product/gallery hover: no tile motion, low overlay, bottom-stacked content.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "fade",
-					captionEnter: "slide-up",
-					socialEnter: "fade",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 240,
-					cardEnterDelayMs: 0,
-					titleEnterDurationMs: 240,
-					captionEnterDurationMs: 240,
-					socialEnterDurationMs: 240,
-					titleEnterDelayMs: 0,
-					captionEnterDelayMs: 0,
-					socialEnterDelayMs: 0,
-					titleEnterStaggerMs: 25,
-					captionEnterStaggerMs: 25,
-					socialEnterStaggerMs: 25,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 70
-						},
-						caption: {
-							x: 50,
-							y: 82
-						},
-						social: {
-							x: 50,
-							y: 92
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(0,0,0,.24)",
-					hoverOpacity: 24
-				}
-			}
+			premium: true
 		},
 		{
 			id: "soft-zoom-stack",
 			kind: "hover",
 			label: __( "Soft zoom stack", 'modula-best-grid-gallery' ),
-			description: __( "Friendly modern preset with soft zoom and bottom stacked metadata.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "zoom",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "blur-in",
-					captionEnter: "slide-up",
-					socialEnter: "slide-up",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 350,
-					cardEnterDelayMs: 35,
-					titleEnterDurationMs: 350,
-					captionEnterDurationMs: 350,
-					socialEnterDurationMs: 350,
-					titleEnterDelayMs: 35,
-					captionEnterDelayMs: 35,
-					socialEnterDelayMs: 35,
-					titleEnterStaggerMs: 65,
-					captionEnterStaggerMs: 65,
-					socialEnterStaggerMs: 65,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 60
-						},
-						caption: {
-							x: 50,
-							y: 72
-						},
-						social: {
-							x: 50,
-							y: 84
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(15,23,42,.6)",
-					hoverOpacity: 60
-				}
-			}
+			premium: true
 		},
 		{
 			id: "accessible-no-motion",
 			kind: "hover",
 			label: __( "Accessible no motion", 'modula-best-grid-gallery' ),
-			description: __( "No animation preset: content appears on hover without movement or scaling.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "none",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "none",
-					captionEnter: "none",
-					socialEnter: "none",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 180,
-					cardEnterDelayMs: 0,
-					titleEnterDurationMs: 180,
-					captionEnterDurationMs: 180,
-					socialEnterDurationMs: 180,
-					titleEnterDelayMs: 0,
-					captionEnterDelayMs: 0,
-					socialEnterDelayMs: 0,
-					titleEnterStaggerMs: 0,
-					captionEnterStaggerMs: 0,
-					socialEnterStaggerMs: 0,
-					slotPositions: {
-						title: {
-							x: 50,
-							y: 64
-						},
-						caption: {
-							x: 50,
-							y: 76
-						},
-						social: {
-							x: 50,
-							y: 88
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(0,0,0,.42)",
-					hoverOpacity: 42
-				}
-			}
+			premium: true
 		},
 		{
 			id: "corner-frame",
 			kind: "hover",
 			label: __( "Corner frame", 'modula-best-grid-gallery' ),
-			description: __( "A solid frame slides over the image edges from two opposite corners, with the title and caption on its bottom band.", 'modula-best-grid-gallery' ),
-			galleryTypes: "all",
-			pro: true,
-			inlineSocial: false,
-			composition: {
-				builder: {
-					cardTreatment: "none",
-					graphicElement: "corner-frame",
-					graphicVisibility: "on-hover",
-					dimOverlay: true,
-					titleEnter: "fade",
-					captionEnter: "fade",
-					socialEnter: "slide-left",
-					titleVisibility: "on-hover",
-					captionVisibility: "on-hover",
-					socialVisibility: "on-hover",
-					cardEnterDurationMs: 350,
-					cardEnterDelayMs: 0,
-					titleEnterDurationMs: 350,
-					captionEnterDurationMs: 350,
-					socialEnterDurationMs: 350,
-					titleEnterDelayMs: 0,
-					captionEnterDelayMs: 0,
-					socialEnterDelayMs: 0,
-					titleEnterStaggerMs: 25,
-					captionEnterStaggerMs: 25,
-					socialEnterStaggerMs: 25,
-					slotPositions: {
-						title: {
-							x: 6,
-							y: 86
-						},
-						caption: {
-							x: 6,
-							y: 94
-						},
-						social: {
-							x: 94,
-							y: 14
-						}
-					}
-				},
-				hover: {
-					hoverColor: "rgba(16,16,16,.4)",
-					hoverOpacity: 40
-				}
-			}
+			premium: true
 		},
 		{
 			id: "captions",

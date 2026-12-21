@@ -1,6 +1,7 @@
 /* Composable hover (v2): classes from PHP Modula_Item_Data_Processor::process_hover_effects */
 
 @use "text-scrim" as *;
+@use "hover-card-shadows" as cards;
 
 .modula .modula-items .modula-item.modula-hover-v2 .figc-inner {
 	display: flex;
@@ -66,7 +67,14 @@
 	filter: grayscale(1);
 }
 
+/*
+ * Lift and Tilt name their hover shadow on the card, so a layout that draws it
+ * on an inner box (Showcase's enlarged centre photo) reads the same value. The
+ * shadow is built from `_hover-card-shadows.scss`, whose extents also size
+ * Showcase's room for it.
+ */
 .modula .modula-items .modula-item.modula-hover-v2.modula-hover-card--lift {
+	--modula-hover-card-shadow: #{cards.shadow(lift)};
 	transition:
 		transform var(--modula-hover-card-enter-duration, 250ms) ease,
 		box-shadow var(--modula-hover-card-enter-duration, 250ms) ease;
@@ -77,7 +85,7 @@
 .modula .modula-items .modula-item.modula-hover-v2.modula-hover-card--lift:focus-within:has(:focus-visible) {
 	transition-delay: var(--modula-hover-card-enter-delay, 0ms);
 	transform: translateY(-4px);
-	box-shadow: 0 14px 28px rgba(0, 0, 0, 0.18);
+	box-shadow: var(--modula-hover-card-shadow);
 }
 
 /*
@@ -87,6 +95,7 @@
  * over the item. Without it (keyboard focus) they hold their centred pose.
  */
 .modula .modula-items .modula-item.modula-hover-v2.modula-hover-card--tilt {
+	--modula-hover-card-shadow: #{cards.shadow(tilt)};
 	transition:
 		transform var(--modula-hover-card-enter-duration, 250ms) ease-out,
 		box-shadow var(--modula-hover-card-enter-duration, 250ms) ease;
@@ -102,7 +111,7 @@
 		rotateY(calc(var(--modula-hover-pointer-x, 0) * 20deg))
 		rotateX(calc(var(--modula-hover-pointer-y, 0) * -20deg))
 		scale(1.03);
-	box-shadow: 0 18px 40px rgba(17, 21, 24, 0.28);
+	box-shadow: var(--modula-hover-card-shadow);
 }
 
 /* Spotlight: the item under the pointer grows a little while the others dim. */

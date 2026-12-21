@@ -1,0 +1,4 @@
+// admin-ui styles for the library (ADR 0060): tokens, component rules and the
+// Figtree font, all scoped to AdminUiRoot. Every entry stylesheet `@use`s this
+// file once; no other library stylesheet loads admin-ui.
+@use "admin-ui/styles";

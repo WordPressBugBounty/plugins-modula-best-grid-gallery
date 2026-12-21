@@ -25,6 +25,10 @@ final class Intake_Attachment {
 		};
 		add_filter( 'wp_handle_upload', $capture_file, PHP_INT_MAX, 2 );
 		add_action( 'add_attachment', $capture, -999 );
+		// media_handle_sideload() is in media.php and calls wp_handle_sideload() (file.php) and wp_generate_attachment_metadata() (image.php).
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
 		$id = null;
 		try {
 			$id = media_handle_sideload( $file, 0 );

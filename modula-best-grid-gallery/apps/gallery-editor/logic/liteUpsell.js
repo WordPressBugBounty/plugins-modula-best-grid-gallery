@@ -45,6 +45,7 @@ import { isFieldEntryShown } from './settingsPanelSections';
  * @property {string}            guarantee     Money-back line, '' without catalog data.
  * @property {string}            licenseKeyUrl "I already have a license key", '' without catalog data.
  * @property {string}            [feature]     What a popover says is locked, e.g. Zoom.
+ * @property {string}            [description] What the feature does, for a popover nothing else explains.
  */
 
 /**
@@ -217,6 +218,89 @@ export function resolveProCoreUpsell(
 }
 
 /**
+ * The upsell a premium hover preset Pro did not register opens when it is
+ * chosen in a hover menu (paid-code-to-pro 41): named after the preset, on
+ * Pro core's plan, with what Pro adds.
+ *
+ * @param {string} presetLabel The preset's name, e.g. Caption spotlight.
+ * @param {Object} editor      Editor config.
+ * @return {LiteUpsell|null} The upsell, or null in Pro.
+ */
+export function resolvePremiumHoverUpsell(presetLabel, editor) {
+	const description = __(
+		'Ten more hover presets come with Modula Pro.',
+		'modula-best-grid-gallery'
+	);
+	const upsell = resolveProCoreUpsell(
+		{
+			needsProMessage: description,
+			ctaLabel: __('Get Pro', 'modula-best-grid-gallery'),
+			pricingQuery:
+				'utm_source=upsell&utm_medium=gallery-editor&utm_campaign=hover-presets',
+		},
+		editor
+	);
+	return upsell && { ...upsell, feature: presetLabel, description };
+}
+
+/**
+ * The upsell of the Sort popover's "Automatic sorting" row, which stands for
+ * the automatic sort modes Pro did not register (paid-code-to-pro 61): it
+ * names them and says what they do.
+ *
+ * @param {Object} editor Editor config.
+ * @return {LiteUpsell|null} The upsell, or null in Pro.
+ */
+export function resolveAutomaticSortUpsell(editor) {
+	const description = __(
+		'Order your images by date created, date modified, title or file name, or shuffle them, in one click.',
+		'modula-best-grid-gallery'
+	);
+	const upsell = resolveProCoreUpsell(
+		{
+			needsProMessage: description,
+			ctaLabel: __('Get Pro', 'modula-best-grid-gallery'),
+			pricingQuery:
+				'utm_source=upsell&utm_medium=gallery-editor&utm_campaign=sort',
+		},
+		editor
+	);
+	return (
+		upsell && {
+			...upsell,
+			feature: __('Automatic sorting', 'modula-best-grid-gallery'),
+			description,
+		}
+	);
+}
+
+/**
+ * The upsell of the canvas toolbar's Select multiple and Bulk edit, which
+ * stand for the selection mode Pro did not register (paid-code-to-pro 62):
+ * it names the control and says what selection mode does.
+ *
+ * @param {string} featureLabel The control's name, e.g. Bulk edit.
+ * @param {Object} editor       Editor config.
+ * @return {LiteUpsell|null} The upsell, or null in Pro.
+ */
+export function resolveSelectionModeUpsell(featureLabel, editor) {
+	const description = __(
+		'Select several images at once, then change their titles, alt text, captions and hover effects in one table, or remove them together.',
+		'modula-best-grid-gallery'
+	);
+	const upsell = resolveProCoreUpsell(
+		{
+			needsProMessage: description,
+			ctaLabel: __('Get Pro', 'modula-best-grid-gallery'),
+			pricingQuery:
+				'utm_source=upsell&utm_medium=gallery-editor&utm_campaign=bulk-edit',
+		},
+		editor
+	);
+	return upsell && { ...upsell, feature: featureLabel, description };
+}
+
+/**
  * The Lite upsell of a schema field: its `editorLightboxLiteUpsell` (a
  * setting) or `editorGalleryTypeUpsell` (gallery types, whose plan depends on
  * the type: `resolveLockedOptionUpsell`). Pro shows the extension upsells
@@ -272,7 +356,12 @@ export function resolveLiteUpsell(schema, editor) {
  * @return {LiteUpsell} The option's upsell.
  */
 export function resolveLockedOptionUpsell(upsell, field, option, editor) {
-	const gate = field.control?.optionGates?.[option.value];
+	const optionGate = field.control?.optionGates?.[option.value];
+	// An unregistered paid type keeps the plan of the gate Lite presents for it.
+	const gate =
+		optionGate?.kind === 'requiresRegistration'
+			? optionGate.presentedGate
+			: optionGate;
 	let plan = upsell.plan;
 	if (gate?.kind === 'requiresExtension') {
 		plan = planOf(text(gate.extensionSlug), editor);

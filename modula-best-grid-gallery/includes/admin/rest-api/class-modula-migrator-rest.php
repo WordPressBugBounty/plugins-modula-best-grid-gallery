@@ -164,18 +164,16 @@ class Modula_Migrator_Rest {
 			return new \WP_Error( 'invalid_slug', __( 'Plugin slug is not allowed.', 'modula-best-grid-gallery' ), array( 'status' => 400 ) );
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-		require_once ABSPATH . 'wp-admin/includes/misc.php';
-
 		$plugin_path = Modula_Migrator_Detector::get_plugin_path( $plugin_slug );
 		if ( ! $plugin_path ) {
 			return new \WP_Error( 'invalid_slug', __( 'Plugin slug is not allowed.', 'modula-best-grid-gallery' ), array( 'status' => 400 ) );
 		}
 
+		// get_plugins() here and Plugin_Upgrader below need plugin.php (loaded before the others, see there).
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
 		// If already installed, return success with plugin_path so client can activate.
-		if ( file_exists( WP_PLUGIN_DIR . '/' . $plugin_path ) ) {
+		if ( array_key_exists( $plugin_path, get_plugins() ) ) {
 			return new \WP_REST_Response(
 				array(
 					'success'     => true,
@@ -187,6 +185,12 @@ class Modula_Migrator_Rest {
 		}
 
 		$download_url = 'https://downloads.wordpress.org/plugin/' . $plugin_slug . '.latest-stable.zip';
+
+		// Plugin_Upgrader::install() needs file.php (download, unzip, filesystem) and
+		// plugin.php (get_plugin_data() on the package, wp_clean_plugins_cache(); required above),
+		// which a REST request does not load. Core's own plugin install route loads the same files.
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
 		$upgrader = new \Plugin_Upgrader( new \Automatic_Upgrader_Skin() );
 		$result   = $upgrader->install( $download_url );

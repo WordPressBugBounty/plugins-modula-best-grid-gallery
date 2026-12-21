@@ -5,21 +5,13 @@
  */
 import { __ } from '@wordpress/i18n';
 import { useSelector } from 'react-redux';
-import {
-	getGalleryLicenseKey,
-	getLicenseEntry,
-	shouldShowLicenseBox,
-} from '../utils/licensing';
+import { getLicenseEntry, resolveLicenseBoxKey } from '../utils/licensing';
 
 export default function GalleryLicensingBox() {
 	const settings = useSelector((state) => state.gallery.settings || {});
 	const metadata = useSelector((state) => state.gallery.metadata || {});
 
-	if (!shouldShowLicenseBox(settings, metadata)) {
-		return null;
-	}
-
-	const licenseKey = getGalleryLicenseKey(settings);
+	const licenseKey = resolveLicenseBoxKey(settings, metadata);
 	const entry = getLicenseEntry(metadata.licenseCatalog, licenseKey);
 	if (!entry) {
 		return null;
@@ -33,6 +25,13 @@ export default function GalleryLicensingBox() {
 	if (!licenseUrl && !name) {
 		return null;
 	}
+
+	// The name is a link, so the sentence is split around its placeholder.
+	const [beforeName, afterName = ''] = __(
+		/* translators: %s: license name */
+		'This work is licensed under the %s.',
+		'modula-best-grid-gallery'
+	).split('%s');
 
 	return (
 		<div className="modula-creative-commons-wrap">
@@ -52,13 +51,11 @@ export default function GalleryLicensingBox() {
 				</a>
 			) : null}
 			<span>
-				{__(
-					'This work is licensed under a',
-					'modula-best-grid-gallery'
-				)}{' '}
+				{beforeName}
 				<a rel="license noreferrer" href={licenseUrl} target="_blank">
 					{name}
 				</a>
+				{afterName}
 			</span>
 		</div>
 	);

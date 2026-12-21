@@ -43,6 +43,10 @@ class Modula_CPT {
 		add_filter( "manage_{$this->cpt_name}_posts_columns", array( $this, 'add_columns' ) );
 		add_action( "manage_{$this->cpt_name}_posts_custom_column", array( $this, 'outpu_column' ), 10, 2 );
 
+		// Classic editor and Galleries list notices: "Gallery published." rather than "Post published.".
+		add_filter( 'post_updated_messages', array( $this, 'post_updated_messages' ) );
+		add_filter( 'bulk_post_updated_messages', array( $this, 'bulk_post_updated_messages' ), 10, 2 );
+
 		add_filter( 'submenu_file', array( $this, 'remove_add_new_submenu_item' ) );
 
 		// Add the last visited tab to link
@@ -66,23 +70,30 @@ class Modula_CPT {
 		add_filter( 'pre_get_posts', array( $this, 'search_by_gallery_id' ) );
 		add_action( 'views_edit-modula-gallery', array( $this, 'filter_by_gallery_type' ) );
 		add_action( 'restrict_manage_posts', array( $this, 'add_gallery_type_hidden_field' ) );
-
-		// Reuse Masonry admin icon for Parallax (no separate PNG).
-		add_filter( 'modula_radio_icon_url', array( $this, 'parallax_masonry_type_icon_url' ), 10, 2 );
 	}
 
 	/**
-	 * Use grid/Masonry settings thumbnail for Parallax gallery type in admin.
+	 * The admin menu icon: the Modula logo in assets/images/modula-menu-icon.svg, as a base64 SVG.
 	 *
-	 * @param string $url Icon URL.
-	 * @param string $key Gallery type key.
-	 * @return string
+	 * The file is read and encoded instead of being given by URL: WordPress shows an icon
+	 * given by URL as an image, at 60% opacity and in one colour. It draws a base64 SVG in
+	 * the colours of the other menu icons, and recolours it for the hover and current states
+	 * by rewriting its `fill` attributes (svg-painter.js), so the file's colour must stay a
+	 * `fill` attribute.
+	 *
+	 * @since 3.0.23
+	 *
+	 * @return string The data URI, or the URL of the PNG icon when the SVG file cannot be read.
 	 */
-	public function parallax_masonry_type_icon_url( $url, $key ) {
-		if ( 'parallax-masonry' === $key ) {
-			return esc_url( MODULA_URL . 'assets/images/settings/grid.png' );
+	private function get_menu_icon() {
+		$file = MODULA_PATH . 'assets/images/modula-menu-icon.svg';
+		$svg  = is_readable( $file ) ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of the plugin, never a URL.
+
+		if ( false === $svg || '' === $svg ) {
+			return MODULA_URL . 'assets/images/modula.png';
 		}
-		return $url;
+
+		return 'data:image/svg+xml;base64,' . base64_encode( $svg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The format WordPress expects for an SVG menu icon.
 	}
 
 	public function register_cpt() {
@@ -131,7 +142,7 @@ class Modula_CPT {
 				'show_ui'             => true,
 				'show_in_menu'        => true,
 				'menu_position'       => 25,
-				'menu_icon'           => MODULA_URL . 'assets/images/modula.png',
+				'menu_icon'           => $this->get_menu_icon(),
 				'show_in_admin_bar'   => true,
 				'show_in_nav_menus'   => false,
 				'can_export'          => true,
@@ -208,15 +219,20 @@ class Modula_CPT {
 	public function get_gallery_settings( $post_arr ) {
 		$settings = get_post_meta( $post_arr['id'], 'modula-settings', true );
 
-		// Published galleries are REST-readable, but their access credentials are not public.
+		// Published galleries are REST-readable; what their editors alone may read follows the settings route's rule.
 		if ( is_array( $settings ) && ! current_user_can( 'edit_post', $post_arr['id'] ) ) {
-			unset( $settings['password'], $settings['password_protect_username'] );
+			$settings = \Modula\V2\Rest\Settings_Controller::redact_flat_settings_for_public( $settings );
 		}
 
 		return $settings;
 	}
 
 	public function get_gallery_images( $post_arr ) {
+		// A field cannot refuse the request: a reader the item routes refuse gets no items.
+		if ( ! \Modula\V2\Rest\Settings_Controller::can_read_gallery_items( get_post( $post_arr['id'] ) ) ) {
+			return array();
+		}
+
 		$gallery = get_post_meta( $post_arr['id'], 'modula-images', true );
 		if ( ! $gallery ) {
 			return array();
@@ -242,8 +258,28 @@ class Modula_CPT {
 		update_post_meta(
 			$obj->ID,
 			'modula-settings',
-			$this->sanitize_settings( $obj->ID, $value )
+			$this->with_stored_beta_settings( $obj->ID, $this->sanitize_settings( $obj->ID, $value ) )
 		);
+	}
+
+	/**
+	 * Adds back a Beta gallery's stored settings that the classic fields do not know.
+	 *
+	 * The classic sanitizer drops them, and the v2 sync would then reset them to their defaults
+	 * (the Template layout, the Polaroid frame, captions below the image…).
+	 *
+	 * @param int                  $post_id   Gallery post ID.
+	 * @param array<string, mixed> $sanitized Sanitized classic settings.
+	 * @return array<string, mixed>
+	 */
+	private function with_stored_beta_settings( $post_id, array $sanitized ) {
+		$stored = get_post_meta( $post_id, 'modula-settings', true );
+		if ( ! is_array( $stored ) || ! \Modula\V2\Beta_Settings::is_beta_gallery( $post_id ) ) {
+			return $sanitized;
+		}
+
+		// Stored values are unslashed, and update_post_meta() unslashes again.
+		return $sanitized + wp_slash( $stored );
 	}
 
 	public function update_gallery_images( $value, $obj ) {
@@ -398,7 +434,7 @@ class Modula_CPT {
         WHERE ID IN ( $ids_placeholder )
     	";
 
-		//phpcs:ignore WordPress.DB.DirectQuery
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- The only values in $sql_posts are attachment ids that went through absint() above; the table name is $wpdb's.
 		$results_posts = $wpdb->get_results( $sql_posts );
 
 		// Put them in an associative array keyed by ID
@@ -416,7 +452,7 @@ class Modula_CPT {
         WHERE post_id IN ( $ids_placeholder )
           AND meta_key = '_wp_attachment_image_alt'
     	";
-		//phpcs:ignore WordPress.DB.DirectQuery
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- As above: absint() ids, $wpdb's table name and a literal meta key.
 		$results_meta = $wpdb->get_results( $sql_meta );
 
 		// Store alt text keyed by attachment ID
@@ -671,16 +707,35 @@ class Modula_CPT {
 	}
 
 
+	/**
+	 * The gallery types a settings save keeps; any other becomes the Type field's default.
+	 *
+	 * The classic field does not offer every type, but a Beta gallery's own (Uniform grid, Template,
+	 * Parallax…) must survive a modulaSettings REST write such as Pro's Bulk Editor's. A classic
+	 * gallery cannot take Lite's new-editor types, which the legacy renderer does not draw.
+	 *
+	 * @param int   $post_id    Gallery post ID.
+	 * @param array $type_field The classic Type field.
+	 * @return array<int, string>
+	 */
+	private function savable_gallery_types( $post_id, array $type_field ) {
+		$types = array_merge(
+			array_keys( $type_field['values'] ?? array() ),
+			array_keys( $type_field['disabled']['values'] ?? array() ),
+			Modula_CPT_Fields_Helper::pro_owned_gallery_types()['values']
+		);
+		if ( ! \Modula\V2\Beta_Settings::is_beta_gallery( $post_id ) ) {
+			return $types;
+		}
+
+		$document = \Modula\V2\Settings\Settings_Schema_Document::get_document();
+		return array_merge( $types, $document['settings']['general']['type']['enum'] ?? array() );
+	}
+
 	private function sanitize_settings( $post_id, $settings ) {
 		$fields_with_tabs = Modula_CPT_Fields_Helper::get_fields( 'all' );
-		$allowed_types    = array();
-		if ( isset( $fields_with_tabs['general']['type']['values'] ) && is_array( $fields_with_tabs['general']['type']['values'] ) ) {
-			$allowed_types = array_merge( $allowed_types, array_keys( $fields_with_tabs['general']['type']['values'] ) );
-		}
-		if ( isset( $fields_with_tabs['general']['type']['disabled']['values'] ) && is_array( $fields_with_tabs['general']['type']['disabled']['values'] ) ) {
-			$allowed_types = array_merge( $allowed_types, array_keys( $fields_with_tabs['general']['type']['disabled']['values'] ) );
-		}
-		$default_type = isset( $fields_with_tabs['general']['type']['default'] ) ? $fields_with_tabs['general']['type']['default'] : 'grid';
+		$allowed_types    = $this->savable_gallery_types( $post_id, $fields_with_tabs['general']['type'] ?? array() );
+		$default_type     = isset( $fields_with_tabs['general']['type']['default'] ) ? $fields_with_tabs['general']['type']['default'] : 'grid';
 		// Here we will save all our settings
 		$modula_settings = array();
 
@@ -1125,6 +1180,7 @@ class Modula_CPT {
 		global $wpdb;
 
 		$sql = "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'modula-gallery'";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql is the literal above: $wpdb's table name and no value.
 		$res = $wpdb->get_var( $sql );
 
 		$this->display_extension_tab();
@@ -1190,6 +1246,108 @@ class Modula_CPT {
 		}
 	}
 
+	/**
+	 * The classic editor's notices for the gallery post type, mirroring WordPress's
+	 * post messages (edit-form-advanced.php) with gallery wording.
+	 *
+	 * Every index 1–10 is set: once the post type has its own entry, WordPress no
+	 * longer falls back to the post messages for a missing one.
+	 *
+	 * @param array[] $messages Post updated messages, keyed by post type.
+	 * @return array[]
+	 */
+	public function post_updated_messages( $messages ) {
+		$post = get_post();
+		if ( ! $post ) {
+			return $messages;
+		}
+
+		$links = $this->gallery_message_links( $post );
+
+		// WordPress's own notice reads the revision from the redirect URL the same way; it is a display-only ID.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$revision_id = isset( $_GET['revision'] ) ? absint( $_GET['revision'] ) : 0;
+
+		$scheduled_date = sprintf(
+			/* translators: Publish box date string. 1: Date, 2: Time. */
+			__( '%1$s at %2$s', 'modula-best-grid-gallery' ),
+			/* translators: Publish box date format, see https://www.php.net/manual/datetime.format.php */
+			date_i18n( _x( 'M j, Y', 'publish box date format', 'modula-best-grid-gallery' ), strtotime( $post->post_date ) ),
+			/* translators: Publish box time format, see https://www.php.net/manual/datetime.format.php */
+			date_i18n( _x( 'H:i', 'publish box time format', 'modula-best-grid-gallery' ), strtotime( $post->post_date ) )
+		);
+
+		$messages[ $this->cpt_name ] = array(
+			0  => '', // Unused. Messages start at index 1.
+			1  => __( 'Gallery updated.', 'modula-best-grid-gallery' ) . $links['view'],
+			2  => __( 'Custom field updated.', 'modula-best-grid-gallery' ),
+			3  => __( 'Custom field deleted.', 'modula-best-grid-gallery' ),
+			4  => __( 'Gallery updated.', 'modula-best-grid-gallery' ),
+			/* translators: %s: Date and time of the revision. */
+			5  => $revision_id ? sprintf( __( 'Gallery restored to revision from %s.', 'modula-best-grid-gallery' ), wp_post_revision_title( $revision_id, false ) ) : false,
+			6  => __( 'Gallery published.', 'modula-best-grid-gallery' ) . $links['view'],
+			7  => __( 'Gallery saved.', 'modula-best-grid-gallery' ),
+			8  => __( 'Gallery submitted.', 'modula-best-grid-gallery' ) . $links['preview'],
+			/* translators: %s: Scheduled date for the gallery. */
+			9  => sprintf( __( 'Gallery scheduled for: %s.', 'modula-best-grid-gallery' ), '<strong>' . $scheduled_date . '</strong>' ) . $links['scheduled'],
+			10 => __( 'Gallery draft updated.', 'modula-best-grid-gallery' ) . $links['preview'],
+		);
+
+		return $messages;
+	}
+
+	/**
+	 * The view and preview links WordPress appends to a post's notices, for a
+	 * gallery: empty unless the post type is viewable (Lite registers it
+	 * non-public; Pro's Standalone makes it public).
+	 *
+	 * @param WP_Post $post Gallery being edited.
+	 * @return array{view: string, preview: string, scheduled: string} Link HTML, each with a leading space.
+	 */
+	private function gallery_message_links( $post ) {
+		if ( ! is_post_type_viewable( $post->post_type ) ) {
+			return array(
+				'view'      => '',
+				'preview'   => '',
+				'scheduled' => '',
+			);
+		}
+
+		$permalink = get_permalink( $post );
+
+		return array(
+			'view'      => sprintf( ' <a href="%1$s">%2$s</a>', esc_url( $permalink ), esc_html__( 'View gallery', 'modula-best-grid-gallery' ) ),
+			'preview'   => sprintf( ' <a target="_blank" href="%1$s">%2$s</a>', esc_url( get_preview_post_link( $post ) ), esc_html__( 'Preview gallery', 'modula-best-grid-gallery' ) ),
+			'scheduled' => sprintf( ' <a target="_blank" href="%1$s">%2$s</a>', esc_url( $permalink ), esc_html__( 'Preview gallery', 'modula-best-grid-gallery' ) ),
+		);
+	}
+
+	/**
+	 * The Galleries list's bulk action notices, mirroring WordPress's post
+	 * messages (edit.php) with gallery wording.
+	 *
+	 * @param array[] $bulk_messages Bulk messages, keyed by post type.
+	 * @param int[]   $bulk_counts   Item counts, keyed by message type.
+	 * @return array[]
+	 */
+	public function bulk_post_updated_messages( $bulk_messages, $bulk_counts ) {
+		$bulk_messages[ $this->cpt_name ] = array(
+			/* translators: %s: Number of galleries. */
+			'updated'   => _n( '%s gallery updated.', '%s galleries updated.', $bulk_counts['updated'], 'modula-best-grid-gallery' ),
+			'locked'    => ( 1 === $bulk_counts['locked'] ) ? __( '1 gallery not updated, somebody is editing it.', 'modula-best-grid-gallery' ) :
+							/* translators: %s: Number of galleries. */
+							_n( '%s gallery not updated, somebody is editing it.', '%s galleries not updated, somebody is editing them.', $bulk_counts['locked'], 'modula-best-grid-gallery' ),
+			/* translators: %s: Number of galleries. */
+			'deleted'   => _n( '%s gallery permanently deleted.', '%s galleries permanently deleted.', $bulk_counts['deleted'], 'modula-best-grid-gallery' ),
+			/* translators: %s: Number of galleries. */
+			'trashed'   => _n( '%s gallery moved to the Trash.', '%s galleries moved to the Trash.', $bulk_counts['trashed'], 'modula-best-grid-gallery' ),
+			/* translators: %s: Number of galleries. */
+			'untrashed' => _n( '%s gallery restored from the Trash.', '%s galleries restored from the Trash.', $bulk_counts['untrashed'], 'modula-best-grid-gallery' ),
+		);
+
+		return $bulk_messages;
+	}
+
 	public function dismiss_edit_notice() {
 
 		check_ajax_referer( 'modula-ajax-save', 'nonce' );
@@ -1232,12 +1390,8 @@ class Modula_CPT {
 					<div id="save-action">
 						<?php
 						if ( 'publish' !== $post->post_status && 'future' !== $post->post_status && 'pending' !== $post->post_status ) {
-							$private_style = '';
-							if ( 'private' === $post->post_status ) {
-								$private_style = 'style="display:none"';
-							}
 							?>
-							<input <?php echo $private_style; ?> type="submit" name="save" id="save-post"
+							<input <?php echo 'private' === $post->post_status ? 'style="display:none"' : ''; ?> type="submit" name="save" id="save-post"
 								value="<?php esc_attr_e( 'Save Draft', 'modula-best-grid-gallery' ); ?>"
 								class="button" />
 							<span class="spinner"></span>
@@ -1289,7 +1443,7 @@ class Modula_CPT {
 				<div id="misc-publishing-actions">
 
 					<div class="misc-pub-section misc-pub-post-status">
-						<?php _e( 'Status:', 'modula-best-grid-gallery' ); ?> <span id="post-status-display">
+						<?php esc_html_e( 'Status:', 'modula-best-grid-gallery' ); ?> <span id="post-status-display">
 							<?php
 
 							switch ( $post->post_status ) {
@@ -1314,12 +1468,8 @@ class Modula_CPT {
 						</span>
 						<?php
 						if ( 'publish' === $post->post_status || 'private' === $post->post_status || $can_publish ) {
-							$private_style = '';
-							if ( 'private' === $post->post_status ) {
-								$private_style = 'style="display:none"';
-							}
 							?>
-							<a href="#post_status" <?php echo $private_style; ?> class="edit-post-status hide-if-no-js"
+							<a href="#post_status" <?php echo 'private' === $post->post_status ? 'style="display:none"' : ''; ?> class="edit-post-status hide-if-no-js"
 								role="button"><span aria-hidden="true"><?php esc_html_e( 'Edit', 'modula-best-grid-gallery' ); ?></span> <span
 									class="screen-reader-text"><?php esc_html_e( 'Edit status', 'modula-best-grid-gallery' ); ?></span></a>
 
@@ -1366,7 +1516,7 @@ class Modula_CPT {
 							?>
 							<a class="hide-if-no-js"
 								href="<?php echo esc_url( get_edit_post_link( $args['args']['revision_id'] ) ); ?>"><span
-									aria-hidden="true"><?php esc_html( _ex( 'Browse', 'revisions', 'modula-best-grid-gallery' ) ); ?></span> <span
+									aria-hidden="true"><?php echo esc_html( _x( 'Browse', 'revisions', 'modula-best-grid-gallery' ) ); ?></span> <span
 									class="screen-reader-text"><?php esc_html_e( 'Browse revisions', 'modula-best-grid-gallery' ); ?></span></a>
 						</div>
 						<?php
@@ -1700,7 +1850,7 @@ class Modula_CPT {
 						<li>Shuffle album cover images (randomly pick a cover image from the gallery)</li>
 					</ul>
 					<p>
-						<?php echo apply_filters( 'modula_upsell_buttons', $buttons, 'modula-albums' ); ?>
+						<?php echo wp_kses_post( apply_filters( 'modula_upsell_buttons', $buttons, 'modula-albums' ) ); ?>
 					</p>
 				</div>
 			</div>
@@ -1727,6 +1877,7 @@ class Modula_CPT {
 				'modula-gallery'
 			);
 
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $query comes from $wpdb->prepare() above.
 			$this->gallery_types = $wpdb->get_results( $query, ARRAY_A );
 		}
 
@@ -1745,7 +1896,8 @@ class Modula_CPT {
 				$types[ $values['type'] ][] = absint( $row['post_id'] );
 			}
 
-			if ( isset( $values['image_proofing'] ) && 1 === $values['image_proofing'] ) {
+			// The new editor stores true, the classic editor 1 or "1"; Pro's proofing reads absint().
+			if ( isset( $values['image_proofing'] ) && 1 === absint( $values['image_proofing'] ) ) {
 				$types['image-proofing'][] = absint( $row['post_id'] );
 			}
 		}

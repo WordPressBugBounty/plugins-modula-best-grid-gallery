@@ -1,0 +1,349 @@
+@use "design-system/styles";
+@use "folder-name-dialog";
+@use "folder-row";
+@use "sidebar-panels";
+
+// The Folders workspace (Media → Folders) fills the content area like
+// Folders Storage. This stylesheet loads only on that screen.
+.wp-admin #wpcontent {
+	padding-left: 0;
+}
+
+.modula-admin-ui.wpchill-folders-workspace-ui {
+	// The files take the whole column; the admin-ui reading width is for cards.
+	.modula-admin-page__inner {
+		max-width: none;
+	}
+
+	// The summary sits beside the title; the actions keep to the right.
+	.modula-admin-page-header__actions {
+		flex-grow: 1;
+	}
+
+	.wpchill-folders-workspace__summary {
+		margin-right: auto;
+		color: var(--modula-admin-ink-muted);
+		font-size: var(--modula-admin-text-help);
+		white-space: nowrap;
+	}
+}
+
+// Sidebar: under the header as the files scroll, like the admin-ui nav.
+.wpchill-folders-workspace-nav {
+	--wpchill-folders-nav-top: calc(var(--modula-admin-sticky-top) + var(--modula-admin-header-height));
+
+	position: sticky;
+	top: var(--wpchill-folders-nav-top);
+	align-self: flex-start;
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: 12px;
+	width: 280px;
+	height: calc(100vh - var(--wpchill-folders-nav-top));
+	padding: 16px 12px 24px;
+	overflow-y: auto;
+	border-right: 1px solid var(--modula-admin-border);
+	background: var(--modula-admin-surface-sunken);
+
+	@media (max-width: 782px) {
+		position: static;
+		width: auto;
+		height: auto;
+		max-height: 50vh;
+		border-right: 0;
+		border-bottom: 1px solid var(--modula-admin-border);
+	}
+}
+
+.wpchill-folders-workspace-nav__toolbar {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.wpchill-folders-workspace-nav__section {
+	padding: 0 4px;
+}
+
+.wpchill-folders-workspace-nav__status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0;
+	padding: 0 8px;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+}
+
+// A file's ⋮ button and star (a folder row's ⋮ is in _folder-row.scss).
+.wpchill-folders-workspace-file__menu,
+.wpchill-folders-workspace-file__star {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--modula-admin-radius-sm);
+	background: transparent;
+	color: var(--modula-admin-ink-soft);
+	cursor: pointer;
+
+	&:hover {
+		background: var(--modula-admin-surface-hover-strong);
+		color: var(--modula-admin-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--modula-admin-ink);
+		outline-offset: 2px;
+	}
+}
+
+.wpchill-folders-workspace-file__star svg {
+	width: 16px;
+	height: 16px;
+	stroke: currentcolor;
+	stroke-width: 1.7;
+	stroke-linejoin: round;
+}
+
+.wpchill-folders-workspace-file__star[aria-pressed="true"] {
+	color: var(--modula-admin-warning);
+}
+
+.wpchill-folders-workspace-file__star:disabled {
+	cursor: default;
+	opacity: var(--modula-admin-disabled-opacity);
+}
+
+// Main column: toolbar or selection bar, then the files.
+.wpchill-folders-workspace-main {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+.wpchill-folders-workspace-main__toolbar,
+.wpchill-folders-workspace-main__clipboard {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	min-height: var(--modula-admin-control-height);
+}
+
+.wpchill-folders-workspace-main__count {
+	margin-right: auto;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+}
+
+.wpchill-folders-workspace-main__clipboard {
+	padding: 8px 12px;
+	border: 1px solid var(--modula-admin-border);
+	border-radius: var(--modula-admin-radius-md);
+	color: var(--modula-admin-ink-secondary);
+	font-size: var(--modula-admin-text-help);
+}
+
+.wpchill-folders-workspace-main__status,
+.wpchill-folders-workspace-main__empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin: 0;
+	padding: 48px 0;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-body);
+	text-align: center;
+}
+
+// "Move to…" menu: media folders indented by depth.
+.wpchill-folders-workspace-move-target {
+	padding-left: calc(var(--depth, 0) * 14px);
+}
+
+// Grid: tiles with the file name and type under the image.
+.wpchill-folders-workspace-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: 20px 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+// The select box and the controls show on hover or focus and stay while the
+// file is chosen (`--reveal`); a starred file keeps its star in view.
+.wpchill-folders-workspace-file {
+	--wpchill-folders-reveal: 0;
+	--wpchill-folders-starred: 0;
+
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	margin: 0;
+
+	&:hover,
+	&:focus-within,
+	&.is-selected {
+		--wpchill-folders-reveal: 1;
+	}
+
+	&.is-starred {
+		--wpchill-folders-starred: 1;
+	}
+}
+
+.wpchill-folders-workspace-file__media {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--modula-admin-radius-md);
+	background: var(--modula-admin-surface-sunken);
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.wpchill-folders-workspace-file.is-selected & {
+		box-shadow: 0 0 0 2px var(--modula-admin-ink);
+	}
+}
+
+.wpchill-folders-workspace-file__icon {
+	color: var(--modula-admin-ink-muted);
+}
+
+.wpchill-folders-workspace-file__check {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 1.5px solid var(--modula-admin-border-strong);
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface);
+	color: transparent;
+	cursor: pointer;
+	opacity: var(--wpchill-folders-reveal);
+	transition: opacity var(--modula-admin-transition);
+
+	svg {
+		width: 14px;
+		height: 14px;
+		fill: none;
+		stroke: currentcolor;
+		stroke-width: 2.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	&[aria-checked="true"] {
+		border-color: var(--modula-admin-ink);
+		background: var(--modula-admin-ink);
+		color: var(--modula-admin-ink-inverse);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--modula-admin-ink);
+		outline-offset: 2px;
+	}
+}
+
+.wpchill-folders-workspace-file__controls {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface);
+	box-shadow: var(--modula-admin-shadow-raised);
+	opacity: max(var(--wpchill-folders-reveal), var(--wpchill-folders-starred));
+	transition: opacity var(--modula-admin-transition);
+}
+
+.wpchill-folders-workspace-file__name {
+	overflow: hidden;
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-control);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wpchill-folders-workspace-file__meta {
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-caption);
+}
+
+// List: the admin-ui table; the name cell leads with a small thumbnail.
+.wpchill-folders-workspace-list__name {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+
+.wpchill-folders-workspace-list__thumb {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 40px;
+	width: 40px;
+	height: 40px;
+	overflow: hidden;
+	border-radius: var(--modula-admin-radius-sm);
+	background: var(--modula-admin-surface-sunken);
+
+	img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+}
+
+.wpchill-folders-workspace-list__actions {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.wpchill-folders-workspace-duplicates {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.wpchill-folders-workspace-duplicates__title {
+	margin: 0;
+	color: var(--modula-admin-ink);
+	font-size: var(--modula-admin-text-group-title);
+	font-weight: 500;
+}
+
+.wpchill-folders-workspace-pager {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-help);
+}

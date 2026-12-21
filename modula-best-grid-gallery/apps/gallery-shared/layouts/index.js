@@ -6,24 +6,17 @@
  */
 
 import { GALLERY_LAYOUT_TYPES } from './layoutTypes';
+import { getOutsideLayoutLoader } from './outsideLayouts';
 
 /** @type {Record<string, () => Promise<{ default: import('react').ComponentType }>>} */
 const lazyByType = {
 	'creative-gallery': () => import('./CreativeGalleryLayout'),
 	'justified-grid': () => import('./JustifiedGridLayout'),
 	'custom-grid': () => import('./CustomGridLayout'),
-	freeform: () => import('./FreeformLayout'),
 	grid: () => import('./MasonryLayout'),
-	slider: () => import('./SliderLayout'),
-	story: () => import('./StoryLayout'),
 	'uniform-grid': () => import('./UniformGridLayout'),
 	'fit-grid': () => import('./FitGridLayout'),
-	video: () => import('./VideoLayout'),
-	bnb: () => import('./BnbLayout'),
-	bento: () => import('./BentoLayout'),
-	'parallax-masonry': () => import('./ParallaxMasonryLayout'),
 	polaroid: () => import('./PolaroidGalleryLayout'),
-	showcase: () => import('./ShowcaseLayout'),
 	template: () => import('./template/TemplateLayout'),
 };
 
@@ -40,11 +33,17 @@ const LAYOUT_LOADERS = Object.fromEntries(
 const loadBaseLayout = () => import('./BaseLayout');
 
 /**
+ * Lite's table first, then a type registered from outside, then BaseLayout.
+ *
  * @param {string} type Gallery layout type from config.
- * @return {() => Promise<{ default: import('react').ComponentType }>}
+ * @return {() => Promise<{ default: import('react').ComponentType }>} Loader of the layout module.
  */
 export function getLayoutLoader(type) {
-	return LAYOUT_LOADERS[type] ?? loadBaseLayout;
+	return (
+		LAYOUT_LOADERS[type] ??
+		getOutsideLayoutLoader(type, loadBaseLayout) ??
+		loadBaseLayout
+	);
 }
 
 /**
@@ -56,5 +55,11 @@ export function listLazyLayoutTypes() {
 
 export { GALLERY_LAYOUT_TYPES };
 export { resolveGalleryLayoutType } from './layoutTypes';
+export {
+	configureOutsideLayouts,
+	layoutTypeRefusal,
+	outsideLayoutRefusal,
+	registerLayout,
+} from './outsideLayouts';
 
 export default getLayoutLoader;

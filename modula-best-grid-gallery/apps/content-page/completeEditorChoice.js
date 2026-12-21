@@ -152,6 +152,8 @@ export function completeEditorChoice(params = {}) {
 
 /**
  * Listing / empty-state create: Beta or classic post-new URL, then complete.
+ * `params.folderView` is the folder view the table shows: a folder id files
+ * the new gallery there.
  *
  * @param {Object} params Create-choice payload.
  * @return {void}         Nothing.
@@ -171,6 +173,9 @@ export function completeCreateEditorChoice(params) {
 		presetQueryArg: config.presetQueryArg,
 		// New from preset is galleries only; albums ignore any start.
 		start: creatingAlbum ? undefined : params.start,
+		// Only galleries are filed: the shown folder's id; All and Unfiled add nothing.
+		folderQueryArg: config.galleryFolders?.createQueryArg || '',
+		folderId: creatingAlbum ? undefined : params.folderView,
 	});
 	completeEditorChoice({
 		action: choice,

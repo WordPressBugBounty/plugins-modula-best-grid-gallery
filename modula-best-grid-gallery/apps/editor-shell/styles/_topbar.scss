@@ -509,7 +509,9 @@ button.modula-takeover__topbar-history-trigger {
 
 // The canvas pill only draws Published and Draft. Private gets a neutral
 // tone so it reads as neither live (green) nor unfinished (Draft's tan).
-.modula-takeover__topbar-document-status[data-status="private"] .modula-takeover__topbar-document-status-trigger {
+// So does "Not saved yet", whatever status the first save will store.
+.modula-takeover__topbar-document-status[data-status="private"] .modula-takeover__topbar-document-status-trigger,
+.modula-takeover__topbar-document-status[data-never-saved] .modula-takeover__topbar-document-status-trigger {
 	background: var(--modula-admin-surface-hover);
 	color: var(--modula-admin-ink-secondary);
 }
@@ -524,7 +526,8 @@ button.modula-takeover__topbar-history-trigger {
 		background: var(--modula-admin-success);
 	}
 
-	&[data-status="private"] {
+	&[data-status="private"],
+	[data-never-saved] .modula-takeover__topbar-document-status-trigger & {
 		background: var(--modula-admin-ink-muted);
 	}
 }

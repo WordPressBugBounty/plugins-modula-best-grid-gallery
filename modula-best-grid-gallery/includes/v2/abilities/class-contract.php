@@ -171,7 +171,8 @@ final class Contract {
 	}
 
 	public static function is_mutation( string $name ): bool {
-		return in_array( $name, array_merge( Proofing::mutations(), Proofing_Clients::mutations(), Proofing_Selections::mutations(), array( Proofing_Email::SEND ) ), true ) || Ai_Css::GENERATE === $name || Instagram::SYNC === $name || Ai_Text::GENERATE === $name || in_array( $name, Watermark::mutations(), true ) || in_array( $name, Video::mutations(), true ) || in_array( $name, Transfers::mutations(), true ) || in_array( $name, Bound::mutations(), true ) || in_array( $name, Storage::mutations(), true ) || Replacement::WRITE === $name || in_array( $name, Diagnostics::mutations(), true ) || in_array( $name, Intake::operations(), true ) || in_array( $name, Site_Settings::mutations(), true ) || Batch::MEDIA === $name || in_array( $name, Attachment_Lifecycle::operations(), true ) || in_array( $name, Collections::mutations(), true ) || Attachments::UPDATE === $name || in_array( $name, Media_Folders::mutations(), true ) || in_array( $name, Album_Lifecycle::operations(), true ) || Album_Members::OPERATION === $name || in_array( $name, Album_Presets::mutations(), true ) || in_array( $name, Presets::mutations(), true ) || in_array( $name, Albums::mutations(), true ) || in_array( $name, array( 'modula/create-gallery', 'modula/update-gallery', Batch::OPERATION, Composition::OPERATION, Embedded::OPERATION ), true ) || in_array( $name, Lifecycle::operations(), true );
+		// Retired writes stay mutations so request recovery still treats their retained records as outcomes.
+		return in_array( $name, array_merge( Proofing::mutations(), Proofing_Clients::retired(), Proofing_Selections::mutations(), array( Proofing_Email::SEND ), Diagnostics::retired(), Site_Settings::retired() ), true ) || Ai_Css::GENERATE === $name || Instagram::SYNC === $name || Ai_Text::GENERATE === $name || in_array( $name, Watermark::mutations(), true ) || in_array( $name, Video::mutations(), true ) || in_array( $name, Transfers::mutations(), true ) || in_array( $name, Bound::mutations(), true ) || in_array( $name, Storage::mutations(), true ) || Replacement::WRITE === $name || in_array( $name, Intake::operations(), true ) || in_array( $name, Site_Settings::mutations(), true ) || Batch::MEDIA === $name || in_array( $name, Attachment_Lifecycle::operations(), true ) || in_array( $name, Collections::mutations(), true ) || Attachments::UPDATE === $name || in_array( $name, Media_Folders::mutations(), true ) || in_array( $name, Album_Lifecycle::operations(), true ) || Album_Members::OPERATION === $name || in_array( $name, Album_Presets::mutations(), true ) || in_array( $name, Presets::mutations(), true ) || in_array( $name, Albums::mutations(), true ) || in_array( $name, array( 'modula/create-gallery', 'modula/update-gallery', Batch::OPERATION, Composition::OPERATION, Embedded::OPERATION ), true ) || in_array( $name, Lifecycle::operations(), true );
 	}
 
 	public static function revision_schema(): array {
@@ -219,8 +220,9 @@ final class Contract {
 	}
 
 	/**
-	 * Result objects an outcome can carry, keyed by outcome property. ai and css stay for outcomes
-	 * stored before their operations retired; request recovery can still return them.
+	 * Result objects an outcome can carry, keyed by outcome property. ai, css, diagnostics and client
+	 * stay for outcomes stored before their operations retired; request recovery can still return them.
+	 * client is also the read-proofing-client result.
 	 *
 	 * @return array<string,array>
 	 */
@@ -356,7 +358,42 @@ final class Contract {
 		return $properties;
 	}
 
+	/**
+	 * Every operation's definition: Lite's own, with Pro's definition in place of each stub
+	 * whose protocol 2 contribution was accepted (ADR 0062 part 7). Built once per request.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
 	public static function definitions(): array {
+		return Providers::definitions();
+	}
+
+	/**
+	 * What a stub family keeps for an operation whose definition left Lite: its name, a label and
+	 * a description. The input schema admits any object, so a call reaches the explanation, which
+	 * answers feature_unavailable with the upgrade remedy, instead of failing input validation.
+	 * A mutation's output also admits the family's results: without Pro, the explanation replays a
+	 * request Pro finished from its retained result, and WordPress validates that replay against
+	 * this schema (ADR 0062 part 7; paid-code-to-pro 51). A read is never retained, so it explains only.
+	 *
+	 * @param array<int,string> $results Result keys of Contract::results() the family's executor retains.
+	 * @return array{label:string,description:string,input_schema:array,output_schema:array}
+	 */
+	public static function stub_definition( string $name, string $label, string $description, array $results = array() ): array {
+		return array(
+			'label'         => $label,
+			'description'   => $description,
+			'input_schema'  => array( 'type' => 'object' ),
+			'output_schema' => self::outcome( $name, self::is_mutation( $name ) ? $results : array() ),
+		);
+	}
+
+	/**
+	 * Lite's own definitions, stubs included; Providers::definitions() overlays them.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function own_definitions(): array {
 		// Rebuilt on every input check, this catalog held admission past the editor's overlapping save.
 		static $cached = null;
 		if ( is_array( $cached ) ) {
@@ -407,7 +444,7 @@ final class Contract {
 			Batch::OPERATION => array( 'label' => 'Update Beta galleries in a batch', 'description' => 'Update 1–25 distinct targets with individual revisions and outcomes. Resume the identical input to finish pending targets; completed or uncertain targets never execute again. Retry refused targets with current revisions in a new batch identity.', 'input_schema' => Batch::schema(), 'output_schema' => self::batch_outcome( array( Update::OPERATION ), self::GALLERY_RESULTS ) ),
 			Embedded::OPERATION => array( 'label' => 'Patch Beta gallery content items', 'description' => 'Author content blocks and shortcode items and their mixed order in Lite and Compatible Pro. Preserves shared media; requires a revision and recoverable request identity.', 'input_schema' => Embedded::schema(), 'output_schema' => self::outcome( Embedded::OPERATION, self::GALLERY_RESULTS ) ),
 			Composition::OPERATION => array( 'label' => 'Patch Beta gallery images', 'description' => 'Apply 1–100 ordered image changes against a revision. Preserve omitted and embedded items and shared media text/files. Bound galleries are unsupported. Recover the original outcome for 30 days.', 'input_schema' => Composition::schema(), 'output_schema' => self::outcome( Composition::OPERATION, self::GALLERY_RESULTS ) ),
-			'modula/update-gallery' => array( 'label' => 'Update a Beta gallery', 'description' => 'Patch selected metadata and grouped settings against a read revision. Known locked fields and values return their feature requirement and save nothing on that target. Unknown fields, invalid values and secrets stay invalid. Preserve omitted settings and items; no attachment text, email, watermark, import or provider effects. Recover identical requests for 30 days.',
+			'modula/update-gallery' => array( 'label' => 'Update a Beta gallery', 'description' => 'Patch selected metadata and grouped settings against a read revision. Known fields and values that need a feature the site does not have return what is missing and how to get it, and save nothing on that target. Unknown fields, invalid values and secrets stay invalid. Preserve omitted settings and items; no attachment text, email, watermark, import or provider effects. Recover identical requests for 30 days.',
 				'input_schema' => self::object( array( 'request_id' => self::request_id_schema(), 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'revision' => self::revision_schema(), 'metadata' => self::object( array( 'title' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 200 ), 'status' => array( 'type' => 'string', 'enum' => array( 'draft', 'publish', 'pending', 'private' ) ) ) ) + array( 'minProperties' => 1 ), 'settings' => Settings_Contract::recognized() ), array( 'request_id', 'id', 'revision' ) ),
 				'output_schema' => self::outcome( Update::OPERATION, self::GALLERY_RESULTS ) ),
 			'modula/create-gallery' => array( 'label' => 'Create a Beta gallery', 'description' => 'Create one Beta gallery from 1–100 existing image attachments with explicit draft/publish intent. Recover the same request for 30 days; never retry uncertain effects with a new identity.',

@@ -4,6 +4,7 @@ import { Icon, columns } from '@wordpress/icons';
 import { LockIcon, StatusDot, TableHoverLine } from 'admin-ui';
 import { listingRowToFields } from './listingRowToFields';
 import { ListingCover } from './ListingCover';
+import { ListingExtraBadges } from './ListingExtraBadges';
 import { shouldShowBetaEditorPrompt } from './listingBetaEditorPrompt';
 import { ListingRowActionsMenu } from './ListingRowActionsMenu';
 import { ListingRowHoverActions } from './ListingRowHoverActions';
@@ -98,9 +99,12 @@ function RowBadges({ badges }) {
  * @param {Object} props.options From getListingColumns().
  */
 function ListingGalleryCell({ item, options }) {
-	const { badges, title, itemsPrimary } = listingRowToFields(item, {
-		proExpiredTypeKeys: options.proExpiredTypeKeys,
-	});
+	const { badges, extraBadges, title, itemsPrimary } = listingRowToFields(
+		item,
+		{
+			proExpiredTypeKeys: options.proExpiredTypeKeys,
+		}
+	);
 	const isTrash = item.status === 'trash';
 	const previewable =
 		(item.type === 'gallery' || item.type === 'album') && !isTrash;
@@ -147,6 +151,7 @@ function ListingGalleryCell({ item, options }) {
 						</a>
 					)}
 					<RowBadges badges={badges} />
+					<ListingExtraBadges badges={extraBadges} />
 				</span>
 				<TableHoverLine
 					hover={
@@ -242,6 +247,7 @@ function ListingUpdatedCell({ item }) {
  *   requestGalleryEdit?: (item: Object) => void,
  *   requestQuickEdit?: (item: Object) => void,
  *   onSaveAsPresetUpsell?: () => void,
+ *   folderFiling?: import('./ListingMoveToFolderItems').ListingFolderFiling|null,
  * }} options
  * @return {import('admin-ui/table/Table').TableColumn[]} Table columns.
  */
@@ -287,6 +293,8 @@ export function getListingColumns(options) {
 			id: 'shortcode',
 			label: __('Shortcode', 'modula-best-grid-gallery'),
 			width: '230px',
+			// Gives way first on a narrow list (index.scss): Copy shortcode stays in the row menu.
+			className: 'modula-content-page__shortcode-col',
 			render: (item) => <ShortcodeCell item={item} />,
 		},
 		{
@@ -332,6 +340,8 @@ export function getListingColumns(options) {
 			id: 'updated',
 			label: __('Updated', 'modula-best-grid-gallery'),
 			width: '150px',
+			// Gives way after Shortcode (index.scss).
+			className: 'modula-content-page__updated-col',
 			render: (item) => <ListingUpdatedCell item={item} />,
 		},
 		{
@@ -346,6 +356,9 @@ export function getListingColumns(options) {
 				<ListingRowActionsMenu
 					item={item}
 					{...options.rowActionHandlers}
+					folderFiling={options.folderFiling ?? null}
+					requestQuickEdit={options.requestQuickEdit}
+					onSaveAsPresetUpsell={options.onSaveAsPresetUpsell}
 				/>
 			),
 		},

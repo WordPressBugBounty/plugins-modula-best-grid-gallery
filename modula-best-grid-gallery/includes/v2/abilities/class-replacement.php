@@ -109,7 +109,9 @@ final class Replacement {
 	}
 
 	private static function paths( int $id ): array {
-		if ( ( new \WPChill\Folders\Storage\Folder_Transfer_State() )->has_active() ) {
+		// The `transfer_state` slot: without Pro no transfer runs.
+		$transfer = \WPChill\Folders\Plugin::service( 'transfer_state' );
+		if ( null !== $transfer && $transfer->has_active() ) {
 			throw new \DomainException( 'transfer_active' ); }
 		$folder_id = ( new \WPChill\Folders\Memberships\Wpdb_Membership_Repository() )->folder_for_object( $id, 'attachment' );
 		$folder    = $folder_id ? \WPChill\Folders\Rest\Folders_Controller::service()->find( $folder_id ) : null;

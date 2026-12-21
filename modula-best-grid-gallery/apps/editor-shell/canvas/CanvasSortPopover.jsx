@@ -69,9 +69,18 @@ export function useCanvasSortPopover(onOpenReorder) {
 }
 
 /**
+ * @typedef {Object} CanvasSortRow
+ * @property {string}                    id           Reported to `onChoose`.
+ * @property {string}                    label        The row in Sort by.
+ * @property {string}                    toolbarLabel After "Sort ·" while the row is the current mode.
+ * @property {import('react').ReactNode} [badge]      After the label, e.g. the PRO pill of a row that opens an upsell.
+ * @property {boolean}                   [disabled]   Turns the row off.
+ */
+
+/**
  * @param {Object}                                                props
  * @param {CanvasSortPopoverState}                                props.popover          From `useCanvasSortPopover`.
- * @param {{ id: string, label: string, toolbarLabel: string }[]} props.sortModes        `label` in Sort by; `toolbarLabel` after "Sort ·".
+ * @param {CanvasSortRow[]}                                       props.sortModes        The rows of Sort by.
  * @param {string}                                                props.currentMode      A `sortModes` id; anything else (not loaded yet) shows "Sort" alone and checks none.
  * @param {(mode: string) => void}                                props.onChoose         A click, Space or Enter on a mode; focus alone never chooses.
  * @param {import('react').ReactNode}                             props.insertPosition   The editor's Start/End row.
@@ -149,6 +158,8 @@ export default function CanvasSortPopover({
 					options={sortModes.map((row) => ({
 						value: row.id,
 						label: row.label,
+						badge: row.badge,
+						disabled: row.disabled,
 					}))}
 					value={currentMode}
 					onChange={onChoose}

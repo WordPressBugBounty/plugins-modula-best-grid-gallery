@@ -9,11 +9,6 @@
 
 export { default as Gallery } from './components/Gallery';
 export { default as TileTrashButton } from './components/TileTrashButton';
-export { default as DownloadAllButton } from './components/DownloadAllButton';
-export {
-	resolveDownloadAllButtonLook,
-	shouldShowDownloadAllButton,
-} from './utils/downloadAllButton';
 export {
 	createPreviewStore,
 	setPreviewGalleryMetadata,
@@ -29,13 +24,7 @@ export * from './context/GalleryPreviewEagerLayoutsContext';
 export * from './context/GalleryPreviewAdminActionsContext';
 export * from './context/GalleryPreviewHoverTileContext';
 export * from './context/GalleryPreviewCustomGridScaleContext';
-export * from './context/GalleryPreviewFilterBarContext';
 export * from './layouts/eagerLayouts';
-export {
-	default as FreeformLayout,
-	FreeformSurface,
-} from './layouts/FreeformLayout';
-export { default as SliderCarousel } from './layouts/SliderCarousel';
 export {
 	default as SliderSlideCaption,
 	SliderSlideCaptionScrim,
@@ -59,6 +48,7 @@ export {
 } from './constants/galleryLayoutDefaults';
 export * from './utils/galleryItemIdentity';
 export * from './utils/embeddedGalleryItemKinds';
+export { canRemovePreviewItemFromTile } from './utils/galleryPreviewItemRemoval';
 export * from './video/videoGalleryModel';
 export * from './utils/uniformGridColumns';
 export * from './utils/uniformGridTileAspect';
@@ -79,15 +69,16 @@ export * from './utils/themeInheritControls';
 export * from './utils/filterBarModel';
 export * from './utils/filterImageUsageCounts';
 export { default as FiltersPreviewPanel } from './filters-preview/FiltersPreviewPanel';
-export { default as CanvasFiltersPreviewBar } from './filters-preview/CanvasFiltersPreviewBar';
-export { FILTERS_PREVIEW_BAR_CLASS } from './filters-preview/FiltersPreviewBar';
+export { FILTERS_PREVIEW_BAR_CLASS } from './filters-preview/filtersPreviewBarClass';
+export { moduleFilterBar } from './modules/galleryModuleHooks';
+export { galleryModules } from './modules/galleryModules';
 export * from './utils/contentBlockContrast';
 export * from './utils/contentBlockBackground';
 export * from './utils/contentBlockLayout';
 export * from './utils/contentBlockTileOverflow';
 export * from './utils/collectGalleryImageRowsForLightboxPreview';
 export * from './utils/buildLightboxPreviewSlides';
-export * from './utils/lightboxSettingsToFancyboxOpts';
+export * from './utils/lightboxSettingsToLightboxOpts';
 export * from './lightbox/lightboxPreviewLivePatch';
 export * from './lightbox/lightboxOpenFacade.session';
 export * from './utils/galleryItemImage';

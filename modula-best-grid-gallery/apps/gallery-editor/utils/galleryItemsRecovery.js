@@ -14,8 +14,9 @@ import { isVideoTemplateRow } from './videoTemplateItems';
 
 /**
  * @typedef {Object} GalleryItemsRecoverySnapshot
- * @property {Object[]} catalog     Preview catalog (gallery items, display order).
- * @property {string}   sortingMode Working sort mode.
+ * @property {Object[]}             catalog      Preview catalog (gallery items, display order).
+ * @property {string}               sortingMode  Working sort mode.
+ * @property {Array<number|string>} knownItemIds Item ids the copying editor knew (empty in an older copy).
  */
 
 /**
@@ -57,7 +58,14 @@ export function readItemsRecoverySnapshot(snapshot) {
 		Array.isArray(catalog) &&
 		catalog.every(isRecoverableItemRow) &&
 		isGallerySortMode(snapshot.sortingMode);
-	return isUsable ? { catalog, sortingMode: snapshot.sortingMode } : null;
+	if (!isUsable) {
+		return null;
+	}
+	// A copy from before the editor kept known ids knows only its catalog.
+	const knownItemIds = Array.isArray(snapshot.knownItemIds)
+		? snapshot.knownItemIds
+		: [];
+	return { catalog, sortingMode: snapshot.sortingMode, knownItemIds };
 }
 
 /**

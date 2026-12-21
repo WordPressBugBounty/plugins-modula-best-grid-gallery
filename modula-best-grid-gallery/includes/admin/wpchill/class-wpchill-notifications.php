@@ -12,15 +12,13 @@ if ( ! class_exists( 'WPChill_Notifications' ) ) {
 
 		public static $notification_prefix   = 'wpchill_notification_';
 		public static $blocked_notifications = 'wpchill_blocked_notifications';
-		private $hook_name                   = 'wpchill_notifications_remote';
 
+		/**
+		 * Notices come only from the plugins on this site (add_notification()).
+		 * The daily request for remote notices was removed for the WordPress.org
+		 * guidelines; Modula_Upgrade unschedules its old event.
+		 */
 		public function __construct() {
-
-			if ( ! wp_next_scheduled( $this->hook_name ) ) {
-				wp_schedule_event( time(), 'daily', $this->hook_name );
-			}
-
-			add_action( $this->hook_name, array( $this, 'get_remote_notices' ) );
 
 			if ( ! class_exists( 'WPChill_Rest_Api' ) ) {
 				require_once plugin_dir_path( __FILE__ ) . 'class-wpchill-rest-api.php';
@@ -171,36 +169,6 @@ if ( ! class_exists( 'WPChill_Notifications' ) ) {
 				if ( isset( $option['option_name'] ) ) {
 					delete_option( $option['option_name'] );
 				}
-			}
-		}
-
-		public function get_remote_notices() {
-			$response = wp_remote_get(
-				'https://wp-modula.com/wp-json/notification/v1/get',
-				array(
-					'sslverify' => false,
-					'timeout'   => 15,
-				)
-			);
-
-			if ( is_wp_error( $response ) ) {
-				return;
-			}
-
-			$status_code = wp_remote_retrieve_response_code( $response );
-			if ( 200 !== $status_code ) {
-				return;
-			}
-
-			$body          = wp_remote_retrieve_body( $response );
-			$notifications = json_decode( $body, true );
-
-			if ( json_last_error() !== JSON_ERROR_NONE ) {
-				return;
-			}
-
-			foreach ( $notifications as $key => $notification ) {
-				$this->add_notification( $key, $notification );
 			}
 		}
 

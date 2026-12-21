@@ -39,6 +39,8 @@ export const FIELD_ROW_LAYOUTS = {
 	templateLayoutSelect: 'row',
 	// The Motion menus: label above a full-width menu (canvas slim picker).
 	motionChoice: 'column',
+	// Pagination's Navigation: a segmented control over the panel's width.
+	paginationNavigation: 'column',
 	defaultActiveFilterSelect: 'row',
 	textarea: 'column',
 	customCssTextarea: 'slider',

@@ -1,6 +1,10 @@
 <?php
 namespace Modula\Ai;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 trait Debug {
 	public $debug_option = 'modula_ai_debug';
 	private $debug_lock  = 'modula_ai_debug_lock';

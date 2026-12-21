@@ -1,0 +1,119 @@
+// The organizer sidebar of a folder scope, as a host mounts it. The host
+// page draws admin-ui and its tokens (ADR 0060), so this adds only what the
+// sidebars share and the organizer's own lines; it fills the box the host
+// gives it.
+@use "folder-sidebar";
+
+// The organizer is a narrow column of 36px rows: its search fields are a
+// row high, not the page toolbar's 44px.
+// The organizer's element is itself an admin-ui root: naming both classes
+// outranks the root's own token and the heading rule, whichever bundle on
+// the page states them last.
+.modula-admin-ui.wpchill-folders-organizer {
+	--modula-admin-search-height: 36px;
+}
+
+// A little more air around the section headings than the media sidebar has:
+// here every group but the first opens with a search field.
+.modula-admin-ui.wpchill-folders-organizer .modula-admin-section-heading {
+	margin: 12px 4px 6px;
+	padding-top: 12px;
+}
+
+.wpchill-folders-organizer .wpchill-folders-sidebar__nav {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+}
+
+.wpchill-folders-organizer .wpchill-folders-sidebar__scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+}
+
+// A section heading with its Expand all / Collapse all. The heading keeps
+// its full width (its rule runs edge to edge) and its chevron stays at the
+// end, in line with the chevrons of headings without the control; the
+// control floats over a fixed slot reserved before that chevron.
+.wpchill-folders-organizer .wpchill-folders-sidebar__heading {
+	// Keeps the heading's margins inside, so the slot below is measured
+	// from the heading's own box.
+	display: flow-root;
+	position: relative;
+
+	.modula-admin-section-heading__chevron {
+		margin-inline-start: 28px;
+	}
+}
+
+// A 24px square in the heading's 26px row: 4px (margin) + 6px (padding) +
+// 12px (chevron) + 4px of air from the end; centred on the row, which ends
+// 6px (margin) above the bottom.
+.wpchill-folders-organizer .wpchill-folders-sidebar__heading-action {
+	position: absolute;
+	inset-inline-end: 26px;
+	bottom: 7px;
+	display: flex;
+}
+
+.wpchill-folders-organizer .wpchill-folders-sidebar__expand-all {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--modula-admin-radius-sm);
+	background: transparent;
+	color: var(--modula-admin-ink-soft);
+	cursor: pointer;
+
+	&:hover {
+		background: var(--modula-admin-surface-hover-strong);
+		color: var(--modula-admin-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--modula-admin-ink);
+		outline-offset: 2px;
+	}
+}
+
+// While the host drags its rows: where they can go. It shows as the drag
+// starts, so it floats over the bottom of the sidebar and takes no layout
+// space: the rows stay under the pointer. Drops pass through it.
+.wpchill-folders-sidebar__drop-hint {
+	position: absolute;
+	right: 10px;
+	bottom: 10px;
+	left: 10px;
+	z-index: 1;
+	margin: 0;
+	padding: 6px 10px;
+	color: var(--modula-admin-ink-soft);
+	font-size: var(--modula-admin-text-help);
+	text-align: center;
+	background: var(--modula-admin-surface-raised);
+	border-radius: var(--modula-admin-radius-md);
+	box-shadow: var(--modula-admin-shadow-raised);
+	pointer-events: none;
+}
+
+// The status after a move or an Undo: read by screen readers, not shown
+// (the host shows its own message).
+.wpchill-folders-sidebar__announcement {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}

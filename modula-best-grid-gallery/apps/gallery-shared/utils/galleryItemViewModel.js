@@ -18,6 +18,8 @@ import {
 	spreadAttrs,
 } from './attributeUtils';
 import { getMimeTypeFromUrl } from './imageMime';
+import { galleryModules } from '../modules/galleryModules';
+import { applyPrepareItemHooks } from '../modules/galleryModuleHooks';
 import {
 	getEffectiveSizes,
 	useLegacyPlacement as getLegacyPlacementMode,
@@ -53,10 +55,20 @@ import {
 	resolveGalleryItemLink,
 } from './resolveGalleryItemLink';
 import { safeItemLink } from './safeItemLink';
+import { resolveCaptionBelowPaddingPx } from './buildTileFrameCss';
 import {
 	getItemVideoUrl,
 	resolveItemLightboxVideoFlags,
 } from '../video/videoGalleryModel';
+
+/**
+ * @param {unknown} raw Style value from the gallery config.
+ * @return {number} Whole pixels, 0 when missing or negative.
+ */
+function wholePixels(raw) {
+	const n = Number(raw);
+	return Number.isFinite(n) ? Math.round(Math.max(0, n)) : 0;
+}
 
 /**
  * @typedef {Object} GalleryItemViewModelOptions
@@ -69,8 +81,32 @@ import {
  * @property {boolean}     [forceLinkNewTab]          - Force target=_blank on simple links (visitor hosts may set).
  * @property {boolean}     [stripHoverBuilderClasses] - Remove hover-builder runtime classes from tile.
  * @property {import('../context/GalleryPreviewHoverTileContext').GalleryPreviewHoverTile|null} [hoverTile] - Settings-editor preview: live hover classes and vars that replace the stripped ones; ignored unless stripHoverBuilderClasses is true.
- * @property {number}      [deeplinkIndex]            - 0-based index among lightbox slides for social deeplink URLs.
+ * @property {number}      [lightboxIndex]            - 0-based place among the gallery's lightbox images in full gallery order, for the modules' `prepareItem`; the row's `index` when omitted.
  */
+
+/**
+ * The row as the gallery's modules prepare it (`prepareItem`, ADR 0062 part 3).
+ *
+ * @param {Object}           itemData      Raw item from store.
+ * @param {Object}           config        Gallery config.
+ * @param {number|undefined} lightboxIndex 0-based place among the lightbox images, when the host knows it.
+ * @return {Object} The row.
+ */
+function prepareItemForModules(itemData, config, lightboxIndex) {
+	const modules = galleryModules(config?.galleryId);
+	if (!itemData || modules.length === 0) {
+		return itemData;
+	}
+	const index =
+		typeof lightboxIndex === 'number' && lightboxIndex >= 0
+			? lightboxIndex
+			: itemData.index;
+	return applyPrepareItemHooks(modules, itemData, {
+		config,
+		galleryId: config?.galleryId,
+		lightboxIndex: typeof index === 'number' && index >= 0 ? index : undefined,
+	});
+}
 
 /**
  * Build everything needed to render a gallery item shell.
@@ -91,7 +127,7 @@ export function getGalleryItemViewModel(itemData, config, options = {}) {
 		forceLinkNewTab = false,
 		stripHoverBuilderClasses = false,
 		hoverTile = null,
-		deeplinkIndex,
+		lightboxIndex,
 	} = options;
 
 	const imgAttrSource =
@@ -139,7 +175,10 @@ export function getGalleryItemViewModel(itemData, config, options = {}) {
 
 	const useLegacy = !fillSlot && legacyPlacement && !focalPoint && !focalCrop;
 
-	const item = prepareItemData(itemData, config, { deeplinkIndex });
+	const item = prepareItemData(
+		prepareItemForModules(itemData, config, lightboxIndex),
+		config
+	);
 	if (!item) {
 		return null;
 	}
@@ -185,9 +224,14 @@ export function getGalleryItemViewModel(itemData, config, options = {}) {
 	const belowImageSpacing = polaroidCaptionInChin
 		? 0
 		: resolveBelowImageSpacing(config);
+	// Same floor as GalleryDynamicStyle: the markup sets this padding inline.
 	const belowImagePadding = polaroidCaptionInChin
 		? 0
-		: resolveBelowImagePadding(config);
+		: resolveCaptionBelowPaddingPx(resolveBelowImagePadding(config), {
+				galleryType: resolveGalleryTypeFromSource(config),
+				borderRadiusPx: wholePixels(config?.borderRadius),
+				borderSizePx: wholePixels(config?.borderSize),
+			});
 	const tileHasFixedHeight =
 		fillSlot || Boolean(focalCrop) || style?.height === '100%';
 	const captionBelowNaturalFlow = captionBelowImage && !tileHasFixedHeight;
@@ -343,7 +387,7 @@ export function getGalleryItemViewModel(itemData, config, options = {}) {
 	}
 
 	/*
-	 * Beta Fancybox lightbox-first: expose Custom URL for in-lightbox follow.
+	 * Beta Lightbox lightbox-first: expose Custom URL for in-lightbox follow.
 	 * Hybrid / simple-link tiles navigate away and must not carry this attr.
 	 */
 	const itemCustomUrl = safeItemLink(itemData?.link);

@@ -1,5 +1,5 @@
 /**
- * Build Fancybox slides from Redux/bootstrap gallery rows (v2 React path).
+ * Build Lightbox slides from Redux/bootstrap gallery rows (v2 React path).
  *
  * @package
  */
@@ -8,13 +8,8 @@ import { buildLightboxPreviewCaption } from '../utils/buildLightboxPreviewSlides
 import { galleryRowToLightboxImageRow } from '../utils/collectGalleryImageRowsForLightboxPreview';
 import { isEmbeddedGalleryItemRow } from '../utils/embeddedGalleryItemKinds';
 import { isGalleryItemHiddenFromLightbox } from '../utils/prepareItemData';
+import { listRowsShownByLayout } from './lightboxItemPositions';
 import { safeItemLink } from '../utils/safeItemLink';
-import {
-	buildLicenseCaptionHtml,
-	getLicenseEntry,
-	licensingTruthy,
-	mergeLightboxCaptionWithLicensing,
-} from '../utils/licensing';
 import {
 	mergeLightboxCaptionWithExtra,
 	resolveCaptionExtraHtmlFromRow,
@@ -31,31 +26,6 @@ import {
 	coerceLightboxClickMode,
 	galleryUsesFancyboxLightbox,
 } from '../utils/resolveGalleryItemLink';
-
-/**
- * @param {unknown} row
- * @param {Object}  [config]
- * @return {string}
- */
-function resolveLicensingCaptionForRow(row, config) {
-	if (
-		!config ||
-		!licensingTruthy(config.showOnLightbox) ||
-		!licensingTruthy(config.imageLicensingExtensionActive)
-	) {
-		return '';
-	}
-
-	const itemKey =
-		typeof row?.image_licensing === 'string' ? row.image_licensing : '';
-	const galleryKey =
-		typeof config.imageLicensing === 'string'
-			? config.imageLicensing
-			: 'none';
-	const effectiveKey = itemKey && itemKey !== 'none' ? itemKey : galleryKey;
-	const entry = getLicenseEntry(config.licenseCatalog, effectiveKey);
-	return buildLicenseCaptionHtml(entry);
-}
 
 /**
  * @param {unknown} row
@@ -83,7 +53,7 @@ function isLightboxSlideRow(row, config) {
 	/*
 	 * Hybrid: Custom URL tiles navigate away — exclude from lightbox slides
 	 * (parity with DOM `.modula-simple-link` filtering).
-	 * Fancybox: keep URL tiles in the lightbox (lightbox-first; URL for follow).
+	 * Lightbox: keep URL tiles in the lightbox (lightbox-first; URL for follow).
 	 */
 	const itemLink = safeItemLink(row.link);
 	if (itemLink && mode === 'lightbox-prefer-url') {
@@ -95,7 +65,7 @@ function isLightboxSlideRow(row, config) {
 /**
  * @param {unknown[]} items             Gallery rows from the store.
  * @param {Object}    [groupedSettings]
- * @param {Object}    [config]          Flat gallery config (licensing, lightbox mode, video).
+ * @param {Object}    [config]          Flat gallery config (lightbox mode, video).
  * @return {Array<{ src: string, image_id?: string, opts: object }>}
  */
 export function buildModulaLightboxSlidesFromItems(
@@ -109,11 +79,16 @@ export function buildModulaLightboxSlidesFromItems(
 
 	const lightbox = groupedSettings?.lightbox || {};
 	const videoSettings = config?.video || {};
+	const shownRows = new Set(listRowsShownByLayout(items, config));
 	/** @type {Array<{ src: string, image_id?: string, opts: object }>} */
 	const slides = [];
 
+	// `catalogIndex` stays the row's place in `items`, so filter in the loop.
 	for (const [catalogIndex, sourceRow] of items.entries()) {
-		if (!isLightboxSlideRow(sourceRow, config)) {
+		if (
+			!shownRows.has(sourceRow) ||
+			!isLightboxSlideRow(sourceRow, config)
+		) {
 			continue;
 		}
 
@@ -126,12 +101,8 @@ export function buildModulaLightboxSlidesFromItems(
 			row || { title: '', description: '', alt: '' },
 			lightbox
 		);
-		const withLicensing = mergeLightboxCaptionWithLicensing(
-			baseCaption,
-			resolveLicensingCaptionForRow(sourceRow, config)
-		);
 		const caption = mergeLightboxCaptionWithExtra(
-			withLicensing,
+			baseCaption,
 			resolveCaptionExtraHtmlFromRow(sourceRow)
 		);
 		const imageId = resolveGalleryItemImageIdFromRow(sourceRow, false);
@@ -170,14 +141,15 @@ export function buildModulaLightboxSlidesFromItems(
 
 		slides.push({
 			src: playbackSrc,
+			title: typeof row?.title === 'string' ? row.title : '',
 			catalog_index: catalogIndex,
 			item_id: String(sourceRow.id ?? ''),
 			image_id: imageIdStr,
 			/*
-			 * Fancybox Video plugin: slide.autoplay ?? Carousel.Video.autoplay.
+			 * Lightbox Video plugin: slide.autoplay ?? Carousel.Video.autoplay.
 			 * Always set explicitly on video slides so item overrides win.
 			 * Top-level modulaVideoLoop / youtube / vimeo / html5videoTpl survive
-			 * Fancybox flatten; opts keep the same flags for our post-open hook.
+			 * Lightbox flatten; opts keep the same flags for our post-open hook.
 			 */
 			...(videoPlayback
 				? {

@@ -231,11 +231,14 @@ function sectionUpsells() {
 				'modula-best-grid-gallery'
 			),
 			text: __(
-				'Show license terms on each photo and link to where people can buy it.',
+				'Set per-gallery and per-image licenses, and link to where people can buy them.',
 				'modula-best-grid-gallery'
 			),
 			benefits: [
-				__('Sell image licenses', 'modula-best-grid-gallery'),
+				__(
+					'Per-gallery and per-image licenses',
+					'modula-best-grid-gallery'
+				),
 				__(
 					'Right-click & hotlink protection',
 					'modula-best-grid-gallery'

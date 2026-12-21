@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Class Modula_Exporter
@@ -40,6 +43,7 @@ class Modula_Importer_Exporter {
 		$already_exported = array();
 
 		$query = "SELECT meta_value FROM {$wpdb->postmeta}, {$wpdb->posts} WHERE meta_key = 'modula-images' AND post_id=ID AND post_type='modula-gallery'";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $query is the literal above: $wpdb's table names and no value.
 		$metas = $wpdb->get_col( $query );
 
 		foreach ( $metas as $meta ) {
@@ -85,24 +89,24 @@ class Modula_Importer_Exporter {
 						<title><?php echo esc_html( $title ); ?></title>
 						<link><?php the_permalink_rss(); ?></link>
 						<pubDate><?php echo esc_html( mysql2date( 'D, d M Y H:i:s +0000', get_post_time( 'Y-m-d H:i:s', true ), false ) ); ?></pubDate>
-						<dc:creator><?php echo $this->wxr_safe_cdata( get_the_author_meta( 'login' ) ); ?></dc:creator>
+						<dc:creator><?php echo $this->wxr_safe_cdata( get_the_author_meta( 'login' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></dc:creator>
 						<guid isPermaLink="false"><?php the_guid(); ?></guid>
 						<description></description>
-						<content:encoded><?php echo $content; ?></content:encoded>
-						<excerpt:encoded><?php echo $excerpt; ?></excerpt:encoded>
+						<content:encoded><?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: $content is wxr_cdata() output, see above. ?></content:encoded>
+						<excerpt:encoded><?php echo $excerpt; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: $excerpt is wxr_cdata() output, see above. ?></excerpt:encoded>
 						<wp:post_id><?php echo intval( $post->ID ); ?></wp:post_id>
-						<wp:post_date><?php echo $this->wxr_safe_cdata( $post->post_date ); ?></wp:post_date>
-						<wp:post_date_gmt><?php echo $this->wxr_safe_cdata( $post->post_date_gmt ); ?></wp:post_date_gmt>
-						<wp:comment_status><?php echo $this->wxr_safe_cdata( $post->comment_status ); ?></wp:comment_status>
-						<wp:ping_status><?php echo $this->wxr_safe_cdata( $post->ping_status ); ?></wp:ping_status>
-						<wp:post_name><?php echo $this->wxr_safe_cdata( $post->post_name ); ?></wp:post_name>
-						<wp:status><?php echo $this->wxr_safe_cdata( $post->post_status ); ?></wp:status>
+						<wp:post_date><?php echo $this->wxr_safe_cdata( $post->post_date ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:post_date>
+						<wp:post_date_gmt><?php echo $this->wxr_safe_cdata( $post->post_date_gmt ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:post_date_gmt>
+						<wp:comment_status><?php echo $this->wxr_safe_cdata( $post->comment_status ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:comment_status>
+						<wp:ping_status><?php echo $this->wxr_safe_cdata( $post->ping_status ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:ping_status>
+						<wp:post_name><?php echo $this->wxr_safe_cdata( $post->post_name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:post_name>
+						<wp:status><?php echo $this->wxr_safe_cdata( $post->post_status ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:status>
 						<wp:post_parent><?php echo intval( $post->post_parent ); ?></wp:post_parent>
 						<wp:menu_order><?php echo intval( $post->menu_order ); ?></wp:menu_order>
-						<wp:post_type><?php echo $this->wxr_safe_cdata( $post->post_type ); ?></wp:post_type>
-						<wp:post_password><?php echo $this->wxr_safe_cdata( $post->post_password ); ?></wp:post_password>
+						<wp:post_type><?php echo $this->wxr_safe_cdata( $post->post_type ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:post_type>
+						<wp:post_password><?php echo $this->wxr_safe_cdata( $post->post_password ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:post_password>
 						<?php	if ( $post->post_type == 'attachment' ) : ?>
-							<wp:attachment_url><?php echo $this->wxr_safe_cdata( wp_get_attachment_url( $post->ID ) ); ?></wp:attachment_url>
+							<wp:attachment_url><?php echo $this->wxr_safe_cdata( wp_get_attachment_url( $post->ID ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:attachment_url>
 						<?php endif; ?>
 						<?php
 						$postmeta = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $wpdb->postmeta WHERE post_id = %d", $post->ID ) );
@@ -124,8 +128,8 @@ class Modula_Importer_Exporter {
 							}
 							?>
 							<wp:postmeta>
-							<wp:meta_key><?php echo $this->wxr_safe_cdata( $meta->meta_key ); ?></wp:meta_key>
-							<wp:meta_value><?php echo $this->wxr_safe_cdata( $meta->meta_value ); ?></wp:meta_value>
+							<wp:meta_key><?php echo $this->wxr_safe_cdata( $meta->meta_key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:meta_key>
+							<wp:meta_value><?php echo $this->wxr_safe_cdata( $meta->meta_value ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WXR (XML) export: wxr_cdata() wraps the value in CDATA. ?></wp:meta_value>
 							</wp:postmeta>
 						<?php endforeach; ?>
 						</item>
@@ -173,14 +177,6 @@ class Modula_Importer_Exporter {
 
 			update_post_meta( $post_id, 'modula-images', $modula_images );
 		}
-
-		$arr = array(
-			'att'       => $this->processed_attachments,
-			'galleries' => $this->processed_galleries,
-		);
-
-		$file = MODULA_PATH . 'import_file.txt';
-		file_put_contents( $file, print_r( $arr, true ), FILE_APPEND );
 	}
 	private function wxr_safe_cdata( $value ) {
 		if ( is_null( $value ) ) {

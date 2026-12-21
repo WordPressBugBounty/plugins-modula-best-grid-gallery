@@ -8,7 +8,7 @@
  * @package
  */
 
-import { _n } from '@wordpress/i18n';
+import { _n, sprintf } from '@wordpress/i18n';
 import {
 	applyVideoPosterFieldsToPreviewItem,
 	asGalleryItemList,
@@ -29,7 +29,46 @@ import {
 /**
  * @typedef {import('../api/galleryItemRowsApi').GalleryTileLayout} GalleryTileLayout
  * @typedef {(args: { label: string, change: unknown }) => number} CommitItemsStep
+ * @typedef {(count: number) => void} ReportUnavailable Told how many picked files
+ * the gallery cannot show (no file URL); they are left out, the rest go ahead.
  */
+
+/**
+ * What the editor tells the user about picked files it could not add.
+ *
+ * @param {number} count Files left out.
+ * @return {string} The message.
+ */
+export function unavailableFilesMessage(count) {
+	return sprintf(
+		/* translators: %d: number of files. */
+		_n(
+			'%d file could not be added: unavailable.',
+			'%d files could not be added: unavailable.',
+			count,
+			'modula-best-grid-gallery'
+		),
+		count
+	);
+}
+
+/**
+ * The route item's own flags on a tile whose row came from the route: a
+ * replaced tile drops the old image's `unavailable` and `onStorage`.
+ *
+ * @param {Object} tile Merged tile.
+ * @param {Object} item The route's editor item for the new attachment.
+ * @return {Object} The tile with the new item's flags.
+ */
+function withRouteItemFlags(tile, item) {
+	const next = { ...tile };
+	delete next.unavailable;
+	delete next.onStorage;
+	if (item?.onStorage === true) {
+		next.onStorage = true;
+	}
+	return next;
+}
 
 /**
  * The layout new rows are built for: the settings form's working values, which
@@ -63,8 +102,9 @@ function readCatalog(store) {
  *   position: 'start'|'end',
  *   layout: GalleryTileLayout,
  *   commitItemsStep: CommitItemsStep,
+ *   onUnavailable?: ReportUnavailable,
  * }} args
- * @return {Promise<number>} How many items were added (attachments already in the gallery are skipped).
+ * @return {Promise<number>} How many items were added (attachments already in the gallery, or that cannot be shown, are skipped).
  */
 export async function addAttachmentsToPreviewCatalog({
 	store,
@@ -73,12 +113,16 @@ export async function addAttachmentsToPreviewCatalog({
 	position,
 	layout,
 	commitItemsStep,
+	onUnavailable,
 }) {
-	const entries = await fetchGalleryItemRows(
+	const { entries, unavailableIds } = await fetchGalleryItemRows(
 		galleryId,
 		attachmentIds,
 		layout
 	);
+	if (unavailableIds.length > 0) {
+		onUnavailable?.(unavailableIds.length);
+	}
 	const added = insertAddedItems(
 		readCatalog(store),
 		entries.map((entry) => entry.item),
@@ -140,7 +184,8 @@ export function addBuiltItemsToPreviewCatalog({
  * Replace images at store positions. Each new row merges into the old tile
  * as the stored replace did (`mergeModulaRowIntoPreviewItem`): the position
  * stays, the new row's fields win, keys it lacks are kept. A tile that
- * changed while the route answered is left alone.
+ * changed while the route answered is left alone, and so is a tile whose new
+ * attachment cannot be shown (reported through `onUnavailable`).
  *
  * @param {{
  *   store: import('@reduxjs/toolkit').Store,
@@ -148,6 +193,7 @@ export function addBuiltItemsToPreviewCatalog({
  *   replacements: { storeIndex: number, attachmentId: number }[],
  *   layout: GalleryTileLayout,
  *   commitItemsStep: CommitItemsStep,
+ *   onUnavailable?: ReportUnavailable,
  * }} args
  * @return {Promise<number>} How many tiles were replaced.
  */
@@ -157,6 +203,7 @@ export async function replaceAttachmentsInPreviewCatalog({
 	replacements,
 	layout,
 	commitItemsStep,
+	onUnavailable,
 }) {
 	const items = store.getState().items.items;
 	const catalogBefore = asGalleryItemList(items);
@@ -174,11 +221,17 @@ export async function replaceAttachmentsInPreviewCatalog({
 		return 0;
 	}
 
-	const entries = await fetchGalleryItemRows(
+	const { entries, unavailableIds } = await fetchGalleryItemRows(
 		galleryId,
 		targets.map((target) => target.attachmentId),
 		layout
 	);
+	const unavailableTargets = targets.filter(({ attachmentId }) =>
+		unavailableIds.includes(attachmentId)
+	).length;
+	if (unavailableTargets > 0) {
+		onUnavailable?.(unavailableTargets);
+	}
 	const entryById = new Map(
 		entries.map((entry) => [Number(entry.row?.id), entry])
 	);
@@ -192,11 +245,14 @@ export async function replaceAttachmentsInPreviewCatalog({
 			const { row, item } = entryById.get(attachmentId);
 			return {
 				coreIndex,
-				row: mergeModulaRowIntoPreviewItem(before, {
-					...row,
-					src: item.src,
-					thumbnail: item.thumbnail,
-				}),
+				row: withRouteItemFlags(
+					mergeModulaRowIntoPreviewItem(before, {
+						...row,
+						src: item.src,
+						thumbnail: item.thumbnail,
+					}),
+					item
+				),
 			};
 		});
 	const replaced = replaceItemsInCatalog(catalog, rows);

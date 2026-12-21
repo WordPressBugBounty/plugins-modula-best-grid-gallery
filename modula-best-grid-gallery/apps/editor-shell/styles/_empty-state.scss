@@ -58,7 +58,7 @@
 	}
 }
 
-// The desktop artboard has no paper: the message sits on the dark stage.
+// The desktop artboard has no paper: the message sits on the stage.
 // Tablet and mobile keep their light device frame.
 .modula-takeover__preview-wrap:not(.modula-takeover__preview-wrap--tablet):not(.modula-takeover__preview-wrap--mobile) {
 
@@ -70,12 +70,14 @@
 		color: var(--modula-takeover-stage-ink-muted, #{$mod-takeover-stage-ink-muted});
 	}
 
+	// Light on the dark stage; the cream stage keeps it dark
+	// (`--mod-se-canvas-stage-action-*`, `_appearance-vars.scss`).
 	.modula-takeover__live-preview-empty-state__action {
-		background: #fff;
-		color: #1f1f1c;
+		background: var(--mod-se-canvas-stage-action-bg, #fff);
+		color: var(--mod-se-canvas-stage-action-ink, #1f1f1c);
 
 		&:focus-visible {
-			outline-color: #fff;
+			outline-color: var(--mod-se-canvas-stage-action-bg, #fff);
 		}
 	}
 }

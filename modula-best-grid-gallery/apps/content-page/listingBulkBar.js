@@ -18,12 +18,13 @@ import {
 	isListingBulkConvertEligible,
 } from './listingBulkConvert';
 import { getListingDestructiveConfirmTitle } from './listingDestructiveConfirm';
+import { isFileableGalleryRow } from './listingGalleryFiling';
 import {
 	getListingSelectionMode,
 	listingSelectionItemId,
 } from './listingSelection';
 
-/** @typedef {'trash'|'restore'|'delete-permanently'|'apply-preset'|'convert-new-editor'} ListingBulkBarActionId */
+/** @typedef {'move-to-folder'|'trash'|'restore'|'delete-permanently'|'apply-preset'|'convert-new-editor'} ListingBulkBarActionId */
 /** @typedef {'trash'|'delete-permanently'} ListingBulkDestructiveConfirmAction */
 
 /**
@@ -38,6 +39,7 @@ import {
  * @property {Object[]}               items                Eligible rows for this action.
  * @property {boolean}                [disabled]           Whether the control is disabled.
  * @property {string}                 [disabledReason]     Reason shown when disabled.
+ * @property {boolean}                [opensFolderMenu]    The button opens the folder menu (Move to folder).
  */
 
 /**
@@ -171,12 +173,15 @@ export function getListingBulkDestructiveConfirmButtonLabel(actionId) {
  * row; Apply preset when Defaults-entitled; Move to trash.
  * Live homogeneous albums: Apply preset when entitled; Move to trash (no Convert).
  * Live mixed: Move to trash; Apply preset shown disabled when entitled.
+ * Live with a gallery, while galleries can be filed: Move to folder first,
+ * for the selection's galleries only.
  * Trash: Restore (no confirm) and Delete permanently (confirm with count).
  *
  * @param {{
  *   selection?: string[],
  *   pageRows?: Object[],
  *   canUseApplyPreset?: boolean,
+ *   canMoveToFolder?: boolean,
  * }} [options] Selection context.
  * @return {ListingBulkBarAction[]} Available bulk actions.
  */
@@ -184,6 +189,7 @@ export function getListingBulkBarActions({
 	selection = [],
 	pageRows = [],
 	canUseApplyPreset = false,
+	canMoveToFolder = false,
 } = {}) {
 	const selected = resolveListingSelectionRows(selection, pageRows);
 	if (selected.length === 0) {
@@ -207,6 +213,19 @@ export function getListingBulkBarActions({
 			(mode === 'gallery' || mode === 'album') &&
 			liveItems.length > 0 &&
 			liveItems.every((row) => row.type === mode);
+
+		const fileableItems = canMoveToFolder
+			? liveItems.filter(isFileableGalleryRow)
+			: [];
+		if (fileableItems.length > 0) {
+			actions.push({
+				id: 'move-to-folder',
+				label: __('Move to folder', 'modula-best-grid-gallery'),
+				requiresConfirm: false,
+				opensFolderMenu: true,
+				items: fileableItems,
+			});
+		}
 
 		if (canUseApplyPreset && liveItems.length > 0) {
 			if (liveHomogeneous) {

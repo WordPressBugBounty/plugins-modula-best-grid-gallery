@@ -1,0 +1,1737 @@
+/**
+ * Modula overrides for @modula-lightbox v6 Lightbox carousel transitions.
+ *
+ * Lightbox uses `.modula-lightbox__carousel` (not `.modula-carousel`), so the default
+ * `--modula-lightbox-carousel-slide-width: 100%` from carousel.css does not apply.
+ * Without full-width slides, Carousel.transition "fade" falls back to pan tween (looks like slide).
+ */
+
+/*
+ * Lightbox instance class: beat foreign Lightbox-5-era hide rules such as
+ * `.modula-lightbox__container:not([aria-hidden]) { opacity: 0 }` (e.g. Easy FancyBox).
+ * Lightbox 6 opens via `.is-ready` / visibility and does not set aria-hidden on
+ * the container, so those global rules would keep our lightbox invisible.
+ * Compound on the same node — lightbox mounts outside the gallery root.
+ */
+.modula-lightbox-instance.modula-lightbox__container.is-ready {
+	opacity: 1;
+}
+
+.modula-lightbox-instance {
+	--modula-lightbox-carousel-slide-width: 100%;
+	--modula-lightbox-carousel-slide-height: 100%;
+	/* Keep a small gutter so images are not flush against the viewport/toolbar. */
+	--modula-lightbox-carousel-slide-padding: clamp(12px, 2.5vh, 28px);
+	/* A length, not `0`: Lightbox slide keyframes use calc(-100% - var(--modula-lightbox-carousel-gap)). */
+	--modula-lightbox-carousel-gap: 0px;
+	--modula-lightbox-caption-gutter: clamp(16px, 4vw, 40px);
+
+	/*
+	 * An image slide with a caption: the most of the slide height the caption
+	 * may take; the image gets the rest (see the captioned image slide below).
+	 * `--modula-lightbox-caption-height`, written on the slide by
+	 * `modulaLightboxCaptionHeight.js`, is the height its text needs.
+	 */
+	--modula-lightbox-caption-share: 0.4;
+
+	/*
+	 * A viewport-wide caption, inset and capped by the gutters, that Position
+	 * moves: video, iframe and HTML slides, and every slide in a lightbox
+	 * narrower than 768px. An image slide's caption from 768px up follows the
+	 * image instead (the captioned image slide below).
+	 */
+	.modula-lightbox__caption,
+	.modula-lightbox__caption {
+		box-sizing: border-box;
+		width: auto;
+		max-width: calc(100% - 2 * var(--modula-lightbox-caption-gutter));
+		margin-inline: var(--modula-lightbox-caption-gutter);
+		align-self: var(--modula-lightbox-caption-align, flex-start);
+		text-align: var(--modula-lightbox-caption-text-align, left);
+		overflow-wrap: anywhere;
+	}
+
+	/*
+	 * Empty Pro title/description wrappers still produce a padded caption box,
+	 * which eats Lightbox slide auto-margins and pins the image to the top.
+	 */
+	.modula-lightbox__caption:where(:has(.modula-caption-title),
+		:has(.modula-caption-description)):not(:has(.modula-caption-title:not(:empty))):not(:has(.modula-caption-description:not(:empty))) {
+		display: none;
+		padding: 0;
+		margin: 0;
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		pointer-events: none;
+	}
+}
+
+/*
+ * Bottom thumbnail strip: restore Lightbox's own height cap. The classic
+ * lightbox's `fancybox.css` lifts it with `.modula-best-grid-gallery
+ * .modula-lightbox__thumbs { max-height: initial !important }` for its side strips,
+ * and it reaches this lightbox too when a page also has a classic gallery.
+ * Uncapped, the strip's `flex: 0 1 100%` takes the column from the carousel.
+ *
+ * The child combinator keeps this to the Lightbox 6 bottom strip: the classic
+ * lightbox shares `.modula-lightbox-instance` but nests its strip in
+ * `.modula-lightbox__footer`, and the side strip (own rule below) sits in
+ * `.modula-lightbox__sidebar`.
+ */
+.modula-lightbox-instance > .modula-lightbox__thumbs.is-horizontal {
+	max-height: calc(var(--modula-lightbox-carousel-slide-height) + var(--modula-lightbox-thumbs-padding-y) * 2) !important;
+
+	&.is-hidden {
+		max-height: 0 !important;
+	}
+}
+
+/*
+ * Captioned image slide, from 768px of lightbox width up: the image and its
+ * caption are one block centred in the slide: the caption below at the image's
+ * width, as tall as its text up to `--modula-lightbox-caption-share` of the
+ * slide's height (beyond that it scrolls inside its own box), the image above
+ * with the rest. Position aligns only the caption's text.
+ *
+ * Panzoom marks an image slide `.modula-zoomable` and Lightbox marks a slide with a
+ * caption `.has-caption`. A caption made only of empty Pro title/description
+ * wrappers is hidden (above), so its slide keeps the default layout.
+ */
+$modula-lightbox-caption-parts: ".modula-caption-title, .modula-caption-description";
+$modula-lightbox-captioned-image-slide: ".modula-lightbox__slide.modula-zoomable.has-caption:is(:has(> .modula-lightbox__caption :is(#{$modula-lightbox-caption-parts}):not(:empty)), :not(:has(> .modula-lightbox__caption :is(#{$modula-lightbox-caption-parts}))))";
+
+/*
+ * The 768px threshold is measured on the carousel: it spans the lightbox
+ * (comments sidebar included), so for a visitor it is the viewport width, and
+ * the editor preview's tablet and mobile frames get their own layout.
+ */
+.modula-lightbox-instance .modula-lightbox__carousel {
+	container-name: modula-lightbox;
+	container-type: inline-size;
+}
+
+/*
+ * The caption's last 48px fade out while text remains below; at the end of its
+ * scroll the fade is gone (a scroll-driven animation of a registered length).
+ * Without scroll-driven animations the animation ends at once on 0px; without
+ * @property the gradient is invalid and drops. Either way the caption shows
+ * without the fade.
+ */
+@property --modula-lightbox-caption-fade {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px; /* stylelint-disable-line length-zero-no-unit -- @property needs a unit */
+}
+
+@keyframes modula-lightbox-caption-fade {
+
+	0%,
+	85% {
+		--modula-lightbox-caption-fade: 48px;
+	}
+
+	100% {
+		// stylelint-disable-next-line length-zero-no-unit -- used in calc().
+		--modula-lightbox-caption-fade: 0px;
+	}
+}
+
+@container modula-lightbox (min-width: 768px) {
+
+	/*
+	 * The slide is the size container for its image and caption: `cqw` and
+	 * `cqh` are what the toolbar, the thumbnail strip (bottom, side or off) and
+	 * the comments sidebar leave of it. The column is the image's width, 240px
+	 * at least.
+	 *
+	 * The caption takes its text's height, up to its share, and the image what
+	 * is left. The caption is as wide as the image, so that height depends on
+	 * the image's size, and each browser engine settles the dependency in its
+	 * own way when the image is sized from its row (Firefox drew the image over
+	 * the caption, WebKit a caption wider than the image). So the script
+	 * measures the height (`modulaLightboxCaptionHeight.js`, on the slide) and
+	 * every size here is a length computed from it. Until the script has run,
+	 * the caption is given its whole share.
+	 */
+	.modula-lightbox-instance #{$modula-lightbox-captioned-image-slide} {
+		--modula-lightbox-caption-cap: calc(100cqh * var(--modula-lightbox-caption-share));
+		--modula-lightbox-caption-room: min(var(--modula-lightbox-caption-cap), var(--modula-lightbox-caption-height, var(--modula-lightbox-caption-cap)));
+		container-type: size;
+		display: grid;
+		grid-template-columns: minmax(min(240px, 100%), auto);
+		grid-template-rows: auto auto;
+		place-content: center;
+
+		// Lightbox centres its flex slide with these; in the grid they
+		// would take rows.
+		&::before,
+		&::after {
+			content: none;
+		}
+	}
+
+	/*
+	 * Panzoom writes the wrapper's max-width and max-height (the image's natural
+	 * size, capped at 100%) and its aspect-ratio inline on every render, so no
+	 * option or event handler keeps them off; these overrides let the image
+	 * below size the wrapper. Zoom and pan transform the viewport absolutely
+	 * positioned inside the wrapper, so they never move the caption. The
+	 * max-width keeps the wrapper inside its column.
+	 */
+	.modula-lightbox-instance #{$modula-lightbox-captioned-image-slide} > .modula-panzoom__wrapper {
+		max-width: 100% !important;
+		max-height: none !important;
+		aspect-ratio: auto !important;
+		justify-self: center;
+		align-self: start;
+	}
+
+	// The wrapper's in-flow (hidden) copy of the image sets its size; 80px
+	// leaves room for the arrows. No percentages: engines resolve them
+	// differently while the wrapper is being sized around the image.
+	.modula-lightbox-instance #{$modula-lightbox-captioned-image-slide} > .modula-panzoom__wrapper > .modula-panzoom__content {
+		max-width: min(100cqw - 80px, 1920px);
+		max-height: calc(100cqh - var(--modula-lightbox-caption-room));
+	}
+
+	/*
+	 * Inline-size containment keeps the text from widening the image's column;
+	 * the caption stretches to it. The 16px gap above the text is part of the
+	 * caption's share. Its height is the room the image left it, so the two
+	 * never exceed the slide; text beyond that scrolls. Wheel over a caption
+	 * that scrolls scrolls the text: Lightbox skips wheel navigation inside a
+	 * scrollable element.
+	 */
+	.modula-lightbox-instance #{$modula-lightbox-captioned-image-slide} > .modula-lightbox__caption {
+		contain: inline-size;
+		justify-self: stretch;
+		align-self: start;
+		width: auto;
+		max-width: none;
+		max-height: var(--modula-lightbox-caption-room);
+		margin: 0;
+		padding: 16px 0 0;
+		overflow-y: auto;
+		scrollbar-width: none;
+		$fade: var(--modula-lightbox-caption-fade);
+		$mask: linear-gradient(to bottom, #000 calc(100% - #{$fade}), transparent);
+		-webkit-mask-image: $mask;
+		mask-image: $mask;
+		animation: modula-lightbox-caption-fade linear both;
+		// The linter's property list predates scroll-driven animations.
+		// stylelint-disable-next-line property-no-unknown
+		animation-timeline: scroll(self);
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+	}
+}
+
+/* Pro Comments: Lightbox v6 sidebar grid + full-height panel (not a floating bar). */
+.modula-lightbox__container.has-modula-comments {
+	--modula-comments-panel-padding-x: 24px;
+	--modula-comments-panel-padding-y: 20px;
+
+	/* Comments CSS can arrive last; the modern host owns the media/sidebar split. */
+	&.modula-lightbox-instance {
+		--sidebar-width: min(400px, 38vw);
+	}
+
+	.modula-lightbox__carousel {
+		min-height: 0;
+	}
+
+	/*
+	 * The column ends at the sidebar, not the window edge. Lightbox runs the
+	 * lightbox transition (Fade, Slide...) only when an inset viewport clips
+	 * horizontally; with its default `overflow: visible` it slides every move
+	 * with its own tween instead. The sidebar covers that edge anyway. Same
+	 * rule and closing exception as Lightbox's own vertical thumbnail strip.
+	 */
+	&:not(.is-closing) .modula-lightbox__viewport {
+		overflow-x: clip;
+	}
+
+	.modula-lightbox__grid {
+		flex: 1 1 auto;
+		min-height: 0;
+		height: 100%;
+	}
+
+	.modula-lightbox__column.with-sidebar {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		padding: 0;
+		background: #fff;
+		color: #1a1a1a;
+		border-left: 1px solid #ddd;
+	}
+
+	/* Keep the lightbox toolbar on the media column only (Lightbox v6 uses modula-carousel__toolbar). */
+	.modula-carousel__toolbar.is-absolute,
+	.modula-carousel__toolbar.is-absolute,
+	&.is-compact .modula-carousel__toolbar,
+	&.is-compact .modula-carousel__toolbar {
+		right: var(--sidebar-container-width) !important;
+		width: auto;
+	}
+
+	.modula-lightbox__column.with-viewport {
+		position: relative;
+		z-index: 1;
+	}
+
+	.modula-lightbox__column.with-sidebar {
+		position: relative;
+		z-index: 2;
+	}
+
+	&.sidebar-hidden {
+		--sidebar-container-width: 0px;
+
+		.modula-lightbox__column.with-sidebar {
+			overflow: hidden;
+			padding: 0;
+			border-left: 0;
+		}
+
+		#modula-comments-wrapper {
+			visibility: hidden;
+		}
+
+		.modula-carousel__toolbar.is-absolute,
+		.modula-carousel__toolbar.is-absolute,
+		&.is-compact .modula-carousel__toolbar,
+		&.is-compact .modula-carousel__toolbar {
+			right: 0 !important;
+		}
+	}
+
+	#modula-comments-wrapper.modula-comments-sidebar {
+		position: relative;
+		inset: auto;
+		top: auto;
+		right: auto;
+		bottom: auto;
+		left: auto;
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-width: none;
+		min-height: 0;
+		height: 100%;
+		margin: 0;
+		padding: var(--modula-comments-panel-padding-y) var(--modula-comments-panel-padding-x);
+		z-index: auto;
+		overflow: hidden;
+		background: #fff;
+		color: #1a1a1a;
+		--modula-lightbox-color: #1a1a1a;
+		box-sizing: border-box;
+	}
+
+	#modula-gallery-comments-root {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+		height: 100%;
+	}
+
+	/* Bottom thumbnail strip lives outside the grid; stretch comments over full container height. */
+	&.has-thumbs {
+		/* Never use position: relative here — it shrinks the shell to carousel+thumbs height. */
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+
+		.modula-lightbox__carousel {
+			position: static;
+			flex: 1 1 auto;
+			min-height: 0;
+		}
+
+		.modula-lightbox__grid {
+			flex: 1 1 auto;
+			min-height: 0;
+			height: 100%;
+		}
+
+		.modula-lightbox__column.with-sidebar {
+			position: absolute;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			width: var(--sidebar-container-width);
+			height: auto;
+			z-index: 2;
+		}
+
+		#modula-comments-wrapper.modula-comments-sidebar {
+			height: 100%;
+		}
+	}
+}
+
+@media (max-width: 768px) {
+	.modula-lightbox__container.has-modula-comments.has-thumbs {
+		.modula-lightbox__column.with-sidebar {
+			position: relative;
+			top: auto;
+			right: auto;
+			bottom: auto;
+			width: auto;
+			height: auto;
+		}
+	}
+}
+
+/* Legacy thumb-strip sidebar rules must not apply to the Pro comments panel. */
+.modula-best-grid-gallery .modula-lightbox__container.has-modula-comments {
+
+	#modula-comments-wrapper.modula-lightbox__sidebar,
+	#modula-comments-wrapper.modula-comments-sidebar {
+		position: relative;
+		top: auto;
+		right: auto;
+		bottom: auto;
+		left: auto;
+		width: 100%;
+		max-width: none;
+		z-index: auto;
+	}
+
+	.modula-carousel__toolbar.is-absolute,
+	.modula-carousel__toolbar.is-absolute,
+	&.is-compact .modula-carousel__toolbar,
+	&.is-compact .modula-carousel__toolbar {
+		right: var(--sidebar-container-width) !important;
+		width: auto;
+	}
+
+	&.sidebar-hidden {
+
+		.modula-carousel__toolbar.is-absolute,
+		.modula-carousel__toolbar.is-absolute,
+		&.is-compact .modula-carousel__toolbar,
+		&.is-compact .modula-carousel__toolbar {
+			right: 0 !important;
+		}
+	}
+}
+
+/*
+ * Left/right thumbnail strip — visitor parity with classic fancybox.css and
+ * editor lightbox preview. Applies with or without the comments panel.
+ */
+.modula-best-grid-gallery .modula-lightbox__container.has-thumbs-sidebar,
+.modula-lightbox-instance.has-thumbs-sidebar {
+	.modula-lightbox__sidebar[data-modula-thumbs-sidebar] {
+		position: absolute;
+		top: 45px;
+		bottom: 0;
+		width: 115px;
+		z-index: 20;
+		overflow: hidden;
+	}
+
+	.modula-lightbox__sidebar[data-modula-thumbs-sidebar='left'] {
+		left: 10px;
+	}
+
+	.modula-lightbox__sidebar[data-modula-thumbs-sidebar='right'] {
+		right: 10px;
+	}
+
+	/*
+	 * `has-sidebar` alone sets Lightbox's `--sidebar-container-width` to the
+	 * full sidebar width, so only the comments column (0 while hidden) may
+	 * move the strip.
+	 */
+	&.has-modula-comments .modula-lightbox__sidebar[data-modula-thumbs-sidebar='right'] {
+		right: calc(var(--sidebar-container-width, 0px) + 10px);
+	}
+
+	.modula-lightbox__sidebar[data-modula-thumbs-sidebar] .modula-lightbox__thumbs,
+	.modula-lightbox__sidebar[data-modula-thumbs-sidebar] .modula-thumbs {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		max-height: none !important;
+	}
+
+	.modula-lightbox__button.is-arrow.is-prev,
+	.modula-lightbox__button.is-arrow.is-next {
+		--modula-lightbox-arrow-pos: 8rem;
+	}
+}
+
+/* Compact toolbar: secondary actions live in an overflow menu on narrow viewports. */
+.modula-lightbox__container.has-modula-compact-toolbar,
+.modula-lightbox-instance.has-modula-compact-toolbar {
+
+	.modula-carousel__toolbar__column.is-right,
+	.modula-carousel__toolbar__column.is-right {
+		position: relative;
+		flex-wrap: nowrap;
+		gap: 0;
+	}
+
+	.modula-lightbox-toolbar-overflow-host {
+		position: relative;
+	}
+
+	.modula-lightbox-toolbar-overflow {
+		position: absolute;
+		top: calc(100% + 4px);
+		right: 0;
+		z-index: 40;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: min(240px, calc(100vw - 24px));
+		padding: 6px;
+		border-radius: 10px;
+		background: rgba(24, 24, 27, 0.94);
+		box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+		pointer-events: auto;
+	}
+
+	.modula-lightbox-toolbar-overflow__item {
+		display: flex;
+		width: 100%;
+	}
+
+	.modula-lightbox-toolbar-overflow .modula-lightbox__button,
+	.modula-lightbox-toolbar-overflow a.modula-lightbox__button {
+		--modula-lightbox-button-width: 100%;
+		--modula-lightbox-button-height: 48px;
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 12px;
+		padding: 0 14px;
+		pointer-events: auto;
+		text-align: left;
+	}
+
+	.modula-lightbox-toolbar-overflow__row svg {
+		flex: 0 0 auto;
+	}
+
+	.modula-lightbox-toolbar-overflow__label {
+		flex: 1 1 auto;
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 1.25;
+		letter-spacing: 0.01em;
+		color: inherit;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+
+/*
+ * Modula open/close animation classes (lightbox.animationEffect → showClass/hideClass).
+ * Scoped to `.modula-lightbox-instance` because Lightbox mounts outside the gallery DOM.
+ */
+.modula-lightbox-instance {
+	.m-zoomIn {
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomIn;
+		z-index: 2;
+	}
+
+	.m-zoomOut {
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomOut;
+		z-index: 1;
+	}
+
+	.m-zoom-in-outIn {
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomIn;
+	}
+
+	.m-zoom-in-outOut {
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomInAndOut;
+	}
+
+	.m-fadeIn {
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-fadeIn;
+	}
+
+	.m-fadeOut {
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-fadeOut;
+	}
+}
+
+@keyframes m-zoomIn {
+	0% {
+		transform: scale(0.7);
+		opacity: 0;
+	}
+
+	100% {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes m-zoomInAndOut {
+	0% {
+		transform: scale(1);
+		opacity: 1;
+	}
+
+	100% {
+		transform: scale(2);
+		opacity: 0;
+	}
+}
+
+@keyframes m-zoomOut {
+	0% {
+		transform: scale(1);
+		opacity: 1;
+	}
+
+	100% {
+		transform: scale(0.7);
+		opacity: 0;
+	}
+}
+
+@keyframes m-fadeIn {
+	0% {
+		opacity: 0;
+	}
+
+	100% {
+		opacity: 1;
+	}
+}
+
+@keyframes m-fadeOut {
+	0% {
+		opacity: 1;
+	}
+
+	100% {
+		opacity: 0;
+	}
+}
+
+/*
+ * Lightbox mounts outside `.modula-gallery`. When open pipeline adds
+ * `.modula-respect-reduced-motion` + OS reduce, kill leftover CSS animations.
+ */
+.modula-lightbox-instance.modula-respect-reduced-motion {
+	@media (prefers-reduced-motion: reduce) {
+
+		*,
+		*::before,
+		*::after {
+			animation: none !important;
+			animation-duration: 0.01ms !important;
+			transition: none !important;
+			transition-duration: 0.01ms !important;
+		}
+	}
+}
+
+/*
+ * Lightbox share dialog (React stack). Legacy styles lived in assets/css/front/fancybox.css
+ * which is not loaded for v2 galleries — without this, buttons/icons are invisible.
+ */
+.modula-lightbox-instance .modula-lightbox-share {
+	background: #f4f4f4;
+	border-radius: 3px;
+	max-width: 90%;
+	padding: 30px;
+	text-align: center;
+	color: #222;
+	box-sizing: border-box;
+
+	h1 {
+		color: #222;
+		font-size: 35px;
+		font-weight: 700;
+		margin: 0 0 20px;
+
+		&::before,
+		&::after {
+			display: none;
+		}
+	}
+
+	p {
+		margin: 0;
+		padding: 0;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button {
+	border: 0;
+	border-radius: 3px;
+	display: inline-block;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 40px;
+	margin: 0 5px 10px;
+	min-width: 130px;
+	padding: 0 15px;
+	text-decoration: none;
+	transition: all 0.2s;
+	user-select: none;
+	white-space: nowrap;
+	color: #fff;
+
+	&:visited,
+	&:link {
+		color: #fff;
+	}
+
+	&:hover {
+		text-decoration: none;
+		color: #fff;
+	}
+
+	svg {
+		height: 25px;
+		width: 25px;
+		margin-right: 7px;
+		position: relative;
+		top: -1px;
+		vertical-align: middle;
+		display: inline-block;
+	}
+
+	svg path,
+	svg polygon {
+		fill: #fff;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button--fb {
+	background: #3b5998;
+
+	&:hover {
+		background: #344e86;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button--tw {
+	background: #1da1f2;
+
+	&:hover {
+		background: #0d95e8;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button--pt {
+	background: #bd081d;
+
+	&:hover {
+		background: #aa0719;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button--wa {
+	background: #25d366;
+
+	&:hover {
+		background: #1ebe57;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button--li {
+	background: #0e76a8;
+
+	&:hover {
+		background: #0c6590;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__button--email {
+	background: #99cc33;
+
+	&:hover {
+		background: #7aa329;
+	}
+}
+
+.modula-lightbox-instance .modula-lightbox-share__input {
+	background: transparent;
+	border: 0;
+	border-bottom: 1px solid #d7d7d7;
+	border-radius: 0;
+	color: #5d5b5b;
+	font-size: 14px;
+	margin: 10px 0 0;
+	outline: none;
+	padding: 10px 15px;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+/*
+ * Lightbox chrome tokens, shared by the framed, full-bleed and detail
+ * lightbox chromes. They are the chromes' own colours: the author's
+ * background colour paints only `.modula-lightbox__backdrop`. The default lightbox
+ * chrome has no `.modula-lightbox-chrome` class and keeps its look.
+ */
+.modula-lightbox-instance.modula-lightbox-chrome {
+	--modula-lightbox-chrome-panel: #0c0e13;
+	--modula-lightbox-chrome-fg: #f4f4f5;
+	--modula-lightbox-chrome-muted: rgb(255 255 255 / 55%);
+	--modula-lightbox-chrome-hairline: rgb(255 255 255 / 8%);
+	--modula-lightbox-chrome-raised: rgb(255 255 255 / 5%);
+	--modula-lightbox-chrome-accent: #8b8cf6;
+
+	/* The panel colour, translucent: arrow fills over the picture. */
+	--modula-lightbox-chrome-scrim: rgb(12 14 19 / 45%);
+	--modula-lightbox-chrome-scrim-hover: rgb(12 14 19 / 65%);
+	--modula-lightbox-chrome-radius-frame: 12px;
+	--modula-lightbox-chrome-radius-panel: 16px;
+	--modula-lightbox-chrome-serif: "Iowan Old Style", "Palatino Linotype", palatino, georgia, "Times New Roman", serif;
+	--modula-lightbox-chrome-tools-gap: 4px;
+
+	/* Round arrows in the chrome's foreground; each chrome sets their size, fill and place. */
+	--modula-lightbox-arrow-svg-stroke-width: 2;
+	--modula-lightbox-arrow-border-radius: 50%;
+	--modula-lightbox-arrow-color: var(--modula-lightbox-chrome-fg);
+	--modula-lightbox-arrow-hover-color: var(--modula-lightbox-chrome-fg);
+
+	/* The lightbox's own sans stack, which the library declares on this container. */
+	font-family: var(--modula-lightbox-toolbar-font);
+
+	/* Round, icon-only tool buttons. */
+	.modula-lightbox-chrome-tools .modula-lightbox__button {
+		--modula-lightbox-button-width: 36px;
+		--modula-lightbox-button-height: 36px;
+		--modula-lightbox-button-svg-width: 18px;
+		--modula-lightbox-button-svg-height: 18px;
+		--modula-lightbox-button-svg-stroke-width: 1.75;
+		--modula-lightbox-button-border-radius: 50%;
+		--modula-lightbox-button-bg: transparent;
+		--modula-lightbox-button-hover-bg: rgb(255 255 255 / 10%);
+		--modula-lightbox-button-color: var(--modula-lightbox-chrome-fg);
+		--modula-lightbox-button-hover-color: var(--modula-lightbox-chrome-fg);
+		--modula-lightbox-button-svg-filter: none;
+	}
+
+	/* Round translucent arrows; each chrome sets their colours and place. */
+	.modula-lightbox__button.is-arrow {
+		backdrop-filter: blur(8px);
+	}
+
+	/* Tools and arrows both show a focus ring. */
+	.modula-lightbox-chrome-tools .modula-lightbox__button:focus-visible,
+	.modula-lightbox__button.is-arrow:focus-visible {
+		outline: 2px solid var(--modula-lightbox-chrome-fg);
+		outline-offset: 2px;
+	}
+
+	/*
+	 * The tools sit in a row in the chrome's slot. The toolbar classes belong
+	 * to the lightbox library. The comments shell's toolbar rules flagged by
+	 * no-descending-specificity never match here: an open with a chrome never
+	 * gets that shell.
+	 */
+	/* stylelint-disable selector-class-pattern */
+	/* stylelint-disable-next-line no-descending-specificity */
+	.modula-lightbox-chrome-tools .modula-carousel__toolbar {
+		display: flex;
+		gap: var(--modula-lightbox-chrome-tools-gap);
+		padding: 0;
+		background: none;
+		text-shadow: none;
+	}
+
+	.modula-lightbox-chrome-tools .modula-carousel__toolbar__column {
+		gap: var(--modula-lightbox-chrome-tools-gap);
+	}
+
+	/*
+	 * While the slideshow plays, its button shows pause. The library marks the
+	 * carousel and swaps the icon only for a button inside it; a chrome's
+	 * tools sit outside the carousel.
+	 */
+	&:has(.modula-lightbox__carousel.has-autoplay) .modula-lightbox-chrome-tools [data-autoplay-action="toggle"] svg g:first-child {
+		display: none;
+	}
+
+	&:has(.modula-lightbox__carousel.has-autoplay) .modula-lightbox-chrome-tools [data-autoplay-action="toggle"] svg g:last-child {
+		display: flex;
+	}
+	/* stylelint-enable selector-class-pattern */
+
+	/*
+	 * Caption parts every chrome styles alike: the title in the serif, any
+	 * extra the caption carries (such as Pro's EXIF line) as quiet text, and
+	 * no line break between them. The HTML is not parsed; only its classes
+	 * are styled. Each chrome sets the sizes and places, and hides its empty
+	 * caption after its own caption rule.
+	 */
+	.modula-lightbox-chrome-caption br {
+		display: none;
+	}
+
+	.modula-lightbox-chrome-caption .modula-caption-title {
+		font-family: var(--modula-lightbox-chrome-serif);
+		font-weight: 400;
+	}
+
+	.modula-lightbox-chrome-caption > :not(.modula-caption-title, .modula-caption-description, br) {
+		color: var(--modula-lightbox-chrome-muted);
+	}
+
+	/* Rounded thumbnails, the current one outlined in the foreground; each chrome sets their size. */
+	.modula-lightbox-chrome-thumbs {
+		--modula-lightbox-thumb-border-radius: 6px;
+		--modula-lightbox-thumb-hover-opacity: 1;
+		--modula-lightbox-thumb-selected-opacity: 1;
+		--modula-lightbox-thumb-selected-shadow: 0 0 0 2px var(--modula-lightbox-chrome-fg);
+		--modula-lightbox-thumb-focus-shadow: 0 0 0 2px var(--modula-lightbox-chrome-fg);
+
+		min-width: 0;
+		overflow: hidden;
+	}
+}
+
+/*
+ * The panel shell the framed and detail lightbox chromes share. A dark rounded
+ * panel floats inside the author's backdrop: a top bar (name, count, centred
+ * counter, tools), the picture in a rounded frame with the badge and arrows
+ * inside it, and the look of the thumbnails pill. Each chrome places its
+ * caption and thumbnails below. Caption alignment from the default lightbox
+ * chrome does not apply. A narrow viewport may wrap the bar; the regions stay.
+ *
+ * Lightbox forces `.modula-lightbox__dialog *:empty { display: block }`, which would
+ * show an empty badge. These rules win on specificity.
+ */
+.modula-lightbox-instance.modula-lightbox-chrome-framed,
+.modula-lightbox-instance.modula-lightbox-chrome-detail {
+
+	/* The container is the panel; the fixed backdrop shows around it. */
+	--modula-lightbox-chrome-inset: 20px;
+	--modula-lightbox-carousel-slide-padding: 0px;
+	--modula-lightbox-arrow-width: 40px;
+	--modula-lightbox-arrow-height: 40px;
+	--modula-lightbox-arrow-svg-width: 18px;
+	--modula-lightbox-arrow-svg-height: 18px;
+	--modula-lightbox-arrow-bg: var(--modula-lightbox-chrome-scrim);
+	--modula-lightbox-arrow-hover-bg: var(--modula-lightbox-chrome-scrim-hover);
+
+	box-sizing: border-box;
+	inset: var(--modula-lightbox-chrome-inset);
+	padding: 0 16px 16px;
+	border-radius: var(--modula-lightbox-chrome-radius-panel);
+	background: var(--modula-lightbox-chrome-panel);
+	color: var(--modula-lightbox-chrome-fg);
+
+	.modula-lightbox-chrome-topbar {
+		position: relative;
+		z-index: 1;
+		display: grid;
+		flex: 0 0 auto;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		gap: 12px 16px;
+		min-height: 64px;
+		padding: 8px 0;
+		color: var(--modula-lightbox-chrome-fg);
+	}
+
+	.modula-lightbox-chrome-identity {
+		display: flex;
+		grid-column: 1;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+		min-width: 0;
+	}
+
+	.modula-lightbox-chrome-name,
+	.modula-lightbox-chrome-count,
+	.modula-lightbox-chrome-counter {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.3;
+	}
+
+	.modula-lightbox-chrome-name {
+		font-weight: 600;
+	}
+
+	.modula-lightbox-chrome-count {
+		color: var(--modula-lightbox-chrome-muted);
+	}
+
+	.modula-lightbox-chrome-counter {
+		display: flex;
+		grid-column: 2;
+		align-items: center;
+		gap: 10px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.modula-lightbox-chrome-page {
+		font-weight: 600;
+	}
+
+	.modula-lightbox-chrome-counter-line {
+		display: block;
+		width: 32px;
+		height: 1px;
+		background: var(--modula-lightbox-chrome-muted);
+		opacity: 0.5;
+	}
+
+	.modula-lightbox-chrome-pages {
+		color: var(--modula-lightbox-chrome-muted);
+	}
+
+	.modula-lightbox-chrome-tools {
+		grid-column: 3;
+		justify-self: end;
+	}
+
+	/* Close is a filled circle, last. */
+	.modula-lightbox-chrome-tools [data-fancybox-close] {
+		--modula-lightbox-button-bg: rgb(255 255 255 / 10%);
+		--modula-lightbox-button-hover-bg: rgb(255 255 255 / 18%);
+	}
+
+	/*
+	 * The chrome writes the picture's offset inside the stage
+	 * (`--modula-lightbox-chrome-picture-x` and `-y`), so the arrows sit on a
+	 * letterboxed picture, not on the stage's edges. The arrows stay on the
+	 * stage while a visitor drags; the badge and the top shade ride on the
+	 * picture itself.
+	 */
+	.modula-lightbox-chrome-stage {
+		--modula-lightbox-arrow-pos: calc(var(--modula-lightbox-chrome-picture-x, 0px) + 16px);
+
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-height: 0;
+		margin: 0;
+		overflow: hidden;
+		border-radius: var(--modula-lightbox-chrome-radius-frame);
+	}
+
+	/*
+	 * A soft top gradient keeps the badge readable on a bright sky. It is
+	 * drawn on each slide's picture box (the library's fitted image box, or a
+	 * video's box), so it moves with its picture. Both boxes are positioned
+	 * by the library. The image inside the fitted box is the library's
+	 * panzoom viewport, at z-index 10, so the gradient sits above it. The box
+	 * classes belong to the lightbox library.
+	 */
+	/* stylelint-disable selector-class-pattern */
+	.modula-lightbox-chrome-stage .modula-panzoom__wrapper::after,
+	.modula-lightbox-chrome-stage .has-html5video .modula-lightbox__html::after,
+	.modula-lightbox-chrome-stage .has-youtube .modula-lightbox__html::after,
+	.modula-lightbox-chrome-stage .has-vimeo .modula-lightbox__html::after {
+		position: absolute;
+		z-index: 11;
+		top: 0;
+		inset-inline: 0;
+		height: 120px;
+		border-radius: var(--modula-lightbox-chrome-radius-frame) var(--modula-lightbox-chrome-radius-frame) 0 0;
+		background: linear-gradient(to bottom, rgb(0 0 0 / 45%), rgb(0 0 0 / 0%));
+		content: "";
+		pointer-events: none;
+	}
+	/* stylelint-enable selector-class-pattern */
+
+	/* The picture keeps the frame's corners when it is letterboxed. */
+	/* stylelint-disable-next-line selector-class-pattern */
+	.modula-lightbox-chrome-stage .modula-panzoom__content {
+		border-radius: var(--modula-lightbox-chrome-radius-frame);
+	}
+
+	/* The carousel class belongs to the lightbox library. */
+	/* stylelint-disable-next-line selector-class-pattern */
+	.modula-lightbox-chrome-stage .modula-lightbox__carousel {
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	/*
+	 * The chrome moves the badge into the picture box of the slide on show,
+	 * above that box's top gradient (z-index 11). It takes no clicks, so a
+	 * click on it still zooms the picture.
+	 */
+	.modula-lightbox-chrome-badge {
+		position: absolute;
+		z-index: 12;
+		top: 16px;
+		inset-inline-start: 16px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+		padding: 5px 10px;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 14%);
+		backdrop-filter: blur(8px);
+		color: var(--modula-lightbox-chrome-fg);
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		line-height: 1;
+		text-transform: uppercase;
+		pointer-events: none;
+	}
+
+	.modula-lightbox-chrome-badge[hidden] {
+		display: none;
+	}
+
+	/*
+	 * A zoomed picture outgrows its fitted box (the library marks the box
+	 * `is-expanded`), so the shade and the badge would cut across it. The
+	 * box class belongs to the lightbox library.
+	 */
+	/* stylelint-disable selector-class-pattern */
+	.modula-lightbox-chrome-stage .modula-panzoom__wrapper.is-expanded::after,
+	.modula-lightbox-chrome-stage .modula-panzoom__wrapper.is-expanded > .modula-lightbox-chrome-badge {
+		opacity: 0;
+	}
+	/* stylelint-enable selector-class-pattern */
+
+	.modula-lightbox-chrome-badge-icon {
+		display: none;
+		flex: 0 0 auto;
+		fill: none;
+		stroke: currentcolor;
+		stroke-width: 2;
+	}
+
+	[data-modula-chrome-badge-kind="photo"] [data-modula-badge-icon="photo"],
+	[data-modula-chrome-badge-kind="video"] [data-modula-badge-icon="video"] {
+		display: block;
+	}
+
+	/* Thumbnails pill: small thumbnails on the raised surface. */
+	.modula-lightbox-chrome-thumbs {
+		--modula-lightbox-thumb-width: 44px;
+		--modula-lightbox-thumb-height: 32px;
+		--modula-lightbox-thumb-clip-width: 44px;
+		--modula-lightbox-thumbs-gap: 6px;
+		--modula-lightbox-thumbs-padding-x: 8px;
+		--modula-lightbox-thumbs-padding-y: 6px;
+		--modula-lightbox-thumb-opacity: 0.6;
+
+		border: 1px solid var(--modula-lightbox-chrome-hairline);
+		border-radius: var(--modula-lightbox-chrome-radius-frame);
+		background: var(--modula-lightbox-chrome-raised);
+	}
+}
+
+/*
+ * Framed lightbox chrome: under the picture, a caption pill on the left and a
+ * thumbnails pill on the right. A slide with neither hides the row.
+ *
+ * Lightbox forces `.modula-lightbox__dialog *:empty { display: block }`, which would
+ * show an empty caption. The empty rule wins on specificity.
+ */
+.modula-lightbox-instance.modula-lightbox-chrome-framed {
+
+	.modula-lightbox-chrome-bottom {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex: 0 0 auto;
+		flex-flow: row wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 16px;
+		padding-top: 12px;
+		color: var(--modula-lightbox-chrome-fg);
+	}
+
+	.modula-lightbox-chrome-bottom[hidden] {
+		display: none;
+	}
+
+	/*
+	 * Caption pill: serif title, muted description after it, the extra
+	 * inline after that. Two lines at most.
+	 */
+	.modula-lightbox-chrome-caption {
+		display: -webkit-box;
+		flex: 0 1 auto;
+		align-self: center;
+		max-width: min(720px, 60%);
+		max-height: none;
+		margin: 0;
+		padding: 10px 16px;
+		overflow: hidden;
+		border: 1px solid var(--modula-lightbox-chrome-hairline);
+		border-radius: var(--modula-lightbox-chrome-radius-frame);
+		background: var(--modula-lightbox-chrome-raised);
+		color: var(--modula-lightbox-chrome-fg);
+		font-size: 13px;
+		line-height: 1.5;
+		text-align: start;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.modula-lightbox-chrome-caption:empty {
+		display: none;
+		padding: 0;
+	}
+
+	.modula-lightbox-chrome-caption .modula-caption-title {
+		margin-inline-end: 8px;
+		font-size: 17px;
+	}
+
+	.modula-lightbox-chrome-caption .modula-caption-description {
+		color: var(--modula-lightbox-chrome-muted);
+	}
+
+	.modula-lightbox-chrome-caption > :not(.modula-caption-title, .modula-caption-description, br) {
+		display: inline;
+		margin: 0 0 0 8px;
+		font-size: 12px;
+	}
+
+	/* With the caption off, the thumbnails pill keeps the right side. */
+	.modula-lightbox-chrome-thumbs {
+		flex: 0 1 420px;
+		width: auto;
+		margin-inline-start: auto;
+	}
+}
+
+@media (max-width: 768px) {
+
+	.modula-lightbox-instance.modula-lightbox-chrome-framed,
+	.modula-lightbox-instance.modula-lightbox-chrome-detail {
+		--modula-lightbox-chrome-inset: 8px;
+
+		padding: 0 10px 10px;
+
+		.modula-lightbox-chrome-topbar {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+		}
+	}
+
+	.modula-lightbox-instance.modula-lightbox-chrome-framed {
+
+		.modula-lightbox-chrome-caption {
+			max-width: 100%;
+		}
+
+		.modula-lightbox-chrome-thumbs {
+			flex: 1 1 100%;
+		}
+	}
+}
+
+/*
+ * Detail lightbox chrome. It shares the panel, top bar, picture frame and
+ * badge above. The body is the picture, with the thumbnails pill centred
+ * under it, beside an unboxed column aligned to the top of the picture: the
+ * caption (a large serif title, the description, then any extra under a
+ * hairline) and the next-item card pinned to the bottom. A slide with
+ * neither hides the column, and the picture takes its width. At the compact
+ * breakpoint the column sits under the picture.
+ *
+ * Lightbox forces `.modula-lightbox__dialog *:empty { display: block }`, which would
+ * show an empty caption or next item. These rules win on specificity.
+ */
+.modula-lightbox-instance.modula-lightbox-chrome-detail {
+
+	/* Long text on the dark panel; the muted token is for short labels. */
+	--modula-lightbox-chrome-readable: rgb(255 255 255 / 72%);
+
+	.modula-lightbox-chrome-body {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex: 1 1 auto;
+		gap: 28px;
+		min-height: 0;
+
+		&[data-modula-chrome-stack='beside'] {
+			flex-direction: row;
+		}
+
+		&[data-modula-chrome-stack='under'] {
+			flex-direction: column;
+			gap: 16px;
+		}
+	}
+
+	.modula-lightbox-chrome-picture {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+		min-height: 0;
+	}
+
+	.modula-lightbox-chrome-column {
+		display: flex;
+		flex: 0 0 300px;
+		flex-direction: column;
+		gap: 20px;
+		min-width: 0;
+		min-height: 0;
+		overflow: auto;
+		color: var(--modula-lightbox-chrome-fg);
+	}
+
+	.modula-lightbox-chrome-column[hidden] {
+		display: none;
+	}
+
+	[data-modula-chrome-stack='under'] .modula-lightbox-chrome-column {
+		flex: 0 1 auto;
+		max-height: 40%;
+	}
+
+	/*
+	 * Caption: title as a large serif heading, the description in readable
+	 * muted text, the extra under a hairline.
+	 */
+	.modula-lightbox-chrome-column .modula-lightbox-chrome-caption {
+		align-self: stretch;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+		color: var(--modula-lightbox-chrome-fg);
+		font-size: 14px;
+		line-height: 1.65;
+		text-align: start;
+	}
+
+	.modula-lightbox-chrome-column .modula-lightbox-chrome-caption:empty {
+		display: none;
+		padding: 0;
+	}
+
+	.modula-lightbox-chrome-caption .modula-caption-title {
+		display: block;
+		margin: 0 0 12px;
+		font-size: 32px;
+		letter-spacing: -0.01em;
+		line-height: 1.15;
+	}
+
+	.modula-lightbox-chrome-caption .modula-caption-description {
+		display: block;
+		color: var(--modula-lightbox-chrome-readable);
+	}
+
+	.modula-lightbox-chrome-caption > :not(.modula-caption-title, .modula-caption-description, br) {
+		display: block;
+		margin: 20px 0 0;
+		padding-top: 20px;
+		border-top: 1px solid var(--modula-lightbox-chrome-hairline);
+		font-size: 12px;
+		line-height: 1.6;
+	}
+
+	/*
+	 * Next-item card, pinned to the bottom of the column: the next thumbnail,
+	 * UP NEXT in the accent colour, the next title, and an arrow. The whole
+	 * card is a button.
+	 */
+	.modula-lightbox-chrome-next {
+		display: flex;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		margin: auto 0 0;
+		padding: 12px 14px 12px 12px;
+		border: 1px solid var(--modula-lightbox-chrome-hairline);
+		border-radius: var(--modula-lightbox-chrome-radius-frame);
+		background: var(--modula-lightbox-chrome-raised);
+		box-shadow: none;
+		color: var(--modula-lightbox-chrome-fg);
+		font: inherit;
+		letter-spacing: normal;
+		text-align: start;
+		text-transform: none;
+		cursor: pointer;
+		transition: background-color 0.15s ease;
+		appearance: none;
+	}
+
+	.modula-lightbox-chrome-next:hover {
+		background: rgb(255 255 255 / 9%);
+	}
+
+	/* Inset: the scrolling column would clip a ring drawn outside the card. */
+	.modula-lightbox-chrome-next:focus-visible {
+		outline: 2px solid var(--modula-lightbox-chrome-fg);
+		outline-offset: -2px;
+	}
+
+	.modula-lightbox-chrome-next[hidden] {
+		display: none;
+	}
+
+	.modula-lightbox-chrome-next-thumb {
+		flex: 0 0 auto;
+		width: 80px;
+		height: 48px;
+		border-radius: 8px;
+		object-fit: cover;
+	}
+
+	.modula-lightbox-chrome-next-text {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+
+	.modula-lightbox-chrome-next-label {
+		color: var(--modula-lightbox-chrome-accent);
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		line-height: 1.2;
+		text-transform: uppercase;
+	}
+
+	.modula-lightbox-chrome-next-title {
+		overflow: hidden;
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 1.3;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.modula-lightbox-chrome-next-arrow {
+		flex: 0 0 auto;
+		fill: none;
+		stroke: currentcolor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2;
+	}
+
+	/* Compact pill centred under the picture. */
+	.modula-lightbox-chrome-thumbs {
+		flex: 0 0 auto;
+		align-self: center;
+		width: min(420px, 100%);
+	}
+}
+
+@media (max-width: 768px) {
+
+	.modula-lightbox-instance.modula-lightbox-chrome-detail {
+
+		.modula-lightbox-chrome-body {
+			flex-direction: column;
+			gap: 16px;
+		}
+
+		.modula-lightbox-chrome-column {
+			flex: 0 1 auto;
+			max-height: 40%;
+		}
+	}
+}
+
+/*
+ * Full-bleed lightbox chrome. The stage covers the viewport and an image slide
+ * is zoomed to cover it (the chrome sets the zoom floor in JS), so the photo
+ * runs to the edges; video and HTML slides stay contained, and the author's
+ * backdrop colour shows around them. Soft gradients at the top and the bottom
+ * sit between the picture and the overlay. Tools are round translucent
+ * buttons at the top right, close last. The caption sits at the bottom left;
+ * the counter and the thumbnails at the bottom right. The compact breakpoint
+ * keeps these regions and tightens them.
+ *
+ * Lightbox forces `.modula-lightbox__dialog *:empty { display: block }`, which would
+ * show an empty caption. The empty rule wins on specificity.
+ */
+.modula-lightbox-instance.modula-lightbox-chrome.modula-lightbox-chrome-full-bleed {
+	--modula-lightbox-chrome-edge: 28px;
+	--modula-lightbox-chrome-over-picture: rgb(255 255 255 / 75%);
+	--modula-lightbox-chrome-tools-gap: 10px;
+	--modula-lightbox-carousel-slide-padding: 0px;
+	--modula-lightbox-arrow-pos: 24px;
+	--modula-lightbox-arrow-width: 44px;
+	--modula-lightbox-arrow-height: 44px;
+	--modula-lightbox-arrow-svg-width: 20px;
+	--modula-lightbox-arrow-svg-height: 20px;
+	--modula-lightbox-arrow-bg: rgb(255 255 255 / 16%);
+	--modula-lightbox-arrow-hover-bg: rgb(255 255 255 / 26%);
+
+	color: var(--modula-lightbox-chrome-fg);
+
+	.modula-lightbox-chrome-stage {
+		position: absolute;
+		z-index: 1;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+
+	/* The carousel class belongs to the lightbox library. */
+	/* stylelint-disable-next-line selector-class-pattern */
+	.modula-lightbox-chrome-stage .modula-lightbox__carousel {
+		flex: 1 1 auto;
+		width: 100%;
+		min-height: 0;
+	}
+
+	/*
+	 * Soft dark gradients between the picture (the library carousel is
+	 * z-index 10) and the tools (z-index 20): one at the top behind the
+	 * tools, one at the bottom behind the caption and the strip.
+	 */
+	.modula-lightbox-chrome-stage::before,
+	.modula-lightbox-chrome-stage::after {
+		position: absolute;
+		z-index: 15;
+		inset-inline: 0;
+		content: "";
+		pointer-events: none;
+	}
+
+	.modula-lightbox-chrome-stage::before {
+		top: 0;
+		height: 160px;
+		background: linear-gradient(to bottom, rgb(0 0 0 / 45%), rgb(0 0 0 / 0%));
+	}
+
+	.modula-lightbox-chrome-stage::after {
+		bottom: 0;
+		height: 280px;
+		background: linear-gradient(to top, rgb(0 0 0 / 70%), rgb(0 0 0 / 0%));
+	}
+
+	.modula-lightbox-chrome-tools {
+		position: absolute;
+		z-index: 20;
+		top: 0;
+		inset-inline: 0;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		padding: var(--modula-lightbox-chrome-edge) var(--modula-lightbox-chrome-edge) 0;
+		pointer-events: none;
+
+		> * {
+			max-width: 100%;
+			pointer-events: auto;
+		}
+	}
+
+	/* Tools float over the picture: translucent, blurred circles. */
+	.modula-lightbox-chrome-tools .modula-lightbox__button {
+		--modula-lightbox-button-width: 40px;
+		--modula-lightbox-button-height: 40px;
+		--modula-lightbox-button-bg: rgb(255 255 255 / 16%);
+		--modula-lightbox-button-hover-bg: rgb(255 255 255 / 26%);
+		--modula-lightbox-button-backdrop-filter: blur(12px);
+	}
+
+	/*
+	 * While the slideshow plays, its button is a filled white circle with a
+	 * dark icon (the icon swap is shared by every chrome, above). The carousel
+	 * class belongs to the lightbox library.
+	 */
+	/* stylelint-disable-next-line selector-class-pattern */
+	&:has(.modula-lightbox__carousel.has-autoplay) .modula-lightbox-chrome-tools [data-autoplay-action="toggle"] {
+		--modula-lightbox-button-bg: var(--modula-lightbox-chrome-fg);
+		--modula-lightbox-button-hover-bg: var(--modula-lightbox-chrome-fg);
+		--modula-lightbox-button-color: var(--modula-lightbox-chrome-panel);
+		--modula-lightbox-button-hover-color: var(--modula-lightbox-chrome-panel);
+	}
+
+	.modula-lightbox-chrome-overlay {
+		position: absolute;
+		z-index: 2;
+		bottom: 0;
+		inset-inline: 0;
+		display: flex;
+		flex-flow: row wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 16px 32px;
+		padding: 0 var(--modula-lightbox-chrome-edge) var(--modula-lightbox-chrome-edge);
+		pointer-events: none;
+
+		.modula-lightbox-chrome-caption,
+		.modula-lightbox-chrome-bottom {
+			pointer-events: auto;
+		}
+
+		/*
+		 * Caption: a large serif title, the description under it, and the
+		 * extra as a small uppercase, widely tracked line.
+		 */
+		.modula-lightbox-chrome-caption {
+			flex: 0 1 auto;
+			max-width: min(640px, 55%);
+			max-height: none;
+			margin: 0;
+			padding: 0;
+			color: var(--modula-lightbox-chrome-fg);
+			font-size: 14px;
+			line-height: 1.5;
+			text-align: start;
+			text-shadow: 0 1px 12px rgb(0 0 0 / 35%);
+		}
+
+		.modula-lightbox-chrome-caption .modula-caption-title {
+			display: block;
+			font-size: 30px;
+			letter-spacing: -0.01em;
+			line-height: 1.15;
+		}
+
+		.modula-lightbox-chrome-caption .modula-caption-description {
+			display: block;
+			margin-top: 6px;
+			color: var(--modula-lightbox-chrome-over-picture);
+		}
+
+		.modula-lightbox-chrome-caption > :not(.modula-caption-title, .modula-caption-description, br) {
+			display: block;
+			margin: 8px 0 0;
+			color: var(--modula-lightbox-chrome-over-picture);
+			font-size: 11px;
+			letter-spacing: 0.16em;
+			text-transform: uppercase;
+		}
+
+		.modula-lightbox-chrome-caption:empty {
+			display: none;
+			padding: 0;
+		}
+
+		/* With the caption off, the counter and the strip keep the right. */
+		.modula-lightbox-chrome-bottom {
+			display: flex;
+			flex: 0 1 auto;
+			align-items: center;
+			gap: 24px;
+			min-width: 0;
+			margin-inline-start: auto;
+			color: var(--modula-lightbox-chrome-fg);
+		}
+	}
+
+	.modula-lightbox-chrome-counter {
+		display: flex;
+		flex: 0 0 auto;
+		align-items: baseline;
+		margin: 0;
+		font-variant-numeric: tabular-nums;
+		line-height: 1;
+		white-space: nowrap;
+	}
+
+	.modula-lightbox-chrome-page {
+		font-size: 34px;
+		font-weight: 300;
+	}
+
+	.modula-lightbox-chrome-pages {
+		margin-inline-start: 2px;
+		color: var(--modula-lightbox-chrome-muted);
+		font-size: 13px;
+	}
+
+	/*
+	 * Larger tiles. The padding keeps the current one's outline inside the
+	 * strip's clip. The strip's tiles are positioned by transforms, so it has no
+	 * width of its own: it needs a set one, or the row shrinks it to nothing.
+	 */
+	.modula-lightbox-chrome-thumbs {
+		--modula-lightbox-thumbs-bg: transparent;
+		--modula-lightbox-thumb-width: 64px;
+		--modula-lightbox-thumb-height: 44px;
+		--modula-lightbox-thumb-clip-width: 64px;
+		--modula-lightbox-thumbs-gap: 8px;
+		--modula-lightbox-thumbs-padding-x: 3px;
+		--modula-lightbox-thumbs-padding-y: 3px;
+		--modula-lightbox-thumb-opacity: 0.7;
+
+		flex: 0 0 auto;
+		width: min(380px, 40vw);
+	}
+}
+
+/*
+ * Narrow screens keep the full-bleed regions: the caption above, the counter
+ * and the strip under it, each smaller.
+ */
+@media (max-width: 768px) {
+
+	.modula-lightbox-instance.modula-lightbox-chrome.modula-lightbox-chrome-full-bleed {
+		--modula-lightbox-chrome-edge: 16px;
+		--modula-lightbox-arrow-pos: 12px;
+		--modula-lightbox-arrow-width: 38px;
+		--modula-lightbox-arrow-height: 38px;
+
+		.modula-lightbox-chrome-tools .modula-lightbox__button {
+			--modula-lightbox-button-width: 36px;
+			--modula-lightbox-button-height: 36px;
+		}
+
+		.modula-lightbox-chrome-overlay {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.modula-lightbox-chrome-overlay .modula-lightbox-chrome-caption {
+			max-width: none;
+		}
+
+		.modula-lightbox-chrome-overlay .modula-lightbox-chrome-caption .modula-caption-title {
+			font-size: 22px;
+		}
+
+		.modula-lightbox-chrome-overlay .modula-lightbox-chrome-bottom {
+			gap: 16px;
+			margin-inline-start: 0;
+		}
+
+		.modula-lightbox-chrome-page {
+			font-size: 26px;
+		}
+
+		.modula-lightbox-chrome-thumbs {
+			--modula-lightbox-thumb-width: 48px;
+			--modula-lightbox-thumb-height: 34px;
+			--modula-lightbox-thumb-clip-width: 48px;
+
+			flex: 1 1 auto;
+		}
+	}
+}

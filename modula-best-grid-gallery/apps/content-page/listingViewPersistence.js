@@ -1,4 +1,5 @@
 import { DEFAULT_LISTING_VIEW } from './viewToListingQuery';
+import { normalizeFolderView } from './listingFolderView';
 import {
 	applyListingSort,
 	getListingColumnFilters,
@@ -21,6 +22,8 @@ export const PERSISTED_VIEW_KEYS = [
 	'section',
 	'segment',
 	'columnFilters',
+	'foldersOpen',
+	'folderView',
 ];
 
 /**
@@ -40,6 +43,25 @@ export function pickPersistedView(view) {
 		}
 	}
 	return persisted;
+}
+
+/**
+ * The fields a view change touched. The page keeps the ones changed before
+ * the saved view arrived, so that view does not undo an early click.
+ *
+ * @param {import('./viewToListingQuery').ListingView} previous
+ * @param {import('./viewToListingQuery').ListingView} next
+ * @return {Partial<import('./viewToListingQuery').ListingView>} Changed fields, with their new values.
+ */
+export function getChangedViewFields(previous, next) {
+	/** @type {Partial<import('./viewToListingQuery').ListingView>} */
+	const changed = {};
+	for (const key of Object.keys(next)) {
+		if (next[key] !== previous[key]) {
+			changed[key] = next[key];
+		}
+	}
+	return changed;
 }
 
 /**
@@ -71,6 +93,8 @@ export function mergePersistedListingView(
 				: base.perPage,
 			segment: getListingSegment(merged),
 			columnFilters: getListingColumnFilters(merged),
+			foldersOpen: true === merged.foldersOpen,
+			folderView: normalizeFolderView(merged.folderView),
 		},
 		getListingSortValue(merged)
 	);

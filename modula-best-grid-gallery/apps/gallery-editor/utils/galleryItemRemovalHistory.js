@@ -14,7 +14,7 @@ import {
 } from 'gallery-shared/preview';
 
 /**
- * @typedef {{ kind: 'remove', coreIndex: number, row: Object }} ItemRemovalChange
+ * @typedef {{ kind: 'remove', coreIndex: number, row: Object, oneTilePerFile?: true }} ItemRemovalChange
  * @typedef {{ direction: 'undo'|'redo', change: ItemRemovalChange }} ItemRemovalOp
  * @typedef {{ stepLabel: string, removedMessage: string, restoredMessage: string }} RemovedItemCopy
  */
@@ -74,16 +74,38 @@ export function describeRemovedItem(row) {
 }
 
 /**
- * @param {Object[]} coreItems Catalog before the removal.
- * @param {number}   coreIndex Position of the removed row.
+ * @param {Object[]}                     coreItems Catalog before the removal.
+ * @param {number}                       coreIndex Position of the removed row.
+ * @param {{ oneTilePerFile?: boolean }} [gallery] `oneTilePerFile`: the gallery shows each file once (a bound gallery).
  * @return {ItemRemovalChange|null} Null when the position holds no row.
  */
-export function buildItemRemovalChange(coreItems, coreIndex) {
+export function buildItemRemovalChange(coreItems, coreIndex, gallery = {}) {
 	const row = Array.isArray(coreItems) ? coreItems[coreIndex] : undefined;
 	if (!Number.isInteger(coreIndex) || !row || typeof row !== 'object') {
 		return null;
 	}
-	return { kind: 'remove', coreIndex, row: { ...row } };
+	const change = { kind: 'remove', coreIndex, row: { ...row } };
+	return gallery.oneTilePerFile
+		? { ...change, oneTilePerFile: true }
+		: change;
+}
+
+/**
+ * On a gallery that shows each file once, the removed file is on the canvas
+ * again (a bound gallery's Restore brought it back as a new tile), so Undo
+ * must not add a second tile of it.
+ *
+ * @param {Object[]}          coreItems
+ * @param {ItemRemovalChange} change
+ * @return {boolean} Undo would duplicate the file.
+ */
+function isRemovedFileShownAgain(coreItems, change) {
+	const fileId = String(change.row.id ?? '');
+	return (
+		change.oneTilePerFile === true &&
+		fileId !== '' &&
+		coreItems.some((row) => String(row?.id ?? '') === fileId)
+	);
 }
 
 /**
@@ -120,6 +142,9 @@ export function applyItemRemovalOp(coreItems, op) {
 		return null;
 	}
 	const next = [...coreItems];
+	if (op.direction === 'undo' && isRemovedFileShownAgain(next, change)) {
+		return null;
+	}
 	if (op.direction === 'undo') {
 		next.splice(Math.min(change.coreIndex, next.length), 0, {
 			...change.row,

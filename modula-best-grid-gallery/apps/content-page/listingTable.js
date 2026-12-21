@@ -83,13 +83,83 @@ export function getListingRowNoun(section, hasAlbums) {
 		_n('gallery', 'galleries', count, 'modula-best-grid-gallery');
 }
 
+/** Where an empty filtered list is, as its message says it. */
+const FILTERED_PLACE_TEXTS = {
+	folder: {
+		draft: () =>
+			__('No drafts in this folder.', 'modula-best-grid-gallery'),
+		publish: () =>
+			/* translators: %s: plural noun (galleries, albums, items). */
+			__('No published %s in this folder.', 'modula-best-grid-gallery'),
+		filters: () =>
+			/* translators: %s: plural noun (galleries, albums, items). */
+			__(
+				'No %s in this folder match the filters.',
+				'modula-best-grid-gallery'
+			),
+	},
+	album: {
+		draft: () => __('No drafts in this album.', 'modula-best-grid-gallery'),
+		publish: () =>
+			/* translators: %s: plural noun (galleries, albums, items). */
+			__('No published %s in this album.', 'modula-best-grid-gallery'),
+		filters: () =>
+			/* translators: %s: plural noun (galleries, albums, items). */
+			__(
+				'No %s in this album match the filters.',
+				'modula-best-grid-gallery'
+			),
+	},
+	unfiled: {
+		draft: () => __('No drafts here.', 'modula-best-grid-gallery'),
+		publish: () =>
+			/* translators: %s: plural noun (galleries, albums, items). */
+			__('No published %s here.', 'modula-best-grid-gallery'),
+		filters: () =>
+			/* translators: %s: plural noun (galleries, albums, items). */
+			__('No %s here match the filters.', 'modula-best-grid-gallery'),
+	},
+};
+
+/**
+ * @param {Object}      options
+ * @param {string}      options.segment        The view's segment.
+ * @param {string}      options.noun           Plural noun.
+ * @param {string|null} options.place          getFolderPlace() of the shown view.
+ * @param {boolean}     options.columnFiltered Whether a Type or Status column filter is set.
+ * @return {string} What an empty list inside a folder, Unfiled or an album says when a segment or a column filter narrowed it; '' when nothing narrowed it.
+ */
+function getFilteredPlaceEmptyText({ segment, noun, place, columnFiltered }) {
+	const texts = FILTERED_PLACE_TEXTS[place];
+	if (!texts) {
+		return '';
+	}
+	if ('draft' === segment || 'publish' === segment) {
+		return sprintf(texts[segment](), noun);
+	}
+	return columnFiltered ? sprintf(texts.filters(), noun) : '';
+}
+
 /**
  * What the table says with no rows to show (the page has rows elsewhere).
  *
- * @param {{ segment: string, search: string, noun: string }} options The view's segment and search, and the plural noun.
+ * @param {Object}                          options
+ * @param {string}                          options.segment           The view's segment.
+ * @param {string}                          options.search            The active search.
+ * @param {string}                          options.noun              Plural noun.
+ * @param {string}                          [options.folderEmptyText] The place's empty text while a folder, Unfiled or an album is shown.
+ * @param {'folder'|'unfiled'|'album'|null} [options.place]           Which of those it is (getFolderPlace()).
+ * @param {boolean}                         [options.columnFiltered]  Whether a Type or Status column filter is set.
  * @return {string} The empty message.
  */
-export function getListingEmptyMessage({ segment, search, noun }) {
+export function getListingEmptyMessage({
+	segment,
+	search,
+	noun,
+	folderEmptyText = '',
+	place = null,
+	columnFiltered = false,
+}) {
 	if (search) {
 		return sprintf(
 			/* translators: 1: plural noun (galleries, albums, items), 2: search text. */
@@ -100,6 +170,20 @@ export function getListingEmptyMessage({ segment, search, noun }) {
 	}
 	if (segment === 'trash') {
 		return __('Trash is empty', 'modula-best-grid-gallery');
+	}
+	// A folder or album with rows the segment or a filter leaves out is not
+	// empty: say what matched nothing there.
+	const filteredText = getFilteredPlaceEmptyText({
+		segment,
+		noun,
+		place,
+		columnFiltered,
+	});
+	if (folderEmptyText && filteredText) {
+		return filteredText;
+	}
+	if (folderEmptyText) {
+		return folderEmptyText;
 	}
 	return sprintf(
 		/* translators: %s: plural noun (galleries, albums, items). */

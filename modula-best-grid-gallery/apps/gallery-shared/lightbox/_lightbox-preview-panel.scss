@@ -1,9 +1,9 @@
 // The lightbox preview panel's own styles, shared by the gallery and Pro
 // albums editors. Each editor styles its canvas body around the panel.
 @use "../../editor-shell/styles/spacing" as *;
-@use "@fancyapps/ui/dist/fancybox/fancybox.css";
-@use "@fancyapps/ui/dist/fancybox/fancybox.sidebar.css" as fancybox-sidebar;
-@use "modula-fancybox-v6";
+@use "../../modula-lightbox/v1/lightbox/css/lightbox.css";
+@use "../../modula-lightbox/v1/lightbox/css/sidebar.css" as lightbox-sidebar;
+@use "modula-lightbox-v1";
 
 .modula-gallery-takeover__lightbox-preview-wrap {
 	position: relative;
@@ -16,7 +16,7 @@
 
 /*
  * Desktop preview with the lightbox open: the canvas draws the lightbox edge
- * to edge over the dark stage, so the stage drops its gutter (unless the aux
+ * to edge over the stage, so the stage drops its gutter (unless the aux
  * panel, inside its admin-ui scope, sits beside the preview). Each editor's
  * body lets the stage show through a lightbox background with alpha. The
  * empty and gated notices keep the framed body; tablet and mobile keep their
@@ -36,14 +36,14 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 	// carries the frontend's slide padding inline.
 	.modula-best-grid-gallery.modula-gallery-takeover__lightbox-preview {
 
-		.fancybox__carousel {
-			--f-carousel-slide-padding: 56px 80px 80px;
+		.modula-lightbox__carousel {
+			--modula-lightbox-carousel-slide-padding: 56px 80px 80px;
 		}
 
 		// The slide padding is the caption's inset, so it drops its own gutter.
 		// Set directly: the caption redeclares --modula-lightbox-caption-gutter
 		// on itself, further down.
-		:is(.f-caption, .fancybox__caption) {
+		:is(.modula-lightbox__caption, .modula-lightbox__caption) {
 			max-width: 100%;
 			margin-inline: 0;
 		}
@@ -82,43 +82,29 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 
 .modula-gallery-takeover__lightbox-preview--hide-nav {
 
-	.f-button.is-arrow.is-prev,
-	.f-button.is-arrow.is-next,
-	.fancybox__nav,
-	.f-carousel__nav {
+	.modula-lightbox__button.is-arrow.is-prev,
+	.modula-lightbox__button.is-arrow.is-next,
+	.modula-lightbox__nav,
+	.modula-carousel__nav {
 		display: none !important;
 	}
 }
 
-// Download-all toolbar icon (parity with modula-pro download extension front CSS).
+// The preview's toolbar buttons do nothing. Download all's icon is Pro's (paid-code-to-pro 33).
 .modula-gallery-takeover__lightbox-preview {
 
-	.fancybox__toolbar .f-button:not([data-fancybox-toggle-thumbs]),
-	.fancybox__toolbar a.f-button:not([data-fancybox-toggle-thumbs]) {
+	.modula-carousel__toolbar .modula-lightbox__button:not([data-fancybox-toggle-thumbs]),
+	.modula-carousel__toolbar a.modula-lightbox__button:not([data-fancybox-toggle-thumbs]) {
 		cursor: default;
-	}
-
-	.modula-fancybox-button.download-all {
-		fill: #ccc;
-	}
-
-	.modula-fancybox-button.download-all svg {
-		width: 15px !important;
-		height: 23px !important;
-		fill: #ccc;
-	}
-
-	.modula-fancybox-button.download-all .cls-2 {
-		fill: #000;
 	}
 }
 
-// Fancybox front CSS is scoped under `.modula-best-grid-gallery`; host carries that class.
+// Lightbox front CSS is scoped under `.modula-best-grid-gallery`; host carries that class.
 .modula-best-grid-gallery.modula-gallery-takeover__lightbox-preview {
 
-	// Fancybox v6 renders captions as `.f-caption` (legacy markup used `.fancybox__caption`).
-	.f-caption,
-	.fancybox__caption {
+	// Lightbox v6 renders captions as `.modula-lightbox__caption` (legacy markup used `.modula-lightbox__caption`).
+	.modula-lightbox__caption,
+	.modula-lightbox__caption {
 		--modula-lightbox-caption-gutter: clamp(16px, 4vw, 40px);
 		box-sizing: border-box;
 		width: auto;
@@ -129,9 +115,9 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 		overflow-wrap: anywhere;
 	}
 
-	.modula-gallery-takeover__lightbox-preview-container.fancybox__container,
-	.fancybox__container,
-	.fancybox__dialog {
+	.modula-gallery-takeover__lightbox-preview-container.modula-lightbox__container,
+	.modula-lightbox__container,
+	.modula-lightbox__dialog {
 		position: absolute !important;
 		inset: 0;
 		top: 0;
@@ -149,42 +135,42 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 		padding: 0;
 		border: none;
 		background: transparent;
-		--fancybox-opacity: 1;
+		--modula-lightbox-opacity: 1;
 		transform: none;
-		--fancybox-bg: inherit;
+		--modula-lightbox-bg: inherit;
 	}
 
-	.fancybox__backdrop {
+	.modula-lightbox__backdrop {
 		position: absolute !important;
 		inset: 0;
-		background: var(--fancybox-backdrop-bg,
-				var(--fancybox-bg, rgba(24, 24, 27, 0.98)));
+		background: var(--modula-lightbox-backdrop-bg,
+				var(--modula-lightbox-bg, rgba(24, 24, 27, 0.98)));
 	}
 
-	.fancybox__carousel {
+	.modula-lightbox__carousel {
 		flex: 1 1 auto;
 		min-height: 0;
 	}
 
 	// Embedded preview: clip viewport overflow so v6 fade transition path is not skipped.
-	.fancybox__viewport {
+	.modula-lightbox__viewport {
 		width: 100%;
 		height: 100%;
 		overflow-x: clip;
 	}
 
-	.fancybox__track {
+	.modula-lightbox__track {
 		height: 100%;
 	}
 
 	// Bottom "modern" thumbnail strip (horizontal under carousel).
-	.fancybox__container.has-thumbs:not(.has-vertical-thumbs):not(.has-sidebar) {
-		.fancybox__carousel {
+	.modula-lightbox__container.has-thumbs:not(.has-vertical-thumbs):not(.has-sidebar) {
+		.modula-lightbox__carousel {
 			flex: 1 1 auto;
 			min-height: 0;
 		}
 
-		.fancybox__thumbs.f-thumbs.is-modern {
+		.modula-lightbox__thumbs.modula-thumbs.is-modern {
 			flex: 0 0 auto;
 			width: 100%;
 			max-width: 100%;
@@ -192,19 +178,19 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 	}
 
 	// Comments + bottom thumbs: keep strip full-width; sidebar full-height via modula-fancybox-v6.
-	.fancybox__container.has-modula-comments.has-thumbs:not(.has-vertical-thumbs) {
+	.modula-lightbox__container.has-modula-comments.has-thumbs:not(.has-vertical-thumbs) {
 		position: absolute !important;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 		min-height: 0;
 
-		.fancybox__carousel {
+		.modula-lightbox__carousel {
 			flex: 1 1 auto;
 			min-height: 0;
 		}
 
-		.fancybox__thumbs.f-thumbs.is-modern {
+		.modula-lightbox__thumbs.modula-thumbs.is-modern {
 			flex: 0 0 auto;
 			width: 100%;
 			max-width: 100%;
@@ -212,8 +198,8 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 	}
 
 	@media (max-width: 768px) {
-		.fancybox__container.has-modula-comments.has-thumbs {
-			.fancybox__column.with-sidebar {
+		.modula-lightbox__container.has-modula-comments.has-thumbs {
+			.modula-lightbox__column.with-sidebar {
 				position: relative;
 				top: auto;
 				right: auto;
@@ -225,7 +211,7 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 	}
 
 	// Left/right sidebar thumbnail strip (parity with assets/css/front/fancybox.css).
-	.fancybox__sidebar {
+	.modula-lightbox__sidebar {
 		position: absolute;
 		top: 45px;
 		bottom: 0;
@@ -234,26 +220,26 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 		overflow: hidden;
 	}
 
-	.fancybox__sidebar.right {
+	.modula-lightbox__sidebar.right {
 		right: 10px;
 	}
 
-	.fancybox__sidebar.left {
+	.modula-lightbox__sidebar.left {
 		left: 10px;
 	}
 
-	.fancybox__container.has-sidebar .f-button.is-arrow.is-prev,
-	.fancybox__container.has-sidebar .f-button.is-arrow.is-next {
-		--f-arrow-pos: 8rem;
+	.modula-lightbox__container.has-sidebar .modula-lightbox__button.is-arrow.is-prev,
+	.modula-lightbox__container.has-sidebar .modula-lightbox__button.is-arrow.is-next {
+		--modula-lightbox-arrow-pos: 8rem;
 	}
 
-	.fancybox__container.has-sidebar .fancybox__caption,
-	.f-caption {
+	.modula-lightbox__container.has-sidebar .modula-lightbox__caption,
+	.modula-lightbox__caption {
 		margin-inline: var(--modula-lightbox-caption-gutter, clamp(16px, 4vw, 40px));
 	}
 
-	.fancybox__sidebar .fancybox__thumbs,
-	.fancybox__sidebar .f-thumbs {
+	.modula-lightbox__sidebar .modula-lightbox__thumbs,
+	.modula-lightbox__sidebar .modula-thumbs {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -261,40 +247,40 @@ $desktop-preview-wrap: ".modula-takeover__preview-wrap:not(.modula-takeover__pre
 		max-height: none !important;
 	}
 
-	.fancybox__sidebar .fancybox__thumbs.is-classic.is-vertical,
-	.fancybox__sidebar .f-thumbs.is-classic.is-vertical {
+	.modula-lightbox__sidebar .modula-lightbox__thumbs.is-classic.is-vertical,
+	.modula-lightbox__sidebar .modula-thumbs.is-classic.is-vertical {
 		height: 100%;
 
-		.f-thumbs__viewport {
+		.modula-thumbs__viewport {
 			height: 100%;
 		}
 	}
 
-	// Modula open/close animation classes (parity with gallery-shared/_modula-fancybox-v6.scss).
+	// Modula open/close animation classes (parity with gallery-shared/_modula-lightbox-v1.scss).
 	.m-zoomIn {
-		animation: var(--f-transition-duration, 0.2s) ease both m-zoomIn;
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomIn;
 		z-index: 2;
 	}
 
 	.m-zoomOut {
-		animation: var(--f-transition-duration, 0.2s) ease both m-zoomOut;
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomOut;
 		z-index: 1;
 	}
 
 	.m-zoom-in-outIn {
-		animation: var(--f-transition-duration, 0.2s) ease both m-zoomIn;
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomIn;
 	}
 
 	.m-zoom-in-outOut {
-		animation: var(--f-transition-duration, 0.2s) ease both m-zoomInAndOut;
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-zoomInAndOut;
 	}
 
 	.m-fadeIn {
-		animation: var(--f-transition-duration, 0.2s) ease both m-fadeIn;
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-fadeIn;
 	}
 
 	.m-fadeOut {
-		animation: var(--f-transition-duration, 0.2s) ease both m-fadeOut;
+		animation: var(--modula-lightbox-transition-duration, 0.2s) ease both m-fadeOut;
 	}
 
 	@keyframes m-zoomIn {

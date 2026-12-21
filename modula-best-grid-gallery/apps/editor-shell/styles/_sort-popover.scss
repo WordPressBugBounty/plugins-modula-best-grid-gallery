@@ -68,6 +68,12 @@
 	}
 }
 
+// A row's hint after its label, e.g. "(Update Modula Pro)".
+.modula-takeover__sort-popover-hint {
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-caption);
+}
+
 .modula-takeover__sort-popover-notice {
 	margin: 4px 4px 6px;
 }

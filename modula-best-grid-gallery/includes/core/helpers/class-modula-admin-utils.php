@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Admin utilities for Modula plugin.
@@ -18,7 +21,6 @@ class Modula_Admin_Utils {
 	 */
 	public function dashboard_start(): void {
 		$links = array(
-			'partners'      => 'https://wp-modula.com/parteners.json',
 			'documentation' => 'https://wp-modula.com/kb/',
 			'pricing'       => 'https://wp-modula.com/pricing/?utm_source=modula-lite&utm_medium=dashboard-page&utm_campaign=upsell',
 			'extensions'    => admin_url( 'edit.php?post_type=modula-gallery&page=modula-addons' ),

@@ -38,7 +38,7 @@ class Settings_Editor_Presenter {
 	public static function get_localized_group_labels() {
 		$out = array();
 		foreach ( self::get_group_labels_for_export() as $id => $text ) {
-			$out[ $id ] = __( $text, 'modula-best-grid-gallery' );
+			$out[ $id ] = Label_Translations::translate( $text );
 		}
 		/**
 		 * Filter localized group title strings for the v2 settings editor sidebar.
@@ -49,7 +49,7 @@ class Settings_Editor_Presenter {
 	}
 
 	/**
-	 * Raw upsell strings (English) before i18n; keyed by group id.
+	 * Default upsell rows, keyed by group id.
 	 * Reserved for future group-level CTAs; section notices are not rendered in the React editor.
 	 *
 	 * @return array<string, array<string, mixed>>
@@ -59,14 +59,15 @@ class Settings_Editor_Presenter {
 	}
 
 	/**
-	 * Upsells for wp_localize_script after filter and translation.
+	 * Upsells for wp_localize_script after the filter.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function get_group_upsells_for_localize() {
 		/**
-		 * Filter upsell copy and optional per-group upgrade URL before translation.
-		 * Pro may replace URLs/messaging or clear entries.
+		 * Filter upsell copy and optional per-group upgrade URL.
+		 * Rows arrive translated: whoever supplies `notice` and `cta` translates them in its own
+		 * text domain; they are not passed through gettext here. Pro may clear entries.
 		 *
 		 * @param array<string, array<string, mixed>> $upsells
 		 */
@@ -81,10 +82,10 @@ class Settings_Editor_Presenter {
 			}
 			$item = array();
 			if ( ! empty( $row['notice'] ) ) {
-				$item['notice'] = __( $row['notice'], 'modula-best-grid-gallery' );
+				$item['notice'] = $row['notice'];
 			}
 			if ( ! empty( $row['cta'] ) ) {
-				$item['cta'] = __( $row['cta'], 'modula-best-grid-gallery' );
+				$item['cta'] = $row['cta'];
 			}
 			if ( ! empty( $row['upgradeUrl'] ) ) {
 				$item['upgradeUrl'] = $row['upgradeUrl'];

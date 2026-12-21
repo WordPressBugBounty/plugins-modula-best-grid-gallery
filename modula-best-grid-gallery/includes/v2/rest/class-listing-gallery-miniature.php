@@ -302,7 +302,7 @@ class Listing_Gallery_Miniature {
 		$images = array();
 		$tiles  = array();
 		foreach ( $rects as $rect ) {
-			list( $fill, $image ) = self::tile_paint( $rows[ $rect['row'] ] );
+			list( $fill, $image ) = self::block_paint( $rows[ $rect['row'] ] );
 			$tiles[]              = array(
 				$rect['x'],
 				$rect['y'],
@@ -325,12 +325,14 @@ class Listing_Gallery_Miniature {
 	/**
 	 * A content block's paint, as the frontend tile shows it: the background
 	 * colour alone, or the image under the colour as an overlay (a stored rgba
-	 * keeps its alpha, an opaque colour takes the overlay opacity).
+	 * keeps its alpha, an opaque colour takes the overlay opacity). The
+	 * gallery's photos pane paints a content block's tile by the same rule.
 	 *
-	 * @param array<string, mixed> $row Catalog row.
-	 * @return string[] [fill colour, image URL]; '' for none.
+	 * @param array<string, mixed> $row  Catalog row.
+	 * @param string               $size Attachment image size of the background image.
+	 * @return string[] [fill colour, image URL]; '' for none, and both '' for anything but a content block.
 	 */
-	private static function tile_paint( $row ) {
+	public static function block_paint( $row, $size = 'thumbnail' ) {
 		if ( 'blocks' !== Listing_Gallery_Item_Counts::row_count_key( $row ) ) {
 			return array( '', '' );
 		}
@@ -338,7 +340,7 @@ class Listing_Gallery_Miniature {
 		$colour = isset( $row['blockBackgroundColor'] )
 			? (string) \Modula_Helper::sanitize_rgba_colour( $row['blockBackgroundColor'] )
 			: '';
-		$image  = self::background_image_url( $row );
+		$image  = self::background_image_url( $row, $size );
 		if ( '' === $image || '' === $colour || 0 === stripos( $colour, 'rgba(' ) ) {
 			return array( $colour, $image );
 		}
@@ -348,15 +350,16 @@ class Listing_Gallery_Miniature {
 	}
 
 	/**
-	 * The background image's thumbnail, else its stored URL.
+	 * The background image at that size, else its stored URL.
 	 *
-	 * @param array<string, mixed> $row Content block row.
+	 * @param array<string, mixed> $row  Content block row.
+	 * @param string               $size Attachment image size.
 	 * @return string
 	 */
-	private static function background_image_url( $row ) {
+	private static function background_image_url( $row, $size ) {
 		$attachment_id = isset( $row['blockBackgroundImageId'] ) ? (int) $row['blockBackgroundImageId'] : 0;
 		if ( $attachment_id > 0 ) {
-			$src = wp_get_attachment_image_src( $attachment_id, 'thumbnail' );
+			$src = wp_get_attachment_image_src( $attachment_id, $size );
 			if ( $src && ! empty( $src[0] ) ) {
 				return (string) $src[0];
 			}

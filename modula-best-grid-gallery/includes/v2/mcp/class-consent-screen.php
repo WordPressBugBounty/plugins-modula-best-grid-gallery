@@ -239,9 +239,11 @@ final class Consent_Screen {
 			<p><?php esc_html_e( 'The client will act as the Modula agent, not as you. With Read & write, the Modula agent can:', 'modula-best-grid-gallery' ); ?></p>
 			<ul style="list-style: disc; margin: 0.5em 0 1em 1.5em;">
 				<li><?php esc_html_e( 'list, read, create, update and delete Modula galleries and albums;', 'modula-best-grid-gallery' ); ?></li>
-				<li><?php esc_html_e( 'use images from the Media Library and upload new ones.', 'modula-best-grid-gallery' ); ?></li>
+				<li><?php esc_html_e( 'use images from the Media Library and upload new ones;', 'modula-best-grid-gallery' ); ?></li>
+				<?php // Keep in step with the option groups Site_Settings::schema() lists and the readme's FAQ. ?>
+				<li><?php esc_html_e( 'change these Modula settings for the whole site: image licensing, and, with the Modula Pro extension each one belongs to, image compression, the Advanced Shortcodes link name and watermark options.', 'modula-best-grid-gallery' ); ?></li>
 			</ul>
-			<p><?php esc_html_e( 'It cannot change site settings, plugins or users, or edit posts and pages.', 'modula-best-grid-gallery' ); ?></p>
+			<p><?php esc_html_e( 'It cannot change other Modula settings, WordPress settings, plugins or users, or edit posts and pages.', 'modula-best-grid-gallery' ); ?></p>
 			<fieldset style="margin: 0 0 1em;">
 				<legend><strong><?php esc_html_e( 'This connection may', 'modula-best-grid-gallery' ); ?></strong></legend>
 				<p>
@@ -253,7 +255,7 @@ final class Consent_Screen {
 				<p>
 					<label>
 						<input type="radio" name="access" value="<?php echo esc_attr( Connections::ACCESS_READ_ONLY ); ?>" />
-						<?php esc_html_e( 'Read only: list and read galleries, albums and media, without changing anything.', 'modula-best-grid-gallery' ); ?>
+						<?php esc_html_e( 'Read only: list and read galleries, albums, media and Modula settings, without changing anything.', 'modula-best-grid-gallery' ); ?>
 					</label>
 				</p>
 			</fieldset>

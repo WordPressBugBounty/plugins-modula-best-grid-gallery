@@ -16,6 +16,17 @@ import {
 	isGalleryTypeWithoutHoverEffects,
 	isGalleryTypeWithItemDimensions,
 } from '../constants/galleryLayoutDefaults';
+import { legacyClass, ownClass } from '../lightbox/lightboxDomNames';
+
+/*
+ * Both slide classes in the item's own markup: the carousel CSS targets the
+ * own one, and a React re-render of the className would drop a class only the
+ * carousel added. Released Pro checks the legacy one.
+ */
+const CAROUSEL_SLIDE_CLASSES = [
+	ownClass('carouselSlide'),
+	legacyClass('carouselSlide'),
+];
 
 const SOCIAL_TYPES = [
 	{ key: 'enableTwitter', type: 'twitter', label: 'Share on X' },
@@ -64,7 +75,7 @@ export function isGalleryItemHiddenFromLightbox(itemData) {
 	);
 }
 
-function prepareSocials(itemData, config, options = {}) {
+function prepareSocials(itemData, config) {
 	const socials = [];
 	const imageUrl =
 		itemData.url ||
@@ -72,13 +83,6 @@ function prepareSocials(itemData, config, options = {}) {
 		itemData.thumbnail ||
 		itemData.full ||
 		'';
-	const deeplinkEnabled = Boolean(config?.modulaDeeplink);
-	const deeplinkIndex =
-		typeof options.deeplinkIndex === 'number' && options.deeplinkIndex >= 0
-			? options.deeplinkIndex
-			: typeof itemData.index === 'number' && itemData.index >= 0
-				? itemData.index
-				: undefined;
 	const shareBase = {
 		itemId: itemData.id,
 		galleryId: config.galleryId,
@@ -86,9 +90,7 @@ function prepareSocials(itemData, config, options = {}) {
 		title: itemData.title || '',
 		emailSubject: config.email_subject || '',
 		emailMessage: config.email_message || '',
-		deeplinkEnabled,
-		deeplinkPrefix: config.customLinkName || 'modulagallery',
-		deeplinkIndex,
+		shareParams: itemData.shareParams,
 	};
 	SOCIAL_TYPES.forEach((social) => {
 		if (config[social.key]) {
@@ -154,13 +156,11 @@ function prepareSocials(itemData, config, options = {}) {
  * Layouts and Showcase should call `getItemTileViewModel` / `getGalleryItemViewModel`,
  * not this helper.
  *
- * @param {RawGalleryItem} itemData                - Raw item from store
- * @param {Object}         config                  - Gallery config from store
- * @param {Object}         [options]
- * @param {number}         [options.deeplinkIndex] 0-based index among lightbox slides
+ * @param {RawGalleryItem} itemData - Raw item from store (`shareParams`: extra share-page parameters from a gallery module)
+ * @param {Object}         config   - Gallery config from store
  * @return {Object} Prepared item
  */
-export function prepareItemData(itemData, config, options = {}) {
+export function prepareItemData(itemData, config) {
 	const isEmbedded = isEmbeddedGalleryItemRow(itemData);
 	// Pro / external video rows may use id 0 (no attachment); 0 is valid.
 	// Embedded v2 tiles use string UUID `id` / `embeddedId`.
@@ -222,11 +222,6 @@ export function prepareItemData(itemData, config, options = {}) {
 			...(commentImageId > 0
 				? { 'data-image-id': String(commentImageId) }
 				: {}),
-			...(itemData.image_licensing &&
-			typeof itemData.image_licensing === 'string' &&
-			itemData.image_licensing !== 'none'
-				? { 'data-image-licensing': itemData.image_licensing }
-				: {}),
 		},
 
 		imgClasses: (() => {
@@ -270,12 +265,14 @@ export function prepareItemData(itemData, config, options = {}) {
 			sizes: itemData.sizes || '',
 		},
 
-		socials: prepareSocials(itemData, config, options),
+		socials: prepareSocials(itemData, config),
 	};
 
 	if (config.type === 'slider' || config.type === 'story') {
-		if (!item.itemClasses.includes('f-carousel__slide')) {
-			item.itemClasses.push('f-carousel__slide');
+		for (const slideClass of CAROUSEL_SLIDE_CLASSES) {
+			if (!item.itemClasses.includes(slideClass)) {
+				item.itemClasses.push(slideClass);
+			}
 		}
 		if (config.sliderThumbsEnabled) {
 			const thumbSrc =
@@ -292,7 +289,10 @@ export function prepareItemData(itemData, config, options = {}) {
 	if (isGalleryTypeWithoutHoverEffects(config.type)) {
 		item.itemClasses = item.itemClasses.filter((cls) => {
 			const name = String(cls || '');
-			if (name === 'modula-item' || name === 'f-carousel__slide') {
+			if (
+				name === 'modula-item' ||
+				CAROUSEL_SLIDE_CLASSES.includes(name)
+			) {
 				return true;
 			}
 			if (name.startsWith('modula-hover-')) {

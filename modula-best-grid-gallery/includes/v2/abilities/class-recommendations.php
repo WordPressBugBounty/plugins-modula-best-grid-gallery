@@ -173,7 +173,6 @@ final class Recommendations {
 	private static function feature_copy( string $feature ): array {
 		$messages = array(
 			'modula-pro'            => __( 'Unlock Compatible Pro gallery layouts and advanced settings.', 'modula-best-grid-gallery' ),
-			'hover-builder'         => __( 'Unlock Compatible Pro Hover Builder presets and customization.', 'modula-best-grid-gallery' ),
 			'modula-albums'         => __( 'Group galleries into albums for larger collections.', 'modula-best-grid-gallery' ),
 			'modula-video'          => __( 'Add self-hosted or external videos to your galleries.', 'modula-best-grid-gallery' ),
 			'modula-watermark'      => __( 'Protect gallery images with custom watermarks.', 'modula-best-grid-gallery' ),
@@ -193,7 +192,7 @@ final class Recommendations {
 
 	private static function already_included( string $feature ): bool {
 		$snapshot = Feature_Snapshot::inspect();
-		if ( in_array( $feature, array( 'modula-pro', 'hover-builder' ), true ) ) {
+		if ( 'modula-pro' === $feature ) {
 			return 'compatible' === $snapshot['pro_state'];
 		}
 		$extensions = $snapshot['extensions'] instanceof \stdClass ? array() : (array) $snapshot['extensions'];

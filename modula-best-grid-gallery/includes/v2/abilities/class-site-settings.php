@@ -1,17 +1,31 @@
 <?php
-/** Closed site settings projection and explicit, recoverable extension administration. */
+/**
+ * Closed site settings projection and a recoverable update of Modula's content settings.
+ *
+ * Permalink (standalone) settings are read-only and extensions are not toggled here: those stay
+ * with a person in wp-admin (ADR 0045, wporg-guideline-notice 08).
+ */
 namespace Modula\V2\Abilities;
 defined( 'ABSPATH' ) || exit;
 final class Site_Settings {
-	public const PROVIDER  = 'modula-lite-site-administration';
-	public const READ      = 'modula/read-site-settings';
-	public const UPDATE    = 'modula/update-site-settings';
+	public const PROVIDER = 'modula-lite-site-administration';
+	public const READ     = 'modula/read-site-settings';
+	public const UPDATE   = 'modula/update-site-settings';
+
+	/**
+	 * Retired extension toggle. Kept so outcomes retained before it left the catalog stay
+	 * recoverable, and because Pro 3.0.26's Site_Provider and Site_Executor still name it.
+	 */
 	public const EXTENSION = 'modula/set-extension';
 
 	/** Modula-owned capability to read and change Modula → Settings. */
 	public const MANAGE_CAPABILITY = 'modula_manage_settings';
 
-	/** Modula-owned capability to turn the Modula extensions of the license package on or off. */
+	/**
+	 * Modula-owned capability to turn extensions on or off. No ability runs a toggle any more and the
+	 * agent is never granted it; it stays mapped because recovery of a retained toggle checks it and
+	 * Pro 3.0.26's Site_Executor calls can_activate().
+	 */
 	public const EXTENSION_CAPABILITY = 'modula_toggle_extensions';
 
 	/**
@@ -25,12 +39,13 @@ final class Site_Settings {
 	);
 
 	/**
-	 * The Modula-owned capabilities, which Agent_Access grants the agent during a Modula tool call.
+	 * The Modula-owned capabilities Agent_Access grants the agent during a Modula tool call: the
+	 * settings capability only.
 	 *
 	 * @return string[]
 	 */
 	public static function capabilities(): array {
-		return array_keys( self::CAPABILITY_MAP );
+		return array( self::MANAGE_CAPABILITY );
 	}
 
 	/**
@@ -49,14 +64,20 @@ final class Site_Settings {
 		return Agent::is_agent( (int) $user_id ) ? array( $cap ) : self::CAPABILITY_MAP[ $cap ];
 	}
 
+	/** @return array<int,string> The live writes. */
 	public static function mutations(): array {
-		return array( self::UPDATE, self::EXTENSION );
+		return array( self::UPDATE );
 	}
+
+	/** @return array<int,string> Writes no longer in the catalog whose retained outcomes stay recoverable. */
+	public static function retired(): array {
+		return array( self::EXTENSION );
+	}
+
 	public static function callbacks(): array {
 		return array(
-			self::READ      => array( self::class, 'read' ),
-			self::UPDATE    => array( self::class, 'update' ),
-			self::EXTENSION => Site_Explanation::handler( self::EXTENSION ),
+			self::READ   => array( self::class, 'read' ),
+			self::UPDATE => array( self::class, 'update' ),
 		);
 	}
 	public static function abilities(): array {
@@ -65,15 +86,6 @@ final class Site_Settings {
 			array(
 				'permission' => array( self::class, 'can_manage' ),
 				'available'  => array( self::class, 'can_manage' ),
-			),
-			array(
-				self::EXTENSION => array(
-					'permission'     => array( self::class, 'can_manage' ),
-					// Pro contributes the toggle only when its service supports it, so discovery needs just the capability.
-					'available'      => array( self::class, 'can_activate' ),
-					'requires_pro'   => true,
-					'executor_ready' => array( self::class, 'executor_ready' ),
-				),
 			)
 		);
 	}
@@ -84,32 +96,19 @@ final class Site_Settings {
 		return get_current_user_id() && current_user_can( self::MANAGE_CAPABILITY );
 	}
 
-	/** Capability for an extension toggle; for people it includes manage_options. Commercial readiness is not a permission. */
+	/** Capability for an extension toggle; for people it includes manage_options. Pro 3.0.26 still calls it. */
 	public static function can_activate(): bool {
 		return get_current_user_id() && current_user_can( self::EXTENSION_CAPABILITY );
 	}
 
-	/** Recovery reads a retained toggle. It does not require Pro and does not run hooks again. */
-	public static function can_recover_extension(): bool {
-		return self::can_activate();
-	}
-
-
 	/**
-	 * Signature of the Pro extension toggle. Lite checks it without constructing Pro.
+	 * Recovery reads a retained outcome and runs nothing again. A retained toggle needs the extension
+	 * capability its call needed (activate_plugins for people); a settings update, the settings one.
 	 *
-	 * @return array<string,array<string,int>>
+	 * @param array<string,mixed> $record Retained request record.
 	 */
-	public static function executor_methods(): array {
-		return array(
-			self::EXTENSION => array( 'run' => 2 ),
-		);
-	}
-
-	/** Inspect the executor signature without constructing a service. */
-	public static function executor_ready( string $name ): bool {
-		$methods = self::executor_methods();
-		return isset( $methods[ $name ] ) && Pro_Dependency::methods( '\Modula_Pro\Abilities\Site_Executor', $methods[ $name ] );
+	public static function can_recover( array $record ): bool {
+		return self::EXTENSION === ( $record['operation'] ?? '' ) ? self::can_activate() : self::can_manage();
 	}
 
 	public static function boot(): void {
@@ -128,23 +127,24 @@ final class Site_Settings {
 				'operations' => $operations,
 			)
 		);
-		Outcomes::register_recovery( self::UPDATE, array( self::class, 'can_manage' ) );
-		foreach ( Diagnostics::mutations() as $name ) {
+		foreach ( array_merge( self::mutations(), self::retired() ) as $name ) {
+			Outcomes::register_recovery( $name, array( self::class, 'can_recover' ) );
+		}
+		foreach ( Diagnostics::retired() as $name ) {
 			Outcomes::register_recovery( $name, array( Diagnostics::class, 'can_manage' ) );
 		}
 	}
 
 	/**
-	 * Option groups whose writes belong to Pro. Free licensing stays out of this map.
+	 * Writable option groups whose writes belong to Pro. Free licensing stays out of this map.
 	 *
 	 * @return array<string,string>
 	 */
 	public static function premium_map(): array {
 		return array(
-			'modula_standalone' => 'modula-standalone',
-			'modula_speedup'    => 'modula-speedup',
-			'mas_gallery_link'  => 'modula-advanced-shortcodes',
-			'modula_watermark'  => 'modula-watermark',
+			'modula_speedup'   => 'modula-speedup',
+			'mas_gallery_link' => 'modula-advanced-shortcodes',
+			'modula_watermark' => 'modula-watermark',
 		);
 	}
 
@@ -155,19 +155,23 @@ final class Site_Settings {
 	public static function writer_ready(): bool {
 		return Pro_Dependency::methods( '\Modula_Pro\Abilities\Site_Executor', array( 'write_premium' => 1 ) );
 	}
-	/** Explicit allowlist: never derive it from secret-bearing admin defaults or plugin filters. */
-	public static function schema(): array {
-		$text        = array(
-			'type'      => 'string',
-			'maxLength' => 200,
-		);
-		$toggle      = array(
+	private static function toggle_schema(): array {
+		return array(
 			'type' => 'string',
 			'enum' => array( 'enabled', 'disabled' ),
 		);
-		$standalone  = Contract::object(
+	}
+
+	/**
+	 * Groups that are read but never written: the standalone permalink toggle and slug, whose
+	 * change refreshes rewrite rules, stay with a person in wp-admin.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function read_only_groups(): array {
+		$standalone = Contract::object(
 			array(
-				'enable_rewrite' => $toggle,
+				'enable_rewrite' => self::toggle_schema(),
 				'slug'           => array(
 					'type'      => 'string',
 					'maxLength' => 100,
@@ -175,6 +179,30 @@ final class Site_Settings {
 				),
 			)
 		);
+		return array(
+			'modula_standalone' => Contract::object(
+				array(
+					'gallery' => $standalone,
+					'album'   => $standalone,
+				)
+			),
+		);
+	}
+
+	/** What read projects and the revision covers: the writable groups plus the read-only ones. */
+	private static function readable_schema(): array {
+		$schema               = self::schema();
+		$schema['properties'] = $schema['properties'] + self::read_only_groups();
+		return $schema;
+	}
+
+	/** Explicit writable allowlist: never derive it from secret-bearing admin defaults or plugin filters. */
+	public static function schema(): array {
+		$text        = array(
+			'type'      => 'string',
+			'maxLength' => 200,
+		);
+		$toggle      = self::toggle_schema();
 		$compression = array(
 			'type' => 'string',
 			'enum' => array( 'lossless', 'lossy', 'glossy', 'disabled' ),
@@ -190,12 +218,6 @@ final class Site_Settings {
 							'enum' => class_exists( 'Modula_Helper' ) ? array_keys( \Modula_Helper::get_image_licenses() ) : array( 'none' ),
 						),
 						'display_with_description' => array( 'type' => 'boolean' ),
-					)
-				),
-				'modula_standalone'             => Contract::object(
-					array(
-						'gallery' => $standalone,
-						'album'   => $standalone,
 					)
 				),
 				'modula_speedup'                => Contract::object(
@@ -258,7 +280,7 @@ final class Site_Settings {
 			array(
 				'schema_version' => array( 'type' => 'string' ),
 				'revision'       => Contract::revision_schema(),
-				'settings'       => self::read_schema( self::schema() ),
+				'settings'       => self::read_schema( self::readable_schema() ),
 				'compatible_pro' => array( 'type' => 'boolean' ),
 				'license_status' => array( 'type' => 'string' ),
 				'license_source' => array(
@@ -273,34 +295,18 @@ final class Site_Settings {
 			array( 'schema_version', 'revision', 'settings', 'compatible_pro', 'license_status', 'license_source', 'extensions' )
 		);
 		return array(
-			self::READ      => array(
+			self::READ   => array(
 				'label'         => 'Read Modula Settings',
-				'description'   => 'Requires the Modula settings capability (manage_options for people). Read supported non-secret settings and stored license/extension status without provider refresh, repairs or side effects. Credentials, roles, AI/provider and Diagnostics controls remain outside this contract.',
+				'description'   => 'Requires the Modula settings capability (manage_options for people). Read supported non-secret settings, including the read-only standalone permalink settings, and stored license/extension status without provider refresh, repairs or side effects. Credentials, roles, AI/provider and Diagnostics controls remain outside this contract.',
 				'input_schema'  => Contract::object( array() ) + array( 'default' => array() ),
 				'output_schema' => $output,
 			),
-			self::UPDATE    => array(
+			self::UPDATE => array(
 				'label'         => 'Update Modula Settings',
-				'description'   => 'Patch only allowlisted non-secret fields against the site revision; preserve omitted configuration. Requires the Modula settings capability (manage_options for people). Free fields stay in Lite. Premium extension groups are written by Pro when that extension service is ready; a locked group rejects the whole patch with a feature explanation and writes nothing. Standalone changes schedule the existing rewrite refresh. Watermark configuration does not watermark files. 30-day recovery, no license/provider refresh.',
+				'description'   => 'Patch only allowlisted non-secret content and presentation fields (image licensing, speed-up compression, the shortcode link key, watermark configuration) against the site revision; preserve omitted configuration. Requires the Modula settings capability (manage_options for people). Permalink (standalone) settings and extensions are changed only in wp-admin; a patch naming them is invalid and writes nothing. Free fields stay in Lite. Premium extension groups are written by Pro when that extension service is ready; a group whose extension is not ready rejects the whole patch, says what is missing and how to get it, and writes nothing. Watermark configuration does not watermark files. 30-day recovery, no license/provider refresh.',
 				'input_schema'  => Contract::object( $base + array( 'settings' => self::schema() + array( 'minProperties' => 1 ) ), array( 'request_id', 'revision', 'settings' ) ),
 				// Site writes report only the envelope: the new revision, or the blockers.
 				'output_schema' => Contract::outcome( self::UPDATE, array() ),
-			),
-			self::EXTENSION => array(
-				'label'         => 'Set Modula extension state',
-				'description'   => 'Explicit desired enabled state. Requires the Modula extension capability (manage_options and activate_plugins for people), which an upgrade does not replace. Pro performs the toggle when the extension service contract is ready; Lite explains a missing package, entitlement or service before any hook. Activation requires stored entitlement. No implicit license refresh. Revision and 30-day recovery prevent repeat hooks. Recovery after Pro removal rechecks these capabilities and does not toggle again.',
-				'input_schema'  => Contract::object(
-					$base + array(
-						'extension' => array(
-							'type'      => 'string',
-							'pattern'   => '^modula-[a-z-]+$',
-							'maxLength' => 80,
-						),
-						'enabled'   => array( 'type' => 'boolean' ),
-					),
-					array( 'request_id', 'revision', 'extension', 'enabled' )
-				),
-				'output_schema' => Contract::outcome( self::EXTENSION, array() ),
 			),
 		);
 	}
@@ -328,14 +334,16 @@ final class Site_Settings {
 		return $value;
 	}
 	private static function options(): array {
-		return array_merge( array_keys( self::schema()['properties'] ), array( 'modula_pro_active_extensions', 'modula_pro_current_plan', 'modula_pro_license_data' ) );
+		return array_merge( array_keys( self::readable_schema()['properties'] ), array( 'modula_pro_active_extensions', 'modula_pro_current_plan', 'modula_pro_license_data' ) );
 	}
 	/** Locks existing rows and missing-option gaps, so ordinary admin writes also conflict. */
 	public static function revision( bool $lock = false ): string {
 		global $wpdb;
 		$names = self::options();
 		sort( $names );
-		$sql  = $wpdb->prepare( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN (" . implode( ',', array_fill( 0, count( $names ), '%s' ) ) . ') ORDER BY option_name' . ( $lock ? ' FOR UPDATE' : '' ), $names );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- What is joined to the query is one %s per option name and a literal lock clause; the names are the values.
+		$sql = $wpdb->prepare( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN (" . implode( ',', array_fill( 0, count( $names ), '%s' ) ) . ') ORDER BY option_name' . ( $lock ? ' FOR UPDATE' : '' ), $names );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql comes from $wpdb->prepare() above.
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 		if ( null === $rows || $wpdb->last_error ) {
 			throw new \RuntimeException( 'Settings revision unavailable.' );
@@ -359,7 +367,7 @@ final class Site_Settings {
 		}
 		$revision = self::revision();
 		$settings = array();
-		foreach ( self::schema()['properties'] as $name => $schema ) {
+		foreach ( self::readable_schema()['properties'] as $name => $schema ) {
 			$value = get_option( $name, null );
 			if ( null !== $value ) {
 				$projected = Contract::project( self::normalize_stored( $value, $schema ), $schema );
@@ -419,37 +427,24 @@ final class Site_Settings {
 	}
 
 	/**
-	 * Permission, package and toggle-service blockers. A disabled extension is not itself a blocker: enabling it is the effect.
+	 * Why an extension toggle cannot run: always, since the toggle left the catalog. Pro 3.0.26's
+	 * Site_Executor gates its toggle on this list, so an empty one must never be returned.
 	 *
-	 * @param array<string,mixed> $input
+	 * @param array<string,mixed> $input Unused; kept for Pro's call.
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function explain_blockers( array $input ): array {
-		if ( ! self::can_manage() ) {
-			return array( self::permission_blocker( 'manage_options' ) );
-		}
-		if ( ! self::can_activate() ) {
-			return array( self::permission_blocker( 'activate_plugins' ) );
-		}
-		// A Pro without the toggle service contributes no executor, so Availability reports needs_service_update.
-		$blockers = Availability::blockers( self::EXTENSION );
-		$slug     = is_string( $input['extension'] ?? null ) ? $input['extension'] : '';
-		$enable   = $input['enabled'] ?? null;
-		$status   = '' !== $slug ? ( Pro_Dependency::extensions()[ $slug ] ?? null ) : null;
-		$missing  = true === $enable && is_array( $status ) && true !== ( $status['available'] ?? null );
-		if ( $missing ) {
-			$blockers = array_merge(
-				$blockers,
-				Availability::for_requirement(
-					array(
-						'feature' => $slug,
-						'scope'   => 'extension',
-					),
-					'extension'
-				)
-			);
-		}
-		return self::unique_blockers( $blockers );
+		unset( $input );
+		return array(
+			array(
+				'reason'  => 'unsupported_context',
+				'feature' => 'modula-pro',
+				'remedy'  => array(
+					'action'      => 'contact_administrator',
+					'explanation' => __( 'Modula extensions are turned on or off by a person in wp-admin, not through an AI connection.', 'modula-best-grid-gallery' ),
+				),
+			),
+		);
 	}
 
 	public static function update( array $input ): array {
@@ -599,39 +594,23 @@ final class Site_Settings {
 	}
 
 	/**
-	 * Blockers for one premium option, including the albums subkey on standalone.
+	 * Blockers for one premium option: its extension must be ready.
 	 *
-	 * @param mixed $value
+	 * @param mixed $value The option's patch; no writable group locks a subkey. Pro passes it.
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function option_blockers( string $option, string $feature, $value ): array {
-		$blockers = array();
-		if ( ! self::extension_ready( $feature ) ) {
-			$blockers = array_merge(
-				$blockers,
-				Availability::for_requirement(
-					array(
-						'feature' => $feature,
-						'scope'   => 'extension',
-					),
-					$option
-				)
-			);
+		unset( $value );
+		if ( self::extension_ready( $feature ) ) {
+			return array();
 		}
-		$album_setting_locked = 'modula_standalone' === $option && is_array( $value ) && array_key_exists( 'album', $value ) && ! self::extension_ready( 'modula-albums' );
-		if ( $album_setting_locked ) {
-			$blockers = array_merge(
-				$blockers,
-				Availability::for_requirement(
-					array(
-						'feature' => 'modula-albums',
-						'scope'   => 'extension',
-					),
-					'modula_standalone.album'
-				)
-			);
-		}
-		return $blockers;
+		return Availability::for_requirement(
+			array(
+				'feature' => $feature,
+				'scope'   => 'extension',
+			),
+			$option
+		);
 	}
 
 	/**
@@ -657,23 +636,6 @@ final class Site_Settings {
 		if ( get_option( $name ) !== $value ) {
 			throw new \RuntimeException( 'Settings write unconfirmed.' );
 		}
-	}
-
-	/** @return array{reason:string,feature:string,remedy:array{action:string,explanation:string}} */
-	private static function permission_blocker( string $capability ): array {
-		if ( 'activate_plugins' === $capability ) {
-			$explanation = __( 'Current activate_plugins permission is required. An upgrade does not grant this access.', 'modula-best-grid-gallery' );
-		} else {
-			$explanation = __( 'Current manage_options permission is required. An upgrade does not grant this access.', 'modula-best-grid-gallery' );
-		}
-		return array(
-			'reason'  => 'permission_denied',
-			'feature' => 'modula-pro',
-			'remedy'  => array(
-				'action'      => 'contact_administrator',
-				'explanation' => $explanation,
-			),
-		);
 	}
 
 	/** @return array{reason:string,feature:string,remedy:array{action:string,explanation:string}} */

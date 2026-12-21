@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  *
@@ -826,7 +829,20 @@ class Modula_Field_Builder {
 		return $html;
 	}
 
+	/**
+	 * Prints the templates on the screens whose scripts read them: the classic
+	 * editor (`modula-image`, `modula-image-editor`) and the Media Library's
+	 * list mode (`modula-gallery-selector`).
+	 *
+	 * @return void
+	 */
 	public function print_modula_templates() {
+		$classic_editor_loaded = did_action( 'modula_scripts_before_wp_modula' ) > 0;
+
+		if ( ! $classic_editor_loaded && ! wp_script_is( 'modula-media-screen', 'enqueued' ) ) {
+			return;
+		}
+
 		include MODULA_PATH . 'includes/admin/modula-js-templates.php';
 	}
 }

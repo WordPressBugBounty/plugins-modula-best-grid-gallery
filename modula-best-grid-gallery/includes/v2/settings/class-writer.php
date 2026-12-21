@@ -78,7 +78,7 @@ class Writer {
 			}
 		}
 		$existing = json_decode( (string) get_post_meta( $id, Meta_Sync::SETTINGS_V2_META_KEY, true ), true ) ?: array();
-		$sanitized = self::sanitized_settings( self::merge_grouped_settings( $existing, $incoming ) );
+		$sanitized = Registry::registered()->keep_unregistered( $existing, $incoming, self::sanitized_settings( self::merge_grouped_settings( $existing, $incoming ) ) );
 		foreach ( $incoming as $group => $keys ) {
 			foreach ( $keys as $key => $value ) {
 				if ( 'filters' === $group && 'filters' === $key && array() === $value ) {
@@ -147,15 +147,19 @@ class Writer {
 		$existing = $preserve_unrequested
 			? ( json_decode( (string) get_post_meta( $id, Meta_Sync::SETTINGS_V2_META_KEY, true ), true ) ?: array() )
 			: Meta_Sync::get_settings_v2( $id );
+		// keep_unregistered(): stored settings nobody registered (a moved feature without Pro) survive the save (ADR 0062, part 1).
 		$incoming  = Motion_Settings::with_hover_choice_from_builder_write( $existing, $incoming );
 		$incoming  = Motion_Settings::with_entrance_choice_from_loading_write( $existing, $incoming );
 		$merged    = self::merge_grouped_settings( $existing, $incoming );
-		$sanitized = self::sanitized_settings( $merged );
+		$sanitized = Registry::registered()->keep_unregistered( $existing, $incoming, self::sanitized_settings( $merged ) );
 		if ( $preserve_unrequested ) {
 			// Normalize requested fields only; unknown, dormant and sparse stored settings survive.
 			$selected = $existing;
 			foreach ( $incoming as $group => $keys ) {
 				foreach ( $keys as $key => $value ) {
+					if ( Registry::registered()->is_unregistered_field( (string) $group, (string) $key ) ) {
+						continue;
+					}
 					$selected[ $group ][ $key ] = $sanitized[ $group ][ $key ];
 				}
 			}

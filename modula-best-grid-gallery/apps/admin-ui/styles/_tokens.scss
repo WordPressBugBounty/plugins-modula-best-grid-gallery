@@ -2,28 +2,39 @@
 // Values come from the "3 · Settings" artboard of the Modula Layout Panel
 // Redesign canvas. They are custom properties on the page container only, so
 // nothing leaks into other wp-admin screens or into the frontend gallery.
+// Sizes follow the golden ratio (φ ≈ 1.618): type steps by √φ from a 12px
+// base (12, 15, 19, 25, 31, 40); spacing is the Fibonacci series doubled (4,
+// 6, 10, 16, 26, 42, 68), so every step is even and centres on whole pixels.
+// Control heights are even too (26, 32, 40). `hit-target` stays at 44px: it
+// is an accessibility minimum, not a step of the scale.
+@use 'palette';
 
 $root-class: 'modula-admin-ui';
 
-.#{$root-class} {
+// `%modula-admin-ui-tokens` lends the light set to a host container that is
+// not an AdminUiRoot and holds markup admin-ui does not draw (WordPress's
+// media grid around the Media Library's own parts): `@extend` it there, so
+// that markup takes token colors without the root's type and component rules.
+.#{$root-class},
+%#{$root-class}-tokens {
 	// Type
 	--modula-admin-font: "Figtree", -apple-system, blinkmacsystemfont, "Segoe UI", helvetica, sans-serif;
 	--modula-admin-font-mono: ui-monospace, sfmono-regular, menlo, monospace;
-	--modula-admin-text-page-title: 22px;
-	--modula-admin-text-title: 20px;
+	--modula-admin-text-page-title: 25px;
+	--modula-admin-text-title: 19px;
 	--modula-admin-text-card-title: 15px;
 	--modula-admin-text-body: 15px;
-	--modula-admin-text-control: 14px;
-	--modula-admin-text-group-title: 14.5px;
-	--modula-admin-text-result: 14.5px;
-	--modula-admin-text-help: 13.5px;
-	--modula-admin-text-badge: 12.5px;
-	--modula-admin-text-caption: 12.5px;
-	--modula-admin-text-mono: 13px;
+	--modula-admin-text-control: 15px;
+	--modula-admin-text-group-title: 15px;
+	--modula-admin-text-result: 15px;
+	--modula-admin-text-help: 12px;
+	--modula-admin-text-badge: 12px;
+	--modula-admin-text-caption: 12px;
+	--modula-admin-text-mono: 12px;
 	// The editor's PRO pills (tracked caps).
-	--modula-admin-text-pill: 11.5px;
+	--modula-admin-text-pill: 12px;
 	// Table column heads: same size as the pills, different role.
-	--modula-admin-text-table-head: 11.5px;
+	--modula-admin-text-table-head: 12px;
 
 	// Ink
 	--modula-admin-ink: #1f1f1c;
@@ -39,7 +50,7 @@ $root-class: 'modula-admin-ui';
 
 	// Surfaces
 	--modula-admin-surface: #fff;
-	--modula-admin-surface-sunken: #f6f5f2;
+	--modula-admin-surface-sunken: #{palette.$surface-sunken};
 	--modula-admin-surface-segment: #f0efea;
 	--modula-admin-surface-hover: #ebe9e3;
 	// The search field rests on surface-hover, so it hovers one step darker.
@@ -73,44 +84,60 @@ $root-class: 'modula-admin-ui';
 	// danger in light, different role: dark keeps this fill red.
 	--modula-admin-danger-fill: #a3261b;
 	--modula-admin-danger-fill-ink: #fff;
-	--modula-admin-warning: #b26200;
+	--modula-admin-warning: #9a5500;
 	--modula-admin-warning-surface: #fbf3e6;
 	--modula-admin-warning-ink: #5c3b00;
 	// The Content page's license expired banner outline.
 	--modula-admin-warning-border: #e3b98a;
-	--modula-admin-connected: #2e8540;
+	--modula-admin-connected: #27763a;
 	--modula-admin-plan-ink: #6a5a3c;
 	--modula-admin-plan-surface: #f1ece2;
 	// The notification count on the header bell.
 	--modula-admin-notification-dot: #d63638;
 
+	// Organizer tree (Media Library sidebar, artboard 22). The current row's
+	// fill sits between surface-hover and surface-hover-strong. A drag over
+	// a row that takes it fills it green and rings it; rows that would take
+	// the drag show a faint ring while it lasts.
+	--modula-admin-tree-current: #e9e7e1;
+	--modula-admin-drop-surface: #e7ede8;
+	--modula-admin-drop-ring: #3f6b4c;
+	--modula-admin-drop-ready: #b9cdbd;
+
 	// Radii
-	--modula-admin-radius-sm: 4px;
-	--modula-admin-radius-md: 6px;
+	--modula-admin-radius-sm: 5px;
+	--modula-admin-radius-md: 8px;
 	--modula-admin-radius-lg: 8px;
 	--modula-admin-radius-pill: 999px;
 
 	// Sizes and spacing
-	--modula-admin-control-height: 42px;
+	--modula-admin-control-height: 40px;
 	--modula-admin-button-height: 40px;
-	--modula-admin-segment-height: 34px;
+	--modula-admin-segment-height: 32px;
 	--modula-admin-hit-target: 44px;
 	--modula-admin-field-width: 320px;
 	--modula-admin-row-min-height: 60px;
 	--modula-admin-row-padding-y: 10px;
-	--modula-admin-row-padding-x: 20px;
+	--modula-admin-row-padding-x: 16px;
 	--modula-admin-row-gap: 16px;
 	--modula-admin-card-title-gap: 10px;
-	--modula-admin-section-gap: 28px;
+	--modula-admin-section-gap: 26px;
 
 	// Page chrome. The stacked layout (782px and below) narrows the gutter.
 	--modula-admin-header-height: 64px;
-	--modula-admin-page-gutter: 40px;
+	// Where page chrome meets the WordPress admin bar: the sticky page
+	// header, the sticky navigation and the notifications overlay start
+	// here. Declared on the root, so chrome drawn outside AdminPage (the
+	// Content page, Insights) gets it too. The value feeds calc(), where a
+	// unitless 0 is invalid, hence `0px`.
+	// stylelint-disable-next-line length-zero-no-unit
+	--modula-admin-sticky-top: var(--wp-admin--admin-bar--height, 0px);
+	--modula-admin-page-gutter: 42px;
 	--modula-admin-nav-width: 260px;
-	--modula-admin-nav-item-height: 42px;
-	--modula-admin-search-height: 44px;
+	--modula-admin-nav-item-height: 40px;
+	--modula-admin-search-height: 40px;
 	--modula-admin-content-width: 860px;
-	--modula-admin-content-gap: 22px;
+	--modula-admin-content-gap: 26px;
 	--modula-admin-toast-height: 46px;
 	--modula-admin-matrix-column-width: 84px;
 	--modula-admin-matrix-row-height: 52px;
@@ -134,6 +161,12 @@ $root-class: 'modula-admin-ui';
 	// The design dims a whole segmented track less than a single control.
 	--modula-admin-disabled-group-opacity: 0.6;
 	--modula-admin-transition: 0.15s;
+
+	// The admin bar stops being fixed at 600px and below.
+	@media (max-width: 600px) {
+		// stylelint-disable-next-line length-zero-no-unit -- used in calc().
+		--modula-admin-sticky-top: 0px;
+	}
 }
 
 // Dark set: AdminUiRoot adds `is-dark` when the page resolves to dark.
@@ -197,6 +230,13 @@ $root-class: 'modula-admin-ui';
 	--modula-admin-plan-surface: #332d22;
 	// Not in the canvas: danger's red, so the dark count reads on it.
 	--modula-admin-notification-dot: #ff8a7a;
+
+	// Not in the canvas (media folders are light only): the current row one
+	// step above surface-hover, and the drop greens on the dark success tint.
+	--modula-admin-tree-current: #3a3834;
+	--modula-admin-drop-surface: #26302a;
+	--modula-admin-drop-ring: #9cc5a6;
+	--modula-admin-drop-ready: #4a6150;
 
 	// Effects. Only the field focus halo is in the canvas; shadows and the
 	// backdrop need more opacity to show on dark surfaces.

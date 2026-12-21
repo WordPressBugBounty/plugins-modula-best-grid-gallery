@@ -19,7 +19,12 @@ import {
 	parseGalleryPostId,
 	resolveGalleryDataFromDom,
 	resolveGalleryLayoutType,
+	resolvePreloadGalleryId,
 } from 'gallery-shared/runtime';
+import {
+	loadGalleryModules,
+	setGalleryModules,
+} from 'gallery-shared/modules/galleryModules';
 import './index.scss';
 import { __ } from '@wordpress/i18n';
 import { createRoot } from '@wordpress/element';
@@ -30,6 +35,23 @@ import {
 	waitForGalleryChromeStyles,
 } from './galleryShellVisibility';
 import { waitForGalleryLoad } from './waitForGalleryLoad';
+import {
+	connectGalleryExtensions,
+	takeOverGalleryExtensions,
+} from 'gallery-shared/modules/galleryExtensionsQueue';
+import {
+	configureGalleryExtensions,
+	registerGalleryExtension,
+} from './registerGalleryExtensions';
+
+/*
+ * React is chosen before this chunk loads; register queued extensions before
+ * any mount. Until now the queue is a plain array that keeps every push, so
+ * the takeover lives here rather than in the loader every page downloads.
+ */
+takeOverGalleryExtensions();
+configureGalleryExtensions(window.modulaGallery);
+connectGalleryExtensions(registerGalleryExtension);
 
 const galleryRoots = new Map();
 
@@ -180,6 +202,12 @@ function isGalleryMountCommitted(element) {
 }
 
 async function mountGalleryInstance(element, galleryData, signal) {
+	// A gallery's modules are fixed before its state is built (they shape its lightbox options).
+	const modules = await waitForGalleryLoad(
+		loadGalleryModules(galleryData?.modules),
+		signal
+	);
+	setGalleryModules(resolvePreloadGalleryId(galleryData, element), modules);
 	const preloadedState = buildPreloadedState(galleryData, element);
 	await waitForGalleryLoad(
 		getLayoutLoader(

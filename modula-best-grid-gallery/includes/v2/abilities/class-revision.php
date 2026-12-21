@@ -8,11 +8,20 @@ final class Revision {
 	private static $connection_id = null;
 	private static function query( string $sql ): array {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Private: every caller is in this class and passes a literal, a prepare() result, or a list of absint() ids with a table name built from $wpdb->prefix.
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 		if ( null === $rows || $wpdb->last_error ) {
 			throw new \RuntimeException( 'Revision query failed.' );
 		}
 		return $rows;
+	}
+	/** The storage reverse index, as its repository stores it (locked with $lock); none without the library. */
+	private static function storage_index( bool $lock ): array {
+		if ( ! Folders_Dependency::loaded() ) {
+			return array();
+		}
+		// Throws RuntimeException when a query fails, as self::query() does.
+		return \WPChill\Folders\Storage\Option_Provider_Map_Repository::revision_rows( $lock );
 	}
 	/** Hash raw state, including secret-bearing metadata, but never return it. No read repairs. */
 	public static function state( int $id, bool $lock = false ): string {
@@ -22,6 +31,7 @@ final class Revision {
 		if ( $lock ) {
 			self::query( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID = %d FOR UPDATE", $id ) );
 		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The id is a %d placeholder; $suffix is '' or the literal ' FOR UPDATE'.
 		$meta = self::query( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key NOT IN ('_edit_lock','_edit_last') ORDER BY meta_id" . $suffix, $id ) );
 		$ids = array( $id );
 		foreach ( $meta as $row ) {
@@ -77,7 +87,9 @@ final class Revision {
 				$library[ $name ] = self::query( "SELECT * FROM $table WHERE id IN ($parents) ORDER BY id" . $suffix );
 			}
 		}
-		$config = self::query( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN ('wpchill_folders_storage_connections','wpchill_folders_storage_maps','modula_pro_active_extensions','modula_pro_current_plan','modula_pro_license_data') ORDER BY option_name" . $suffix );
+		$config = self::query( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN ('wpchill_folders_storage_connections','modula_pro_active_extensions','modula_pro_current_plan','modula_pro_license_data') ORDER BY option_name" . $suffix );
+
+		$config[] = self::storage_index( $lock );
 		$relations = Gallery_Relations::state( $id, $lock );
 		if ( $lock ) { self::track( array_column( $relations, 'id' ) ); }
 		return hash( 'sha256', wp_json_encode( array( $posts, $metadata, $terms, $library, $config, $relations ) ) );
@@ -94,7 +106,8 @@ final class Revision {
 			if ( $lock ) { self::require_transactional_table( $table ); }
 			$rows[] = self::query( "SELECT * FROM $table ORDER BY id" . $suffix );
 		}
-		$rows[] = self::query( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN ('wpchill_folders_folder_transfer','wpchill_folders_storage_maps','wpchill_folders_storage_connections','modula_pro_active_extensions','modula_pro_current_plan','modula_pro_license_data') ORDER BY option_name" . $suffix );
+		$rows[] = self::query( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN ('wpchill_folders_folder_transfer','wpchill_folders_storage_connections','modula_pro_active_extensions','modula_pro_current_plan','modula_pro_license_data') ORDER BY option_name" . $suffix );
+		$rows[] = self::storage_index( $lock );
 		return hash( 'sha256', wp_json_encode( $rows ) );
 	}
 	/** Serialize known reference writes during irreversible local media operations. */
@@ -111,7 +124,7 @@ final class Revision {
 		$table = $wpdb->prefix . 'wpchill_attachment_usage';
 		self::require_transactional_table( $table );
 		self::query( "SELECT * FROM $table FOR UPDATE" );
-		wp_cache_delete( 'wpchill_folders_storage_maps', 'options' );
+		\WPChill\Folders\Storage\Option_Provider_Map_Repository::forget_cache();
 	}
 	/** Shared site collections/favorites, including ordinary organizer writes and insertion gaps. */
 	public static function collections( bool $lock = false ): string {
@@ -132,7 +145,9 @@ final class Revision {
 	public static function document( int $id, bool $lock = false ): string {
 		global $wpdb;
 		$suffix = $lock ? ' FOR UPDATE' : '';
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The id is a %d placeholder; $suffix is '' or the literal ' FOR UPDATE'.
 		$post = self::query( $wpdb->prepare( "SELECT * FROM {$wpdb->posts} WHERE ID = %d" . $suffix, $id ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- As above.
 		$meta = self::query( $wpdb->prepare( "SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key NOT IN ('_edit_lock','_edit_last') ORDER BY meta_id" . $suffix, $id ) );
 		$config = self::query( "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN ('modula_pro_active_extensions','modula_pro_current_plan','modula_pro_license_data') ORDER BY option_name" . $suffix );
 		if ( $lock ) { self::track( array( $id ) ); }
@@ -192,6 +207,7 @@ final class Revision {
 		remove_filter( 'query', array( __CLASS__, 'guard_query' ), PHP_INT_MAX );
 		self::$active = false;
 		self::$connection_id = null;
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- One of two literals.
 		if ( false === $wpdb->query( $commit ? 'COMMIT' : 'ROLLBACK' ) ) {
 			throw new \RuntimeException( 'Transaction confirmation failed.' );
 		}

@@ -45,11 +45,12 @@ const LOADING_WIDTHS = ['62%', '48%', '70%', '54%', '40%'];
 
 /**
  * @typedef {Object} TableColumn
- * @property {string}                    id       Column key.
- * @property {import('react').ReactNode} label    Head text, drawn in capitals.
- * @property {Function}                  render   Receives the row, returns the cell.
- * @property {string}                    [width]  CSS width; columns without one share the rest.
- * @property {TableColumnFilter}         [filter] Makes the head a column filter trigger.
+ * @property {string}                    id          Column key.
+ * @property {import('react').ReactNode} label       Head text, drawn in capitals.
+ * @property {Function}                  render      Receives the row, returns the cell.
+ * @property {string}                    [width]     CSS width; columns without one share the rest.
+ * @property {string}                    [className] On the column's `col`, head and cells, so the page can style or hide the whole column.
+ * @property {TableColumnFilter}         [filter]    Makes the head a column filter trigger.
  */
 
 /**
@@ -59,6 +60,13 @@ const LOADING_WIDTHS = ['62%', '48%', '70%', '54%', '40%'];
  * @property {string}   selectAllLabel Names the head checkbox.
  * @property {Function} rowLabel       Receives the row, returns the name of its checkbox.
  * @property {Function} [isSelectable] Receives the row; false leaves it without a checkbox and out of select-all.
+ */
+
+/**
+ * @typedef {Object} TableDrag Rows the user can drag out of the table (onto a folder).
+ * @property {Function} canDrag       Receives the row; true makes it draggable.
+ * @property {Function} [onDragStart] Receives the row and the event; put the data on `event.dataTransfer`.
+ * @property {Function} [onDragEnd]   Receives the event when the drag ends, dropped or not.
  */
 
 /**
@@ -161,6 +169,7 @@ function FilterCount({ count }) {
  * @param {boolean}                   props.isSelected
  * @param {Function}                  props.onToggle
  * @param {import('react').ReactNode} [props.expansion]
+ * @param {TableDrag}                 [props.drag]
  */
 function BodyRow({
 	row,
@@ -170,18 +179,37 @@ function BodyRow({
 	isSelected,
 	onToggle,
 	expansion,
+	drag,
 }) {
 	const [isPointerIn, setPointerIn] = useState(false);
 	const [hasFocus, setHasFocus] = useState(false);
+	const [isDragging, setDragging] = useState(false);
 	const isActive = isPointerIn || hasFocus;
+	const isDraggable = !!drag && drag.canDrag(row);
+	const dragProps = isDraggable
+		? {
+				draggable: true,
+				onDragStart: (event) => {
+					setDragging(true);
+					drag.onDragStart?.(row, event);
+				},
+				onDragEnd: (event) => {
+					setDragging(false);
+					drag.onDragEnd?.(event);
+				},
+			}
+		: {};
 
 	return (
 		<RowActiveContext.Provider value={isActive}>
 			<tr
+				{...dragProps}
 				className={[
 					'modula-admin-table__row',
 					isActive ? 'is-active' : '',
 					isSelected ? 'is-selected' : '',
+					isDraggable ? 'is-draggable' : '',
+					isDragging ? 'is-dragging' : '',
 				]
 					.filter(Boolean)
 					.join(' ')}
@@ -206,7 +234,9 @@ function BodyRow({
 					</td>
 				) : null}
 				{columns.map((column) => (
-					<td key={column.id}>{column.render(row)}</td>
+					<td key={column.id} className={column.className}>
+						{column.render(row)}
+					</td>
 				))}
 			</tr>
 			{expansion}
@@ -298,6 +328,7 @@ function ExpansionRow({ colSpan, onClose, children }) {
  * @param {boolean}                   [props.loading]          Skeleton rows instead of rows.
  * @param {number}                    [props.loadingRows]
  * @param {import('react').ReactNode} [props.emptyMessage]     Shown when there are no rows.
+ * @param {TableDrag}                 [props.drag]             Makes the rows it accepts draggable.
  */
 export function Table({
 	label,
@@ -305,6 +336,7 @@ export function Table({
 	rows,
 	getRowId,
 	selection,
+	drag,
 	expandedRowId = null,
 	renderExpansion,
 	onExpansionClose,
@@ -334,7 +366,7 @@ export function Table({
 						<td className="modula-admin-table__select" />
 					) : null}
 					{columns.map((column, columnIndex) => (
-						<td key={column.id}>
+						<td key={column.id} className={column.className}>
 							<Skeleton
 								width={
 									LOADING_WIDTHS[
@@ -369,6 +401,7 @@ export function Table({
 					columns={columns}
 					selection={selection}
 					isSelectable={isRowSelectable(row)}
+					drag={drag}
 					isSelected={
 						!!selection && selection.selectedIds.includes(rowId)
 					}
@@ -406,6 +439,7 @@ export function Table({
 				{columns.map((column) => (
 					<col
 						key={column.id}
+						className={column.className}
 						style={
 							column.width ? { width: column.width } : undefined
 						}
@@ -434,7 +468,11 @@ export function Table({
 						</th>
 					) : null}
 					{columns.map((column) => (
-						<th key={column.id} scope="col">
+						<th
+							key={column.id}
+							scope="col"
+							className={column.className}
+						>
 							{column.filter ? (
 								<ColumnFilter
 									label={column.label}

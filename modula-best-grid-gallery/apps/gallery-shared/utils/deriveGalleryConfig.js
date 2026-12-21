@@ -59,7 +59,7 @@ export function deriveGalleryConfig(groupedSettings, extras = {}) {
 			galleryId,
 			legacyJsConfig: extras.legacyJsConfig || {},
 			galleryComments: extras.galleryComments,
-			zoomExtensionActive: extras.zoomExtensionActive,
+			hoverPresets: extras.hoverPresets,
 			previewViewport,
 			imageSizeDimensions:
 				extras.imageSizeDimensions &&
@@ -81,12 +81,9 @@ export function deriveGalleryConfig(groupedSettings, extras = {}) {
 			// ignore malformed bootstrap share buttons
 		}
 	}
-	if (extras.licenseCatalog && typeof extras.licenseCatalog === 'object') {
-		config.licenseCatalog = extras.licenseCatalog;
-	}
-	if (extras.imageLicensingExtensionActive !== undefined) {
-		config.imageLicensingExtensionActive =
-			extras.imageLicensingExtensionActive;
+	// The lightbox gives it to the gallery's modules (ADR 0062 part 3).
+	if (extras.metadata && typeof extras.metadata === 'object') {
+		config.metadata = extras.metadata;
 	}
 	if (Array.isArray(extras.fallbackToDefaultTypes)) {
 		config.fallbackToDefaultTypes = extras.fallbackToDefaultTypes;
@@ -123,10 +120,11 @@ export function galleryConfigExtrasFromPreloadData(data, galleryId) {
 			: {};
 	return {
 		galleryId: galleryId || null,
+		metadata,
 		legacyJsConfig: data?.legacyJsConfig || {},
 		galleryComments: metadata.galleryComments,
-		zoomExtensionActive: metadata.zoomExtensionActive,
 		fallbackToDefaultTypes: metadata.fallbackToDefaultTypes,
+		hoverPresets: metadata.hoverPresets,
 		previewViewport: data?.previewViewport,
 		imageSizeDimensions:
 			metadata.imageSizeDimensions &&
@@ -134,8 +132,6 @@ export function galleryConfigExtrasFromPreloadData(data, galleryId) {
 				? metadata.imageSizeDimensions
 				: undefined,
 		shareButtons: data?.shareButtons,
-		licenseCatalog: metadata.licenseCatalog,
-		imageLicensingExtensionActive: metadata.imageLicensingExtensionActive,
 		licensingGlobal: metadata.licensingGlobal,
 		hoverCustomCursorUrl: metadata.hoverCustomCursorUrl,
 		legacyConfig: data?.config,

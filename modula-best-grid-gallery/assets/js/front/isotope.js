@@ -2134,7 +2134,10 @@
 
 		// -------------------------- declarative -------------------------- //
 
-		utils.htmlInit(Layout, namespace);
+		// Modula: no declarative init. Instances come only from Modula's
+		// scripts, never from data-* attributes or js-* classes in markup.
+		// Covers modulaisotope, masonry and packery (isotope-packery.js
+		// reuses this Outlayer).
 
 		// -------------------------- jQuery bridge -------------------------- //
 
@@ -2799,7 +2802,9 @@
 		// create an Outlayer layout class
 		var Isotope = Outlayer.create('modulaisotope', {
 			layoutMode: 'masonry',
-			isJQueryFiltering: true,
+			// Modula: filter with native matchesSelector, so a filter string is
+			// only ever a selector, never markup for jQuery to parse.
+			isJQueryFiltering: false,
 			sortAscending: true,
 		});
 

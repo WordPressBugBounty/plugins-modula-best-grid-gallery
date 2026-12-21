@@ -99,6 +99,31 @@ export function uniformGridCellAspectRatioFromConfig(config) {
 	return uniformGridCellAspectRatioNumber(aspectCss);
 }
 
+/** Bounds of the fixed cell height (`?modula_uniform_mode=fixed`), in px. */
+const FIXED_CELL_HEIGHT_MIN_PX = 40;
+const FIXED_CELL_HEIGHT_MAX_PX = 2000;
+
+/**
+ * Cell height (px) in fixed cell height mode, from the gallery height setting.
+ * The server reserves the shell's height with the same rule
+ * (Shell_Height_Reserve; equalCellGridReserve.parity.json holds the cases).
+ *
+ * @param {Object|null|undefined} config Gallery flat config from settingsToConfig.
+ * @return {number} Whole px between the two bounds.
+ */
+export function uniformGridFixedCellHeightPx(config) {
+	const height = Math.round(
+		Number(config?.desktopHeight ?? config?.height ?? 280)
+	);
+	if (!Number.isFinite(height)) {
+		return FIXED_CELL_HEIGHT_MIN_PX;
+	}
+	return Math.min(
+		FIXED_CELL_HEIGHT_MAX_PX,
+		Math.max(FIXED_CELL_HEIGHT_MIN_PX, height)
+	);
+}
+
 /**
  * Cell height (px) from measured grid width — Safari-safe alternative to aspect-ratio + var().
  *

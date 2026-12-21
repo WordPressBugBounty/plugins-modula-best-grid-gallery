@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(this.webpackChunkModulaGallery)?this.webpackChunkModulaGallery:this.webpackChunkModulaGallery=[]).push([[381],{381(a,r,u){u.r(r),u.d(r,{default:()=>t});var l=u(3781),e=u(4848);function t(){return(0,e.jsx)(l.A,{variant:"uniform"})}}}]);

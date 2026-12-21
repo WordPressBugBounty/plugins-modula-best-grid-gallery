@@ -1,0 +1,49 @@
+/*
+ * Hover card shadows (Lift, Tilt), named once by their extents.
+ *
+ * `_hover-v2.scss` builds each card's shadow from these. `_showcase.scss`
+ * reads the same extents to size the strip's room, since CSS cannot read
+ * lengths back out of a `box-shadow` value.
+ */
+
+@use "sass:map";
+@use "sass:math";
+@use "sass:string";
+
+/// Each card's shadow: vertical offset, blur, colour (kept as written).
+$shadows: (
+	lift: (
+		y: 14px,
+		blur: 28px,
+		color: "rgba(0, 0, 0, 0.18)",
+	),
+	tilt: (
+		y: 18px,
+		blur: 40px,
+		color: "rgba(17, 21, 24, 0.28)",
+	),
+);
+
+/// @param {String} $card lift or tilt.
+/// @return {String} The card's `box-shadow` value.
+@function shadow($card) {
+	$s: map.get($shadows, $card);
+
+	@return #{0 map.get($s, y) map.get($s, blur) string.unquote(map.get($s, color))};
+}
+
+/// @param {String} $card lift or tilt.
+/// @return {Number} How far the shadow reaches above the box.
+@function reach-top($card) {
+	$s: map.get($shadows, $card);
+
+	@return math.max(0, map.get($s, blur) - map.get($s, y));
+}
+
+/// @param {String} $card lift or tilt.
+/// @return {Number} How far the shadow reaches below the box.
+@function reach-bottom($card) {
+	$s: map.get($shadows, $card);
+
+	@return map.get($s, y) + map.get($s, blur);
+}

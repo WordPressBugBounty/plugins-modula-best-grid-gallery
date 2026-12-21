@@ -12,6 +12,7 @@ import {
 	useSyncExternalStore,
 } from '@wordpress/element';
 import {
+	useEditorSaveHeaders,
 	useEditorSavePart,
 	useEditorSavedStateSync,
 	useTakeoverSaveStatus,
@@ -27,6 +28,7 @@ import { useGalleryPostFields } from '../context/GalleryPostFieldsContext';
  *   title: string,
  *   status: string,
  *   statusLabel: string,
+ *   neverSaved: boolean,
  *   setTitle: (title: string) => void,
  *   commitTitle: (title?: string) => void,
  *   setStatus: (status: string, label: string) => void,
@@ -36,6 +38,7 @@ export function useGalleryPostFieldsPart(galleryId) {
 	const postFields = useGalleryPostFields();
 	const { runPersistTask } = useTakeoverSaveStatus();
 	const syncSavedState = useEditorSavedStateSync();
+	const saveHeaders = useEditorSaveHeaders();
 	const fields = useSyncExternalStore(
 		postFields.subscribe,
 		postFields.getSnapshot
@@ -47,14 +50,17 @@ export function useGalleryPostFieldsPart(galleryId) {
 			runPersistTask(
 				() =>
 					postFields.save(async (request) =>
-						// The core REST write returns the saved-state marker for the recovery copy.
+						// The core REST write sends the marker it is based on (refused when the
+						// gallery changed elsewhere) and returns the new one.
 						syncSavedState(
-							await patchModulaGalleryPost(galleryId, request)
+							await patchModulaGalleryPost(galleryId, request, {
+								headers: saveHeaders(),
+							})
 						)
 					),
 				GALLERY_SAVE_OWNERS.postFields
 			),
-		[galleryId, postFields, runPersistTask, syncSavedState]
+		[galleryId, postFields, runPersistTask, saveHeaders, syncSavedState]
 	);
 
 	const notifyChange = useEditorSavePart({

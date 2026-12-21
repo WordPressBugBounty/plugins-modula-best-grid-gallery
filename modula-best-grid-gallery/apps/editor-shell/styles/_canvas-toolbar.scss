@@ -71,10 +71,13 @@ $mod-canvas-toolbar-control-h: 36px;
 	gap: 20px;
 }
 
-// On one line, the padding around the controls makes the row's height.
+// On one line, the padding around the controls makes the row's height. The
+// controls sit 16px apart: at 20px a one-digit selection ("6 images selected",
+// "Bulk edit (6)") left no room for "Sort ⌄" at 1440px with the settings
+// panel open, and Sort went to a second line (paid-code-to-pro 55).
 .modula-takeover__canvas-toolbar-left {
 	flex-wrap: wrap;
-	row-gap: 12px;
+	gap: 12px 16px;
 	min-width: 0;
 	padding-block: calc(($mod-canvas-toolbar-row-h - $mod-canvas-toolbar-control-h) / 2);
 }
@@ -121,6 +124,12 @@ $mod-canvas-toolbar-control-h: 36px;
 	svg {
 		display: block;
 	}
+}
+
+// A PRO entry's hint after its label, e.g. "(Update Modula Pro)" (paid-code-to-pro 62).
+.modula-takeover__canvas-toolbar-action-hint {
+	color: var(--modula-admin-ink-muted);
+	font-size: var(--modula-admin-text-caption);
 }
 
 // Selection count ("3 images selected · Clear").

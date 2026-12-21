@@ -19,10 +19,20 @@ import {
 import { EditorRecoveryCopyProvider } from '../recovery/EditorRecoveryCopy';
 import { createEditorSaveSession } from './editorSaveSession';
 import { mergeEditorSaveStatus } from './editorSaveStatusView';
+import { reloadPage } from './reloadPage';
+import { isSavedStateConflict } from './savedStateConflict';
 import { useTakeoverSaveStatus } from './TakeoverSaveStatusContext';
 import { useLeaveConfirmation } from './useLeaveConfirmation';
 
 const EditorSaveSessionContext = createContext(null);
+
+/**
+ * Whether the author chose to drop the unsaved changes and load the saved
+ * document again, and the action that does it.
+ *
+ * @type {import('react').Context<{ isDiscarding: boolean, reloadWithoutSaving: () => void }|null>}
+ */
+const EditorDiscardContext = createContext(null);
 
 /** @typedef {import('../recovery/EditorRecoveryCopy').EditorRecoveryOptions} EditorRecoveryOptions */
 
@@ -55,19 +65,38 @@ export function EditorSaveSessionProvider({
 
 	const [recoveryOptions] = useState(recovery);
 
+	const [isDiscarding, setDiscarding] = useState(false);
+	const discard = useMemo(
+		() => ({
+			isDiscarding,
+			reloadWithoutSaving: () => setDiscarding(true),
+		}),
+		[isDiscarding]
+	);
+	// The children have dropped the leave prompt and the recovery copy by
+	// now: a parent's effects run after its children's.
+	useEffect(() => {
+		if (isDiscarding) {
+			reloadPage();
+		}
+	}, [isDiscarding]);
+
 	return (
 		<EditorSaveSessionContext.Provider value={session}>
-			<EditorLeaveGuard />
-			{recoveryOptions ? (
-				<EditorRecoveryCopyProvider
-					session={session}
-					recovery={recoveryOptions}
-				>
-					{children}
-				</EditorRecoveryCopyProvider>
-			) : (
-				children
-			)}
+			<EditorDiscardContext.Provider value={discard}>
+				<EditorLeaveGuard />
+				{recoveryOptions ? (
+					<EditorRecoveryCopyProvider
+						session={session}
+						recovery={recoveryOptions}
+						isDiscarding={isDiscarding}
+					>
+						{children}
+					</EditorRecoveryCopyProvider>
+				) : (
+					children
+				)}
+			</EditorDiscardContext.Provider>
 		</EditorSaveSessionContext.Provider>
 	);
 }
@@ -75,11 +104,13 @@ export function EditorSaveSessionProvider({
 /**
  * Leaving the page (close, reload, the back link, any navigation) asks first
  * while a session part has unsaved changes, a running save included (its
- * parts stay unsaved until the response).
+ * parts stay unsaved until the response). Not once the author chose to drop
+ * them (`reloadWithoutSaving`).
  */
 function EditorLeaveGuard() {
 	const session = useSessionSnapshot(useContext(EditorSaveSessionContext));
-	useLeaveConfirmation(Boolean(session?.hasUnsavedChanges));
+	const { isDiscarding } = useContext(EditorDiscardContext);
+	useLeaveConfirmation(Boolean(session?.hasUnsavedChanges) && !isDiscarding);
 	return null;
 }
 
@@ -139,6 +170,31 @@ export function useEditorSaveStatus() {
 	const queue = useTakeoverSaveStatus();
 	const session = useSessionSnapshot(useContext(EditorSaveSessionContext));
 	return mergeEditorSaveStatus(queue, session);
+}
+
+/**
+ * The latest save run's refusal by the server because the document changed
+ * since the editor loaded it (ADR 0059), and the way out that drops the
+ * unsaved changes. Each refused run is a new `conflict` object.
+ *
+ * @return {{ conflict: import('./editorSaveSession').EditorSaveFailure|null, reloadWithoutSaving: () => void }} `conflict` is null outside a provider, while saving and after any other outcome.
+ */
+export function useEditorSaveConflict() {
+	const session = useContext(EditorSaveSessionContext);
+	const discard = useContext(EditorDiscardContext);
+	const subscribe = useCallback(
+		(listener) => (session ? session.subscribe(listener) : () => {}),
+		[session]
+	);
+	// The failure itself, not the status: a refused Retry goes from error to
+	// error, and each run's failure is a new object.
+	const failure = useSyncExternalStore(subscribe, () =>
+		session && session.getStatus() === 'error' ? session.getError() : null
+	);
+	return {
+		conflict: isSavedStateConflict(failure?.error) ? failure : null,
+		reloadWithoutSaving: discard ? discard.reloadWithoutSaving : () => {},
+	};
 }
 
 /**

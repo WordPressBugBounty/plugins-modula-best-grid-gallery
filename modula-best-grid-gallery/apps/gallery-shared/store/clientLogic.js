@@ -1,6 +1,7 @@
 /**
  * Modula Gallery - Client-side only logic (no API calls)
- * Used when pagination.type or filtering.type is 'client'.
+ * Used when filtering.type is 'client'. Pages are Pro's: its catalog step
+ * slices them on the server (paid-code-to-pro 37).
  *
  * @package
  */
@@ -71,33 +72,9 @@ export function filterItems(items, filterKey, filterValue) {
 }
 
 /**
- * Slice items for current page (client-side pagination).
- *
- * @param {Array}  items       - Full list
- * @param {number} currentPage - 1-based page
- * @param {number} perPage     - Items per page
- * @return {Array} Page slice
- */
-export function getPageSlice(items, currentPage, perPage) {
-	const start = (currentPage - 1) * perPage;
-	return items.slice(start, start + perPage);
-}
-
-/**
  * @param {string} mode Pagination mode from Redux.
- * @return {boolean}
+ * @return {boolean} Whether new pages add to the shown items instead of replacing them.
  */
 export function isAppendPaginationMode(mode) {
 	return mode === 'load-more' || mode === 'infinite-scroll';
-}
-
-/**
- * @param {number} listLength
- * @param {number} perPage
- * @return {{ totalItems: number, totalPages: number }}
- */
-export function clientPaginationTotals(listLength, perPage) {
-	const totalItems = listLength;
-	const totalPages = Math.max(1, Math.ceil(totalItems / perPage) || 1);
-	return { totalItems, totalPages };
 }

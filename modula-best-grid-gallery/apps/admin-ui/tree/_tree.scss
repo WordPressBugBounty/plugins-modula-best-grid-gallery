@@ -1,0 +1,284 @@
+@use '../styles/mixins';
+
+// Organizer tree (artboard 22's sidebar): 36px rows indented 18px a level.
+// Rules run from the row out to its states, so each selector outranks the
+// ones before it.
+.modula-admin-tree,
+.modula-admin-tree__group {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.modula-admin-tree__item {
+	margin: 0;
+
+	// Rows do not touch (artboard 22: 2px between them), so a current row
+	// and a hovered one beside it read as two.
+	& + &,
+	.modula-admin-tree__group > &:first-child {
+		margin-top: 2px;
+	}
+
+	// The ring goes on the row line (below), not around the open children.
+	&:focus {
+		outline: none;
+	}
+}
+
+.modula-admin-tree__row {
+	@include mixins.control-label;
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	height: 36px;
+	// The first 18px are the gutter the chevron hangs in (below), so a row
+	// that opens and one that does not start their icon and name together,
+	// in a flat list and in a nested one alike.
+	padding: 0 12px 0 calc(18px + var(--modula-admin-tree-depth, 0) * 18px);
+	border-radius: var(--modula-admin-radius-md);
+	color: var(--modula-admin-ink-secondary);
+	font-size: var(--modula-admin-text-group-title);
+	cursor: pointer;
+
+	&:hover {
+		@include mixins.list-hover;
+	}
+
+	&.is-current {
+		background: var(--modula-admin-tree-current);
+		color: var(--modula-admin-ink);
+		font-weight: 600;
+	}
+
+	&.is-drop-ready {
+		box-shadow: inset 0 0 0 1px var(--modula-admin-drop-ready);
+		color: var(--modula-admin-ink);
+	}
+
+	&.is-drop-inside {
+		background: var(--modula-admin-drop-surface);
+		box-shadow: inset 0 0 0 2px var(--modula-admin-drop-ring);
+		color: var(--modula-admin-ink);
+	}
+
+	// A row that adds what is dropped (and leaves it where it is) draws its
+	// rings dashed, so it reads apart from a row that moves.
+	&.is-drop-copy.is-drop-ready {
+		outline: 1px dashed var(--modula-admin-drop-ring);
+		outline-offset: -1px;
+		box-shadow: none;
+	}
+
+	&.is-drop-copy.is-drop-inside {
+		outline: 2px dashed var(--modula-admin-drop-ring);
+		outline-offset: -2px;
+		box-shadow: none;
+	}
+
+	// Before and after draw a line on the row's edge, where the row lands.
+	&.is-drop-before::before,
+	&.is-drop-after::after {
+		position: absolute;
+		right: 6px;
+		left: calc(6px + var(--modula-admin-tree-depth, 0) * 18px);
+		height: 2px;
+		border-radius: 1px;
+		background: var(--modula-admin-drop-ring);
+		content: "";
+		pointer-events: none;
+	}
+
+	&.is-drop-before::before {
+		top: -1px;
+	}
+
+	&.is-drop-after::after {
+		bottom: -1px;
+	}
+
+	&.is-dragging {
+		opacity: var(--modula-admin-disabled-opacity);
+	}
+
+	// A row that refuses the drag under the pointer: muted, never ringed.
+	// Browsers keep their own pointer during a drag, so the cursor is a
+	// hint where one honours it; the muted row is the state.
+	&.is-drop-refused {
+		opacity: var(--modula-admin-disabled-opacity);
+		cursor: not-allowed;
+	}
+}
+
+.modula-admin-tree__item:focus-visible > .modula-admin-tree__row {
+	@include mixins.focus-ring;
+	outline-offset: -2px;
+}
+
+// wp-admin's common.css styles `[role="treeitem"] span[aria-hidden]` as a
+// dashicon: absolute, inline, the dashicons font at 20px and no pointer
+// events. That lifts the chevron and the icon out of the row and over the
+// label, and makes the chevron ignore clicks. Under `.modula-admin-ui`
+// this selector outranks it and undoes every property of that rule.
+.modula-admin-tree__row > [aria-hidden] {
+	position: static;
+	display: flex;
+	font: inherit;
+	pointer-events: auto;
+}
+
+.modula-admin-tree__icon {
+	display: flex;
+	flex-shrink: 0;
+	color: var(--modula-admin-ink-soft);
+
+	svg {
+		width: 16px;
+		height: 16px;
+	}
+}
+
+// The chevron hangs in the row's gutter, out of the line, at the row's own
+// level. The selector outranks the wp-admin reset above, which keeps every
+// other part in the line.
+.modula-admin-tree__row > .modula-admin-tree__chevron {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(var(--modula-admin-tree-depth, 0) * 18px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	// Stated, not left to the default: a page can also carry an older copy
+	// of these styles in another bundle, where the chevron was a 24px box.
+	height: auto;
+	margin: 0;
+	color: var(--modula-admin-ink-soft);
+}
+
+.modula-admin-tree__chevron svg {
+	transition: transform var(--modula-admin-transition);
+}
+
+[aria-expanded="true"] > .modula-admin-tree__row .modula-admin-tree__chevron svg {
+	transform: rotate(90deg);
+}
+
+.modula-admin-tree__label {
+	flex-grow: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.modula-admin-tree__mark {
+	display: flex;
+	flex-shrink: 0;
+	color: var(--modula-admin-ink);
+}
+
+.modula-admin-tree__count {
+	flex-shrink: 0;
+	color: var(--modula-admin-ink-soft);
+	font-size: var(--modula-admin-text-mono);
+	font-variant-numeric: tabular-nums;
+	font-weight: 400;
+}
+
+// The count and the row menu share one slot at the row's end, stacked in
+// one grid cell: the count at rest, ⋮ in its place on hover, on keyboard
+// focus in the row and while the menu is open. The cell is as wide as the
+// wider of the two in every state, so every count in the tree ends on one
+// line and the label does not move when they swap. The count is only made
+// transparent: it stays in the row's accessible name.
+
+// A page can also carry an older copy of these rules in a bundle that loads
+// later (the Media Library's media-library.css, Pro's Bulk Editor), where the
+// menu sat in the row's line with `margin-right: -6px; opacity: 0`, and the
+// name field had an ink border. The selectors below that restate those
+// properties start from the tree's root class, so they outrank that copy.
+.modula-admin-tree__end {
+	display: grid;
+	flex-shrink: 0;
+	align-items: center;
+	justify-items: end;
+
+	> * {
+		grid-area: 1 / 1;
+	}
+}
+
+.modula-admin-tree .modula-admin-tree__actions {
+	display: flex;
+	// The ⋮ button's own padding hangs into the row's end padding, so its dot
+	// sits under the count's last digit.
+	margin-right: 0;
+	margin-inline-end: -6px;
+	opacity: 0;
+}
+
+.modula-admin-tree__count,
+.modula-admin-tree .modula-admin-tree__actions {
+	transition: opacity var(--modula-admin-transition);
+}
+
+// Only a slot with a menu swaps; a row without one keeps its count. An open
+// menu holds focus inside the slot (the popover renders in its anchor there).
+// The faded count takes no pointer: below full opacity it paints, and is
+// hit, above the opaque ⋮, so a press on ⋮'s side under the digits went to
+// the row instead of the menu.
+.modula-admin-tree__end.has-menu:focus-within,
+.modula-admin-tree__row:hover > .modula-admin-tree__end.has-menu,
+.modula-admin-tree__item:focus-visible > .modula-admin-tree__row > .modula-admin-tree__end.has-menu {
+	> .modula-admin-tree__actions {
+		opacity: 1;
+	}
+
+	> .modula-admin-tree__count {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+
+// The current row keeps ⋮ at rest too, so its menu is there to aim at
+// without a hover first. A rule of its own: a browser that cannot read one
+// selector in a list drops the whole list.
+.modula-admin-tree__row.is-current > .modula-admin-tree__end.has-menu {
+	> .modula-admin-tree__actions {
+		opacity: 1;
+	}
+
+	> .modula-admin-tree__count {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+
+// The name field stands where the label stands, as the page's ordinary field:
+// its border and surface at rest, the usual focus ring when focused (it is
+// focused the moment it opens). Its text starts where the label's text
+// starts, in the label's size; the row keeps its height.
+.modula-admin-tree .modula-admin-tree__name-field {
+	@include mixins.field;
+	flex-grow: 1;
+	min-width: 0;
+	height: 30px;
+	// wp-admin's forms.css gives every text input `min-height: 40px`, which
+	// would make the field taller than its 36px row.
+	min-height: 0;
+	padding: 0 7px;
+	border-radius: var(--modula-admin-radius-sm);
+	font-size: inherit;
+	font-weight: 400;
+	line-height: normal;
+}
+
+// After an icon the box takes the gap before the label (8px, less its 7px
+// padding and 1px border), so the text lands where the label's text would.
+.modula-admin-tree .modula-admin-tree__icon + .modula-admin-tree__name-field {
+	margin-inline-start: -8px;
+}

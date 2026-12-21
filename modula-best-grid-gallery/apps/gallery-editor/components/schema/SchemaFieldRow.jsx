@@ -23,6 +23,7 @@ import SchemaFieldDirtyChrome from './SchemaFieldDirtyChrome';
 import SchemaFieldRowToggleGrid from './SchemaFieldRowToggleGrid';
 import SchemaFieldRowToggleWithNestedGrid from './SchemaFieldRowToggleWithNestedGrid';
 import { getSchemaRowRenderer } from './schemaRowKinds';
+import { useEditorSlot } from '../../hooks/useEditorSlot';
 import {
 	getLightboxUpsellExtensionSlugs,
 	resolveExtensionUpsellBarrier,
@@ -81,6 +82,7 @@ function SchemaFieldRowContent({
 			: field.groupedPath;
 	const localGalleryTypeConfirm =
 		useGalleryTypeChangeConfirm(confirmHookPath);
+	const fieldControlSlot = useEditorSlot('fieldControl');
 	const galleryTypeFlow =
 		sharedGalleryTypeConfirm && field.groupedPath === 'general.type'
 			? sharedGalleryTypeConfirm
@@ -133,7 +135,7 @@ function SchemaFieldRowContent({
 		omitControlInLite ||
 		isCompressionFieldUnavailable(schemaObj, editor);
 
-	const RowKind = getSchemaRowRenderer(field.control?.kind);
+	const RowKind = getSchemaRowRenderer(field.control?.kind, fieldControlSlot);
 	if (RowKind) {
 		return (
 			<RowKind

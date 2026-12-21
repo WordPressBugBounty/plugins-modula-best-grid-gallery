@@ -76,6 +76,30 @@ export const ImageIcon = () => (
 	/>
 );
 
+// The play mark of a video tile.
+export const PlayIcon = ({ size = 22 }) => (
+	<StrokeIcon size={size} d="M8 5v14l11-7z" />
+);
+
+// The mark of a content block tile: a block with lines of text.
+export const ContentBlockIcon = ({ size = 14 }) => (
+	<StrokeIcon size={size} d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" />
+);
+
+// The mark of a shortcode tile: square brackets.
+export const ShortcodeIcon = ({ size = 14 }) => (
+	<StrokeIcon size={size} d="M9 4H5v16h4M15 4h4v16h-4" />
+);
+
+// Before "Edit gallery".
+export const PencilIcon = () => (
+	<StrokeIcon
+		size={15}
+		strokeWidth={1.7}
+		d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"
+	/>
+);
+
 export const CloseIcon = ({ size = 12 }) => (
 	<StrokeIcon size={size} strokeWidth={2} d="M6 6l12 12M18 6L6 18" />
 );

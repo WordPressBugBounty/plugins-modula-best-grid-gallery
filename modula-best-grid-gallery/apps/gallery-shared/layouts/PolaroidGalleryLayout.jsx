@@ -13,14 +13,16 @@ import {
 	usePolaroidUniformColumns,
 	useResponsiveGutter,
 } from '../hooks/useResponsiveColumns';
-import {
-	generatePackeryTiles,
-	hashLayoutSeedString,
-} from '../utils/packeryLayout';
+import { hashLayoutSeedString } from '../utils/packeryLayout';
 import {
 	generateUniformPortraitPolaroidTiles,
 	uniformPolaroidSectionHeight,
 } from '../utils/polaroidUniformSlots';
+import {
+	packFreePolaroidPrints,
+	polaroidPrintPhotoSize,
+} from '../utils/polaroidFreePrints';
+import { resolveGalleryItemIntrinsicDimensions } from '../utils/galleryItemIntrinsicDimensions';
 import {
 	resolvePolaroidChinCaptionSize,
 	resolvePolaroidChinInset,
@@ -46,7 +48,22 @@ const DEFAULT_POLAROID = {
 	uniformColumns: 3,
 };
 
-/** Packery layouts always honor layout tablet/mobile gutter (Heights-style breakpoints). */
+/**
+ * Photo width ÷ height, or undefined when the item's size is not known.
+ *
+ * @param {Object} item
+ * @param {Object} config Gallery config.
+ * @return {number|undefined} Aspect ratio, or undefined when unknown.
+ */
+function photoAspect(item, config) {
+	const { width, height } = resolveGalleryItemIntrinsicDimensions(
+		item,
+		config
+	);
+	return width && height ? width / height : undefined;
+}
+
+/** Free-size prints always honor layout tablet/mobile gutter (Heights-style breakpoints). */
 export default function PolaroidGalleryLayout() {
 	const items = useSelector((state) => state.items.items);
 	const config = useSelector((state) => state.gallery.config);
@@ -146,28 +163,36 @@ export default function PolaroidGalleryLayout() {
 					Number(height) || 0
 				)}|${rotationMax}|${scatterMax}|${framePadding}|${effectiveChinHeight}|${uniformColumns}`
 			);
-			const tiles = uniformSize
-				? generateUniformPortraitPolaroidTiles(
-						containerWidth,
-						count,
-						gutter,
-						uniformColumns
-					)
-				: generatePackeryTiles(containerWidth, height, count, {
-						gutter,
-						randomFactor: polaroidRandomFactor,
-						layoutSeed,
-					});
-			const uniformSectionHeight = uniformSize
-				? uniformPolaroidSectionHeight(tiles)
-				: 0;
+			const minHeight = Math.round(Number(height) || 0);
+			if (!uniformSize) {
+				const freePrints = packFreePolaroidPrints({
+					containerWidth,
+					minHeight,
+					gutter,
+					randomFactor: polaroidRandomFactor,
+					layoutSeed,
+					framePadding,
+					chinHeight: effectiveChinHeight,
+					aspects: chunk.map((item) => photoAspect(item, config)),
+				});
+				return {
+					chunk,
+					tiles: freePrints.tiles,
+					layoutSeed,
+					sectionHeight: freePrints.sectionHeight,
+				};
+			}
+			const tiles = generateUniformPortraitPolaroidTiles(
+				containerWidth,
+				count,
+				gutter,
+				uniformColumns
+			);
+			const uniformSectionHeight = uniformPolaroidSectionHeight(tiles);
 			const sectionHeight =
-				uniformSize && uniformSectionHeight > 0
-					? Math.max(
-							Math.round(Number(height) || 0),
-							uniformSectionHeight
-						)
-					: Math.round(Number(height) || 0);
+				uniformSectionHeight > 0
+					? Math.max(minHeight, uniformSectionHeight)
+					: minHeight;
 			return {
 				chunk,
 				tiles,
@@ -177,6 +202,7 @@ export default function PolaroidGalleryLayout() {
 		});
 	}, [
 		chunks,
+		config,
 		containerWidth,
 		height,
 		gutter,
@@ -241,6 +267,10 @@ export default function PolaroidGalleryLayout() {
 								showPin
 							);
 							const transform = `rotate(${t.rotationDeg}deg) translate(${t.translateX}px, ${t.translateY}px)`;
+							const photo = polaroidPrintPhotoSize(tile, {
+								framePadding,
+								chinHeight: effectiveChinHeight,
+							});
 							return (
 								<div
 									key={`${si}-${galleryItemRowKey(item, i)}`}
@@ -303,15 +333,8 @@ export default function PolaroidGalleryLayout() {
 											<GalleryItem
 												itemData={item}
 												config={config}
-												slotWidth={
-													tile.width -
-													framePadding * 2
-												}
-												slotHeight={
-													tile.height -
-													framePadding -
-													effectiveChinHeight
-												}
+												slotWidth={photo.width}
+												slotHeight={photo.height}
 												style={{
 													position: 'absolute',
 													inset: 0,

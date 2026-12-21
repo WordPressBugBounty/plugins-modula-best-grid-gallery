@@ -68,8 +68,8 @@ class Modula_Extension_Catalog {
 	 * prices, which live on the pricing page.
 	 *
 	 * @return array{plans:array<string,string>,extensionPlans:array<string,string>,extensionNames:array<string,string>,corePlan:string,guarantee:string}
-	 *         Plan names from the cheapest, each extension's cheapest plan and name,
-	 *         Pro core's plan and the money-back guarantee line.
+	 *         Plan names from the cheapest, each extension's cheapest plan and the name
+	 *         the paywall lists it by, Pro core's plan and the money-back guarantee line.
 	 */
 	public static function paywall() {
 		$extension_plans = array();
@@ -80,11 +80,15 @@ class Modula_Extension_Catalog {
 		return array(
 			'plans'          => self::plan_labels(),
 			'extensionPlans' => $extension_plans,
-			'extensionNames' => array_map(
-				function ( $copy ) {
-					return $copy['name'];
-				},
-				self::copy()
+			'extensionNames' => array_merge(
+				array_map(
+					function ( $copy ) {
+						return $copy['name'];
+					},
+					self::copy()
+				),
+				// The site-wide license is free, so the extension's own name would lock too much.
+				array( 'modula-image-licensing' => __( 'Per-gallery and per-image licenses', 'modula-best-grid-gallery' ) )
 			),
 			'corePlan'       => self::CORE_PLAN,
 			'guarantee'      => __( '14-day money-back guarantee', 'modula-best-grid-gallery' ),
@@ -235,7 +239,7 @@ class Modula_Extension_Catalog {
 			),
 			'modula-image-licensing'     => array(
 				'name'        => __( 'Image Licensing', 'modula-best-grid-gallery' ),
-				'description' => __( 'Manage image licensing and copyright information directly within your galleries.', 'modula-best-grid-gallery' ),
+				'description' => __( 'Set per-gallery and per-image licenses, in addition to the site-wide license from the Modula settings.', 'modula-best-grid-gallery' ),
 			),
 			'modula-instagram'           => array(
 				'name'        => __( 'Instagram', 'modula-best-grid-gallery' ),

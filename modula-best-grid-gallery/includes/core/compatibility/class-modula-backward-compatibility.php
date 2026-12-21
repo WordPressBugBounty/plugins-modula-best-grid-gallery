@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  *
@@ -52,6 +55,12 @@ class Modula_Backward_Compatibility {
 		add_filter( 'modula_admin_field_value', array( $this, 'backward_compatibility_admin_social_icons_collapsed' ), 10, 3 );
 		add_filter( 'modula_backwards_compatibility_front', array( $this, 'backward_compatibility_front_social_icons_collapsed' ), 10 );
 
+		// A Pro-owned type nothing draws on the classic path (Parallax; Slider, Video, BnB without Pro) opens there as Grid.
+		// The legacy shortcode applies the same rule itself: modula_backwards_compatibility_front
+		// also runs for v2 galleries, which keep their type.
+		add_filter( 'modula_admin_field_value', array( $this, 'backward_compatibility_admin_classic_type' ), 10, 3 );
+		add_filter( 'modula_backbone_settings', array( $this, 'backward_compatibility_backbone_classic_type' ), 10 );
+
 		add_action( 'init', array( $this, 'plugin_updater' ) );
 	}
 
@@ -79,6 +88,40 @@ class Modula_Backward_Compatibility {
 		if ( isset( $settings['type'] ) && 'creative-gallery' == $settings['type'] && isset( $settings['margin'] ) ) {
 			$settings['gutter'] = absint( $settings['margin'] );
 		}
+
+		return $settings;
+	}
+
+	/**
+	 * Show a stored type nothing draws on the classic path (Modula_CPT_Fields_Helper::classic_gallery_type())
+	 * as the type it renders as.
+	 * Nothing is written: the stored type changes only when the user saves.
+	 *
+	 * @param mixed  $value    Field value.
+	 * @param string $key      Field id.
+	 * @param array  $settings Stored settings (unused).
+	 * @return mixed
+	 */
+	public function backward_compatibility_admin_classic_type( $value, $key, $settings ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- modula_admin_field_value callback signature.
+		if ( 'type' !== $key ) {
+			return $value;
+		}
+
+		return Modula_CPT_Fields_Helper::classic_gallery_type( $value );
+	}
+
+	/**
+	 * Start the classic editor's settings model on the type the gallery renders as.
+	 *
+	 * @param mixed $settings Stored settings.
+	 * @return mixed
+	 */
+	public function backward_compatibility_backbone_classic_type( $settings ) {
+		if ( ! is_array( $settings ) || ! isset( $settings['type'] ) ) {
+			return $settings;
+		}
+
+		$settings['type'] = Modula_CPT_Fields_Helper::classic_gallery_type( $settings['type'] );
 
 		return $settings;
 	}

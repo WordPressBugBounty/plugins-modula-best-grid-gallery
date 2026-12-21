@@ -25,6 +25,9 @@ class Adapter {
 	 */
 	public const STORAGE_VERSION = 2;
 
+	/** Id prefix of a bound gallery's row for a video file of its bind target. */
+	public const SOURCE_VIDEO_ID_PREFIX = 'video_template_source_';
+
 	/** Implicit default when itemKind is absent (legacy rows). */
 	public const ITEM_KIND_IMAGE = 'image';
 
@@ -79,6 +82,8 @@ class Adapter {
 		'watermarkApplied',
 		'watermarkSourceSize',
 		'fullImageSize',
+		'unavailable',
+		'onStorage',
 	);
 
 	/**
@@ -165,56 +170,21 @@ class Adapter {
 	}
 
 	/**
-	 * Sanitize content block HTML for storage while preserving `[shortcode]` tokens.
+	 * Sanitize a content block body (HTML mixed with `[shortcode]` tags) the way WordPress filters post_content.
 	 *
-	 * @param string $html Raw editor HTML.
+	 * The one rule for the body on save, in the editor's item data and before shortcodes run on the
+	 * visitor page. wp_kses_post sees the whole string, shortcode tags and enclosed content included;
+	 * only what a registered shortcode outputs is trusted later. kses runs last: the quote rewrite
+	 * edits text inside `[...]`, which may be an HTML attribute, so running it after kses could reopen one.
+	 *
+	 * @param string $html Body HTML, from the editor or from stored meta.
 	 * @return string
 	 */
 	public static function sanitize_content_block_body_html_for_storage( string $html ): string {
-		$html = (string) $html;
 		if ( '' === trim( $html ) ) {
 			return '';
 		}
-
-		$placeholders = array();
-		$index        = 0;
-		$patterns     = array();
-		if ( function_exists( 'get_shortcode_regex' ) ) {
-			$regex = get_shortcode_regex();
-			if ( is_string( $regex ) && '' !== $regex ) {
-				$patterns[] = '/' . $regex . '/';
-			}
-		}
-		// Fallback for unregistered shortcodes in mixed HTML bodies.
-		$patterns[] = '/\[[\/]?[a-zA-Z0-9_-]+(?:\s+[^\]]*)?[\/]?\]/';
-
-		foreach ( $patterns as $pattern ) {
-			$replaced = preg_replace_callback(
-				$pattern,
-				static function ( array $match ) use ( &$placeholders, &$index ): string {
-					foreach ( $placeholders as $token => $original ) {
-						if ( $original === $match[0] ) {
-							return $token;
-						}
-					}
-					$token                  = '%%MODULA_SB_' . $index . '%%';
-					$placeholders[ $token ] = $match[0];
-					++$index;
-					return $token;
-				},
-				$html
-			);
-			if ( is_string( $replaced ) ) {
-				$html = $replaced;
-			}
-		}
-
-		$sanitized = wp_kses_post( $html );
-		if ( ! empty( $placeholders ) ) {
-			$sanitized = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $sanitized );
-		}
-
-		return self::normalize_shortcode_attribute_quotes_to_single( $sanitized );
+		return wp_kses_post( self::normalize_shortcode_attribute_quotes_to_single( $html ) );
 	}
 
 	/**
@@ -231,7 +201,7 @@ class Adapter {
 			'/\[[^\]]+\]/',
 			static function ( array $match ): string {
 				$token = $match[0];
-				$next  = preg_replace( '/(\s[\w-]+)=(")([^"]*)(")/', '$1\'$3\'', $token );
+				$next  = preg_replace( '/(\s[\w-]+)=(")([^"]*)(")/', '$1=\'$3\'', $token );
 				return is_string( $next ) ? $next : $token;
 			},
 			$html
@@ -252,6 +222,25 @@ class Adapter {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * The attachment of a bound gallery's video row. A bound gallery stores a
+	 * video file of its bind target as a row with the string id
+	 * `video_template_source_<attachment id>` (written by Pro's bound gallery);
+	 * Lite reads that stored format to count the file as one the gallery uses.
+	 *
+	 * @param mixed $row Gallery row.
+	 * @return int Attachment ID, or 0 when the row is not such a video row.
+	 */
+	public static function source_video_attachment_id( $row ): int {
+		if ( ! is_array( $row ) || ! isset( $row['id'] ) || ! is_string( $row['id'] ) ) {
+			return 0;
+		}
+		if ( 1 !== preg_match( '/^' . self::SOURCE_VIDEO_ID_PREFIX . '([1-9]\d*)$/', $row['id'], $match ) ) {
+			return 0;
+		}
+		return (int) $match[1];
 	}
 
 	/**

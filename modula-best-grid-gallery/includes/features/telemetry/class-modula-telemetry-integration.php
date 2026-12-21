@@ -126,18 +126,24 @@ class Modula_Telemetry_Integration {
 	 * @return array Modified third-party array
 	 */
 	public function register_third_party( $third_party ) {
-		$active_plugins   = get_option( 'active_plugins', array() );
-		$filtered_plugins = array();
+		// The weekly snapshot runs on cron, where core's plugin.php (get_plugins()) is not loaded.
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$active_plugins    = get_option( 'active_plugins', array() );
+		$installed_plugins = get_plugins();
+		$filtered_plugins  = array();
 
 		foreach ( $active_plugins as $plugin ) {
 			$plugin_slug = dirname( $plugin );
 
-			// Skip Modula plugins (they register themselves)
-			if ( strpos( $plugin_slug, 'modula' ) !== false ) {
+			// Skip Modula plugins (they register themselves), and an active entry whose file is gone.
+			if ( strpos( $plugin_slug, 'modula' ) !== false || ! isset( $installed_plugins[ $plugin ] ) ) {
 				continue;
 			}
 
-			$plugin_data        = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin );
+			$plugin_data        = $installed_plugins[ $plugin ];
 			$filtered_plugins[] = array(
 				'slug'    => $plugin_slug,
 				'name'    => $plugin_data['Name'],
@@ -301,7 +307,8 @@ class Modula_Telemetry_Integration {
 			$settings['global'] = $global_settings;
 		}
 
-		// Per-gallery settings
+		// Per-gallery settings. `galleries` must stay the last key: when the payload is
+		// too large, the core's scrub trims the last top-level collection first.
 		$galleries = get_posts(
 			array(
 				'post_type'      => 'modula-gallery',
@@ -313,14 +320,11 @@ class Modula_Telemetry_Integration {
 
 		if ( ! empty( $galleries ) ) {
 			$gallery_settings = array();
+			// Settings only: image rows (titles, alt text, descriptions, URLs) are never sent.
 			foreach ( $galleries as $gallery_id ) {
 				$gallery_config = get_post_meta( $gallery_id, 'modula-settings', true );
-				$images         = get_post_meta( $gallery_id, 'modula-images', true );
-				if ( ! empty( $gallery_config ) ) {
+				if ( is_array( $gallery_config ) && ! empty( $gallery_config ) ) {
 					$gallery_settings[ $gallery_id ] = $gallery_config;
-				}
-				if ( ! empty( $images ) ) {
-					$gallery_settings[ $gallery_id ]['images'] = $images;
 				}
 			}
 			if ( ! empty( $gallery_settings ) ) {

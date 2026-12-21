@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 function modula_duplicate_gallery_save_as_new_post( $status = '' ) {
 
@@ -20,7 +23,10 @@ function modula_duplicate_gallery_save_as_new_post( $status = '' ) {
 
 	// Copy the post and insert it
 	if ( isset( $post ) && $post != null ) {
-		$new_id = modula_duplicate_gallery_create_duplicate( $post, $status );
+		// The row action's hook passes an empty status. The copy is then a draft, and
+		// $status stays empty because it also sends the user back to the list below.
+		$copy_status = '' === $status ? 'draft' : $status;
+		$new_id      = modula_duplicate_gallery_create_duplicate( $post, $copy_status );
 
 		if ( $status == '' ) {
 			$sendback = wp_get_referer();
@@ -50,7 +56,7 @@ function modula_duplicate_gallery_save_as_new_post( $status = '' ) {
 		exit;
 
 	} else {
-		wp_die( esc_html__( 'Copy creation failed, could not find original:', 'modula-best-grid-gallery' ) . ' ' . htmlspecialchars( $id ) );
+		wp_die( esc_html__( 'Copy creation failed, could not find original:', 'modula-best-grid-gallery' ) . ' ' . esc_html( $id ) );
 	}
 }
 
@@ -95,7 +101,7 @@ function modula_duplicate_gallery_clone_post_link( $link = null, $before = '', $
 		return;
 	}
 
-	echo $before . apply_filters( 'modula_duplicate_gallery_clone_post_link', $link, $post->ID ) . $after;
+	echo wp_kses_post( $before . apply_filters( 'modula_duplicate_gallery_clone_post_link', $link, $post->ID ) . $after );
 }
 
 /**
@@ -126,6 +132,81 @@ function modula_duplicate_gallery_current_user_has_type_cap( $post_type, $cap_ke
 }
 
 /**
+ * The title of a new copy of a post: "Copy of <title>". Copying a copy does not
+ * stack the prefix: the copy gets the next number its post type has not used,
+ * "Copy of X (2)", "(3)", …
+ *
+ * @param WP_Post $post Source post.
+ * @return string
+ */
+function modula_duplicate_gallery_copy_title( $post ) {
+	$title = $post->post_title;
+	if ( '' === $title ) {
+		return esc_html__( 'Untitled', 'modula-best-grid-gallery' );
+	}
+
+	// Unescaped, so it matches the stored title of an earlier copy; titles are escaped on output.
+	$prefix = __( 'Copy of ', 'modula-best-grid-gallery' );
+	if ( 0 !== strpos( $title, $prefix ) ) {
+		return $prefix . $title;
+	}
+
+	$base = modula_duplicate_gallery_copy_title_base( $post, $prefix );
+
+	return $base . ' (' . modula_duplicate_gallery_next_copy_number( $base, $post->post_type ) . ')';
+}
+
+/**
+ * The unnumbered title a copy's number follows: "Copy of X (3)" numbers from
+ * "Copy of X". A first copy keeps a trailing "(n)" its original's title has,
+ * so "Copy of Top 10 (2024)" numbers from itself, not from "Copy of Top 10".
+ * When that original is gone or renamed, a trailing "(n)" counts as a copy number.
+ *
+ * @param WP_Post $post   Source post, whose title starts with the prefix.
+ * @param string  $prefix The translated "Copy of " prefix.
+ * @return string
+ */
+function modula_duplicate_gallery_copy_title_base( $post, $prefix ) {
+	$original_id = absint( get_post_meta( $post->ID, '_modula_original', true ) );
+	$original    = $original_id ? get_post( $original_id ) : null;
+	if ( $original && $prefix . $original->post_title === $post->post_title ) {
+		return $post->post_title;
+	}
+
+	return preg_replace( '/ \(\d+\)$/', '', $post->post_title );
+}
+
+/**
+ * The first number, from 2, that no "<base> (n)" title of the post type has, in any
+ * status (a trashed copy may come back). Not the one after the highest: "Copy of
+ * Top 10 (2024)" may be another gallery's first copy.
+ *
+ * @param string $base      Title without its number, e.g. "Copy of X".
+ * @param string $post_type Post type.
+ * @return int
+ */
+function modula_duplicate_gallery_next_copy_number( $base, $post_type ) {
+	global $wpdb;
+
+	// WP_Query cannot match titles by prefix, and a cached answer could reuse a number just taken.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$titles = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_title FROM {$wpdb->posts} WHERE post_type = %s AND post_title LIKE %s",
+			$post_type,
+			$wpdb->esc_like( $base . ' (' ) . '%)'
+		)
+	);
+
+	$number = 2;
+	while ( in_array( $base . ' (' . $number . ')', $titles, true ) ) {
+		++$number;
+	}
+
+	return $number;
+}
+
+/**
  * Create a duplicate from gallery
  */
 function modula_duplicate_gallery_create_duplicate( $post, $status = '', $parent_id = '' ) {
@@ -136,14 +217,7 @@ function modula_duplicate_gallery_create_duplicate( $post, $status = '', $parent
 
 	if ( $post->post_type != 'attachment' ) {
 
-		$title = $post->post_title;
-
-		if ( $title == '' ) {
-			// empty title
-			$title = esc_html__( 'Untitled', 'modula-best-grid-gallery' );
-		}else{
-			$title = esc_html__( 'Copy of ', 'modula-best-grid-gallery' ) . $title;
-		}
+		$title = modula_duplicate_gallery_copy_title( $post );
 
 		if ( 'publish' == $new_post_status || 'future' == $new_post_status ) {
 			// check if the user has the right capability
@@ -201,7 +275,8 @@ function modula_duplicate_gallery_create_duplicate( $post, $status = '', $parent
  * Copy the meta information of a gallery to another gallery
  */
 function modula_duplicate_gallery_copy_post_meta_info( $new_id, $post ) {
-	$post_meta_keys = get_post_custom_keys( $post->ID );
+	// Null for a post with no meta yet, e.g. a gallery created but never saved.
+	$post_meta_keys = (array) get_post_custom_keys( $post->ID );
 
 	$post_meta_keys = apply_filters( 'modula_duplicate_gallery_meta_keys_filter', $post_meta_keys );
 

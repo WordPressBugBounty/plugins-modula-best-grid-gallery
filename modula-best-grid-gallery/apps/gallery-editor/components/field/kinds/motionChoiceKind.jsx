@@ -9,8 +9,8 @@ import { __, sprintf } from '@wordpress/i18n';
 import { MotionChoicePicker } from 'editor-shell';
 import { requestEntranceReplay } from 'gallery-shared/preview';
 import { getMotionChoiceLabel } from '../../../data/animationCatalog';
+import { useLockedHoverPresetUpsell } from '../../../context/LiteUpsellContext';
 import { useGallerySettingsFormBundle } from '../../../form/GallerySettingsFormContext';
-import { useModulaSettingsEditorConfig } from '../../../hooks/useModulaSettingsEditorConfig';
 import {
 	entranceToReplay,
 	getMotionChoiceOptions,
@@ -62,8 +62,9 @@ function MotionChoiceMenu({
 	disabled,
 	help,
 }) {
-	const editor = useModulaSettingsEditorConfig();
 	const isEntrance = control.motionKind === 'entrance';
+	// A premium hover preset Pro did not register opens its upsell (paid-code-to-pro 41).
+	const openLockedHoverPreset = useLockedHoverPresetUpsell();
 
 	return (
 		<>
@@ -74,13 +75,17 @@ function MotionChoiceMenu({
 				options={getMotionChoiceOptions(control.motionKind, {
 					value,
 					galleryType,
-					editor,
 				})}
 				onChange={onChange}
 				disabled={disabled}
 				describedBy={describedByHelp(controlId, help)}
 				replay={isEntrance ? entranceReplay(value, galleryType) : null}
 				onPeek={isEntrance ? requestEntranceReplay : undefined}
+				onLockedChoice={
+					control.motionKind === 'hover'
+						? openLockedHoverPreset
+						: undefined
+				}
 			/>
 			<ControlHelp help={help} controlId={controlId} />
 		</>

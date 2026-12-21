@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 if ( ! class_exists( 'Gamajo_Template_Loader' ) ) {
   require MODULA_PATH . 'includes/libraries/class-gamajo-template-loader.php';

@@ -28,23 +28,15 @@ final class Server_Instructions {
 			$lines[] = self::request_line( self::listed_tool( $tools, Requests::RECOVER ) );
 		}
 		if ( self::lists_any( $tools, array( Catalog::class, 'requires_compatible_pro' ) ) ) {
-			$lines[] = 'Some tools need Modula Pro or a plan feature. A locked tool returns an explanation of what is missing instead of running; pass it on to the user rather than working around it.';
+			$lines[] = 'Some tools need Modula Pro or a plan feature. Without it, a tool returns what is missing and how to get it instead of running; pass it on to the user rather than working around it.';
 		}
-		$lines[] = self::agent_line( in_array( Site_Settings::EXTENSION, $tools, true ) );
+		$lines[] = self::agent_line();
 		return implode( "\n", $lines );
 	}
 
-	/**
-	 * What the Modula agent may and may not change (ADR 0045).
-	 *
-	 * @param bool $extensions Whether the extension toggle is listed.
-	 */
-	private static function agent_line( bool $extensions ): string {
-		$scope = 'you work only with Modula galleries, albums, presets, media and Modula settings';
-		if ( $extensions ) {
-			$scope .= ', and you can turn on or off the Modula extensions included in the site\'s license';
-		}
-		return 'When you are connected as the Modula agent, ' . $scope . ': changes to WordPress settings, plugins, users, posts or pages are refused, and a read-only connection lists no tools that make changes.';
+	/** What the Modula agent may and may not change (ADR 0045). */
+	private static function agent_line(): string {
+		return 'When you are connected as the Modula agent, you work only with Modula galleries, albums, presets, media and Modula content settings. Permalink settings, Modula extensions and the Debug Log are changed by a person in wp-admin. Changes to WordPress settings, plugins, users, posts or pages are refused, and a read-only connection lists no tools that make changes.';
 	}
 
 	/**

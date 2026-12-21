@@ -2,7 +2,7 @@ import { useSelector } from 'react-redux';
 import {
 	MODULA_LIGHTBOX_CAPTION_GUTTER,
 	resolveLightboxCaptionPositionAlignment,
-} from '../utils/lightboxSettingsToFancyboxOpts';
+} from '../utils/lightboxSettingsToLightboxOpts';
 import { galleryUsesFancyboxLightbox } from '../utils/resolveGalleryItemLink';
 import { galleryRootSelector } from '../utils/galleryRootSelector';
 import { getForcedPreviewViewport } from '../utils/resolvePreviewViewport';
@@ -14,8 +14,10 @@ import { resolveHoverDimCssVars } from '../utils/resolveHoverDimCssVars';
 import { useWpAttachmentSourceUrl } from '../hooks/useWpAttachmentSourceUrl';
 import {
 	isCaptionBelowImage,
+	resolveBelowImageBackgroundColor,
 	resolveBelowImagePreviewTextColor,
 	resolveBelowImageTextColor,
+	resolveBelowImageTextColorOnFill,
 } from '../utils/captionPlacement';
 import {
 	isSliderCaptionInside,
@@ -33,7 +35,11 @@ import { selectGalleryDynamicStyleInputs } from '../store/selectors/galleryShell
 import { isSettingsEditorPreview } from '../utils/displayContext';
 import { buildFilterBarDynamicCss } from '../utils/buildFilterBarDynamicCss';
 import { buildPaginationDynamicCss } from '../utils/buildPaginationDynamicCss';
-import { buildTileFrameCss } from '../utils/buildTileFrameCss';
+import {
+	buildTileFrameCss,
+	resolveCaptionBelowPaddingPx,
+	wrapsCaptionBelowCard,
+} from '../utils/buildTileFrameCss';
 import { resolveGalleryWidthCss } from '../utils/resolveGalleryWidthCss';
 import { resolveGalleryAlignmentCss } from '../utils/resolveGalleryAlignmentCss';
 import { resolveVideoMaxHeightCss } from '../utils/resolveVideoMaxHeightCss';
@@ -164,6 +170,34 @@ export default function GalleryDynamicStyle() {
 		contentPlacement,
 		type: config.type,
 	});
+	// Polaroid keeps its own chin: no fill there, so its text keeps today's colours too.
+	const belowImageFill =
+		captionBelowImage && wrapsCaptionBelowCard(safeString(config.type))
+			? resolveBelowImageBackgroundColor(groupedCaptions) ||
+				resolveBelowImageBackgroundColor(config)
+			: '';
+	const belowImageDarkInk = { title: '#1e1e1e', caption: '#50575e' };
+	/**
+	 * Text under the image: on a Background fill the white default contrasts
+	 * with the fill; without one, the visitor's dark ink or the preview stage's.
+	 *
+	 * @param {string}            color Title or caption colour setting.
+	 * @param {'title'|'caption'} kind  Which text.
+	 * @return {string} CSS colour.
+	 */
+	const resolveBelowTextColor = (color, kind) => {
+		if (belowImageFill) {
+			return resolveBelowImageTextColorOnFill(
+				color,
+				belowImageFill,
+				belowImageDarkInk[kind]
+			);
+		}
+		if (isSettingsEditorPreviewContext) {
+			return resolveBelowImagePreviewTextColor(color, kind);
+		}
+		return resolveBelowImageTextColor(color, belowImageDarkInk[kind]);
+	};
 	const sliderCaptionOutside =
 		safeString(config.type) === 'slider' &&
 		!!config.sliderImageInfo &&
@@ -238,10 +272,10 @@ export default function GalleryDynamicStyle() {
 			captionColor
 		)};}`;
 		if (captionBelowImage) {
-			const belowCaptionTextColor = isSettingsEditorPreviewContext
-				? resolveBelowImagePreviewTextColor(captionColor, 'caption')
-				: resolveBelowImageTextColor(captionColor, '#50575e');
-			css += `${belowCaptionSel}{color:${belowCaptionTextColor};}`;
+			css += `${belowCaptionSel}{color:${resolveBelowTextColor(
+				captionColor,
+				'caption'
+			)};}`;
 		}
 	}
 	if (titleColor) {
@@ -249,20 +283,20 @@ export default function GalleryDynamicStyle() {
 		css += `${storyTitleSel}{color:${titleColor};}`;
 		css += `${sliderTitleSel}{color:${resolveSliderTitleColor(titleColor)};}`;
 		if (captionBelowImage) {
-			const belowTitleTextColor = isSettingsEditorPreviewContext
-				? resolveBelowImagePreviewTextColor(titleColor, 'title')
-				: resolveBelowImageTextColor(titleColor, '#1e1e1e');
-			css += `${belowTitleSel}{color:${belowTitleTextColor};}`;
+			css += `${belowTitleSel}{color:${resolveBelowTextColor(
+				titleColor,
+				'title'
+			)};}`;
 		}
 	} else if (captionColor) {
 		css += `${overlayTitleSel}{color:${captionColor};}`;
 		css += `${storyTitleSel}{color:${captionColor};}`;
 		css += `${sliderTitleSel}{color:${resolveSliderTitleColor(captionColor)};}`;
 		if (captionBelowImage) {
-			const belowTitleTextColor = isSettingsEditorPreviewContext
-				? resolveBelowImagePreviewTextColor(captionColor, 'title')
-				: resolveBelowImageTextColor(captionColor, '#1e1e1e');
-			css += `${belowTitleSel}{color:${belowTitleTextColor};}`;
+			css += `${belowTitleSel}{color:${resolveBelowTextColor(
+				captionColor,
+				'title'
+			)};}`;
 		}
 	}
 	if (titleWeight && titleWeight !== 'default') {
@@ -275,6 +309,47 @@ export default function GalleryDynamicStyle() {
 	) {
 		css += `${captionSels}{font-weight:${captionWeight};}`;
 	}
+
+	const galleryType = safeString(config.type);
+	const borderSize =
+		galleryType === 'story'
+			? 0
+			: (safeNumber(groupedStyle.borderSize) ??
+				safeNumber(config.borderSize) ??
+				0);
+	const borderRadius =
+		galleryType === 'story'
+			? 0
+			: (safeNumber(groupedStyle.borderRadius) ??
+				safeNumber(config.borderRadius) ??
+				0);
+	const shadowSize =
+		galleryType === 'story'
+			? 0
+			: (safeNumber(groupedStyle.shadowSize) ??
+				safeNumber(config.shadowSize) ??
+				0);
+	const borderColor =
+		safeString(groupedStyle.borderColor) ||
+		safeString(config.borderColor) ||
+		'#000000';
+	const shadowColor =
+		safeString(groupedStyle.shadowColor) ||
+		safeString(config.shadowColor) ||
+		'#000000';
+	const borderRadiusPx = Math.round(Math.max(0, borderRadius));
+	const borderSizePx = Math.round(Math.max(0, borderSize));
+	// Resolved before the caption rules: the under-image caption padding follows the frame's corners.
+	const tileFrame = {
+		galleryType,
+		borderSizePx,
+		borderRadiusPx,
+		shadowSize,
+		borderColor,
+		shadowColor,
+		captionBelowImage,
+		captionBelowBackground: belowImageFill,
+	};
 
 	if (captionBelowImage) {
 		const belowAlign =
@@ -318,8 +393,12 @@ export default function GalleryDynamicStyle() {
 					'center center'
 				: 'center center';
 		css += `${root} .modula-item.modula-caption-below-image.modula-caption-below-image--fixed-tile .modula-item-image-area .modula-item-picture:not(.modula-item-picture--focal-crop) img,${root} .modula-item.modula-caption-below-image.modula-caption-below-image--fixed-tile .modula-item-image-area .modula-item-picture:not(.modula-item-picture--focal-crop) img.pic{width:100%;height:100%;object-fit:${equalCellCaptionFit};object-position:${equalCellCaptionObjectPosition};}`;
-		css += `${root} .modula-item.modula-caption-below-image .modula-item-below-caption{flex:0 0 auto;width:100%;}`;
-		css += `${root} .modula-item.modula-caption-below-image .modula-item-below-caption{margin-top:${belowSpacing}px;padding:${belowPadding}px;text-align:${belowAlign};}`;
+		// Border-box: the padding (at least the corner clearance) stays inside the card's width.
+		css += `${root} .modula-item.modula-caption-below-image .modula-item-below-caption{flex:0 0 auto;width:100%;box-sizing:border-box;}`;
+		css += `${root} .modula-item.modula-caption-below-image .modula-item-below-caption{margin-top:${belowSpacing}px;padding:${resolveCaptionBelowPaddingPx(
+			belowPadding,
+			tileFrame
+		)}px;text-align:${belowAlign};}`;
 		if (safeString(config.type) === 'polaroid') {
 			const polaroidFramePadding = Math.min(
 				28,
@@ -366,44 +445,7 @@ export default function GalleryDynamicStyle() {
 		css += `${root} .modula-uniform-grid.modula-uniform-grid--caption-below .modula-uniform-grid__cell > .modula-item.modula-item--embedded,${root} .modula-fit-grid.modula-fit-grid--caption-below .modula-uniform-grid__cell > .modula-item.modula-item--embedded{height:auto !important;aspect-ratio:var(--modula-uniform-aspect,1/1);min-height:clamp(5.5rem,16vw,11rem);}`;
 	}
 
-	const galleryType = safeString(config.type);
-	const borderSize =
-		galleryType === 'story'
-			? 0
-			: (safeNumber(groupedStyle.borderSize) ??
-				safeNumber(config.borderSize) ??
-				0);
-	const borderRadius =
-		galleryType === 'story'
-			? 0
-			: (safeNumber(groupedStyle.borderRadius) ??
-				safeNumber(config.borderRadius) ??
-				0);
-	const shadowSize =
-		galleryType === 'story'
-			? 0
-			: (safeNumber(groupedStyle.shadowSize) ??
-				safeNumber(config.shadowSize) ??
-				0);
-	const borderColor =
-		safeString(groupedStyle.borderColor) ||
-		safeString(config.borderColor) ||
-		'#000000';
-	const shadowColor =
-		safeString(groupedStyle.shadowColor) ||
-		safeString(config.shadowColor) ||
-		'#000000';
-	const borderRadiusPx = Math.round(Math.max(0, borderRadius));
-	const borderSizePx = Math.round(Math.max(0, borderSize));
-
-	css += buildTileFrameCss(root, {
-		galleryType,
-		borderSizePx,
-		borderRadiusPx,
-		shadowSize,
-		borderColor,
-		shadowColor,
-	});
+	css += buildTileFrameCss(root, tileFrame);
 
 	/*
 	 * Slider card chrome: Style corner radius (and optional border/shadow) on the image.
@@ -577,7 +619,7 @@ export default function GalleryDynamicStyle() {
 			resolveLightboxCaptionPositionAlignment(
 				groupedLightbox.captionPosition
 			);
-		const lightboxRoot = `.modula-fancybox-container.modula-lightbox-${galleryId}`;
+		const lightboxRoot = `.modula-lightbox-instance.modula-lightbox-${galleryId}`;
 		css += `${lightboxRoot}{--modula-lightbox-caption-gutter:${MODULA_LIGHTBOX_CAPTION_GUTTER};--modula-lightbox-caption-align:${alignSelf};--modula-lightbox-caption-text-align:${textAlign};}`;
 	}
 

@@ -1,32 +1,28 @@
 /**
  * Redesign canvas toolbar above the live preview:
  * Select multiple | Bulk edit | Sort · <mode> ⌄ ··· Add split (+ import host).
- * In selection mode: Done selecting | Select all | N selected · Clear | Bulk edit (N) | Sort.
- * Sort opens its popover (GallerySortPopover); Custom grid and Freeform have no Sort.
+ * Select multiple and Bulk edit are Pro's selection mode (the `canvasSelection`
+ * slot, paid-code-to-pro 62); without it they are PRO entries.
+ * Sort opens its popover (GallerySortPopover). Custom grid and Freeform have no Sort.
  */
 import { useEffect, useState } from '@wordpress/element';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { isManualLayoutGalleryType } from 'gallery-shared/layoutRules';
-import {
-	CanvasToolbar,
-	CanvasToolbarActionButton,
-	CanvasToolbarSelectionCount,
-} from 'editor-shell';
+import { CanvasToolbar } from 'editor-shell';
 import { useGallerySettingsFormBundle } from '../../form/GallerySettingsFormContext';
 import { useInvalidateGalleryBootstrap } from '../../hooks/useInvalidateGalleryBootstrap';
 import { ExtensionImportHostProvider } from '../../platform/ExtensionImportHostContext';
-import { useBulkEdit } from '../../context/BulkEditContext';
-import { useGalleryPreviewTileSelection } from '../../context/GalleryPreviewTileSelectionContext';
 import { getModulaSettingsEditorConfig } from '../../config/modulaSettingsEditorConfig';
 import PreviewAddNewSplit from './PreviewAddNewSplit';
 import TakeoverPreviewImportModals from '../import-dialog/TakeoverPreviewImportModals';
 import { useTakeoverPreviewImportFlows } from '../../hooks/useTakeoverPreviewImportFlows';
-import {
-	canvasToolbarBulkEditIcon,
-	canvasToolbarSelectAllIcon,
-	canvasToolbarSelectMultipleIcon,
-} from './canvasToolbarIcons';
+import { CanvasSelectionToolbarActions } from '../canvas-selection/CanvasSelectionSlot';
 import GallerySortPopover from './GallerySortPopover';
+import {
+	getBoundGalleryAddPathAccess,
+	getBoundGallerySummaryFromEditor,
+	resolveBoundGalleryAddPolicy,
+} from '../../utils/boundGalleryChromePolicy';
 
 /**
  * @param {{
@@ -39,14 +35,9 @@ export default function GalleryPreviewCanvasToolbar({
 	galleryType = '',
 }) {
 	const { form } = useGallerySettingsFormBundle();
-	const { openBulkEdit } = useBulkEdit();
-	const tileSelection = useGalleryPreviewTileSelection();
-	const selectedCount = tileSelection?.modeActive
-		? tileSelection.selectedStoreIndices.length
-		: 0;
 	const editor = getModulaSettingsEditorConfig();
 	// On a manual layout the author places every tile; there is no order to sort.
-	const canSort = editor.isPro && !isManualLayoutGalleryType(galleryType);
+	const canSort = !isManualLayoutGalleryType(galleryType);
 	const [mediaLibraryError, setMediaLibraryError] = useState('');
 
 	const invalidateBootstrap = useInvalidateGalleryBootstrap(galleryId);
@@ -63,6 +54,18 @@ export default function GalleryPreviewCanvasToolbar({
 					? event.detail.reactFlow.trim()
 					: '';
 			if (!reactFlow) {
+				return;
+			}
+			// This event skips the Add menu, so it asks the bound gallery's add policy itself.
+			const access = getBoundGalleryAddPathAccess(
+				resolveBoundGalleryAddPolicy(
+					getBoundGallerySummaryFromEditor(
+						getModulaSettingsEditorConfig()
+					)
+				),
+				reactFlow
+			);
+			if (access && access.state !== 'enabled') {
 				return;
 			}
 			openPreviewImport(
@@ -103,97 +106,9 @@ export default function GalleryPreviewCanvasToolbar({
 						onDismissErrorNotice={() => setMediaLibraryError('')}
 						actions={
 							<>
-								{editor.isPro ? (
-									<CanvasToolbarActionButton
-										icon={canvasToolbarSelectMultipleIcon}
-										disabled={!galleryId}
-										aria-pressed={Boolean(
-											tileSelection?.modeActive
-										)}
-										onClick={() => {
-											if (!galleryId) {
-												return;
-											}
-											tileSelection?.toggleMode?.();
-										}}
-									>
-										{tileSelection?.modeActive
-											? __(
-													'Done selecting',
-													'modula-best-grid-gallery'
-												)
-											: __(
-													'Select multiple',
-													'modula-best-grid-gallery'
-												)}
-									</CanvasToolbarActionButton>
-								) : null}
-								{editor.isPro && tileSelection?.modeActive ? (
-									<CanvasToolbarActionButton
-										icon={canvasToolbarSelectAllIcon}
-										disabled={!galleryId}
-										aria-pressed={Boolean(
-											tileSelection?.allSelected
-										)}
-										onClick={() => {
-											if (!galleryId) {
-												return;
-											}
-											tileSelection?.toggleSelectAll?.();
-										}}
-									>
-										{tileSelection?.allSelected
-											? __(
-													'Deselect all',
-													'modula-best-grid-gallery'
-												)
-											: __(
-													'Select all',
-													'modula-best-grid-gallery'
-												)}
-									</CanvasToolbarActionButton>
-								) : null}
-								{editor.isPro && selectedCount > 0 ? (
-									<CanvasToolbarSelectionCount
-										label={sprintf(
-											/* translators: %d: number of selected images */
-											_n(
-												'%d image selected',
-												'%d images selected',
-												selectedCount,
-												'modula-best-grid-gallery'
-											),
-											selectedCount
-										)}
-										onClear={tileSelection.clear}
-									/>
-								) : null}
-								{editor.isPro ? (
-									<CanvasToolbarActionButton
-										icon={canvasToolbarBulkEditIcon}
-										disabled={!galleryId}
-										onClick={() => {
-											if (!galleryId) {
-												return;
-											}
-											openBulkEdit();
-										}}
-									>
-										{selectedCount > 0
-											? sprintf(
-													/* translators: %d: number of selected images */
-													__(
-														'Bulk edit (%d)',
-														'modula-best-grid-gallery'
-													),
-													selectedCount
-												)
-											: __(
-													'Bulk edit',
-													'modula-best-grid-gallery'
-												)}
-									</CanvasToolbarActionButton>
-								) : null}
+								<CanvasSelectionToolbarActions
+									galleryId={galleryId}
+								/>
 								{canSort ? (
 									<GallerySortPopover galleryId={galleryId} />
 								) : null}
@@ -217,7 +132,8 @@ export default function GalleryPreviewCanvasToolbar({
 							/>
 						}
 					>
-						{editor.takeover && editor.isPro && galleryId ? (
+						{/* Folder and ZIP import are free; each extension modal checks its own access. */}
+						{editor.takeover && galleryId ? (
 							<TakeoverPreviewImportModals
 								galleryId={galleryId}
 								editor={editor}

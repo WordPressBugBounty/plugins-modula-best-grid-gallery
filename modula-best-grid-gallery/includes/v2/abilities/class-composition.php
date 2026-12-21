@@ -202,7 +202,7 @@ final class Composition {
 		$items     = Meta_Sync::identify_freeform_catalog( $id, $items );
 		$persisted = Meta_Sync::persist_prepared_gallery_items( $id, $items );
 		Revision::clear_cache();
-		return ! is_wp_error( $persisted ) && Meta_Sync::get_images_v2( $id ) === $items;
+		return ! is_wp_error( $persisted ) && Stored_Json::matches( $items, Meta_Sync::get_images_v2( $id ) );
 	}
 
 	/** Validate changed cells against the complete final mixed catalog. */

@@ -4,19 +4,15 @@
  * @package
  */
 
-import { normalizeDeeplinkPrefix } from '../lightbox/modulaDeeplinkFromHash';
-
 /**
- * @param {Object}        options
- * @param {string|number} options.itemId
- * @param {string|number} options.galleryId
- * @param {string}        [options.imageUrl]
- * @param {string}        [options.pageUrl]
- * @param {string}        [options.emailSubject]
- * @param {string}        [options.emailMessage]
- * @param {boolean}       [options.deeplinkEnabled]
- * @param {string}        [options.deeplinkPrefix]
- * @param {number}        [options.deeplinkIndex]   0-based index among shareable gallery images
+ * @param {Object}                 options
+ * @param {string|number}          options.itemId
+ * @param {string|number}          options.galleryId
+ * @param {string}                 [options.imageUrl]
+ * @param {string}                 [options.pageUrl]
+ * @param {string}                 [options.emailSubject]
+ * @param {string}                 [options.emailMessage]
+ * @param {Object<string, string>} [options.shareParams] Extra query parameters a gallery module gave the item (`prepareItem`).
  * @return {string}
  */
 export function buildModulaSharePageUrl(options = {}) {
@@ -38,21 +34,12 @@ export function buildModulaSharePageUrl(options = {}) {
 		if (options.itemId !== undefined && options.itemId !== null) {
 			params.set('modula_image_id', String(options.itemId));
 		}
-		if (
-			options.deeplinkEnabled &&
-			options.galleryId !== undefined &&
-			options.galleryId !== null &&
-			typeof options.deeplinkIndex === 'number' &&
-			options.deeplinkIndex >= 0
-		) {
-			const prefix =
-				normalizeDeeplinkPrefix(options.deeplinkPrefix) ||
-				'modulagallery';
-			const galleryId = String(options.galleryId).replace(/^jtg-?/, '');
-			params.set(
-				'modula_deeplink',
-				`#${prefix}-${galleryId}-${options.deeplinkIndex + 1}`
-			);
+		if (options.shareParams && typeof options.shareParams === 'object') {
+			Object.entries(options.shareParams).forEach(([name, value]) => {
+				if (typeof value === 'string') {
+					params.set(name, value);
+				}
+			});
 		}
 		if (
 			typeof window !== 'undefined' &&

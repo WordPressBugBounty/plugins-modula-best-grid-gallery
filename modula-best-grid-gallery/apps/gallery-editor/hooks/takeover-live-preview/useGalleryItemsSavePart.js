@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
+	useEditorSaveHeaders,
 	useEditorSavePart,
 	useEditorSavedStateSync,
 	useTakeoverSaveStatus,
@@ -38,6 +39,8 @@ import {
 	buildItemRestoreChange,
 	readItemsRecoverySnapshot,
 } from '../../utils/galleryItemsRecovery';
+import { getBoundGallerySummaryFromEditor } from '../../utils/boundGalleryChromePolicy';
+import { useModulaSettingsEditorConfig } from '../useModulaSettingsEditorConfig';
 
 /**
  * @param {{
@@ -54,6 +57,10 @@ import {
 export function useGalleryItemsSavePart({ galleryId, store, commitItemsStep }) {
 	const { runPersistTask } = useTakeoverSaveStatus();
 	const syncSavedState = useEditorSavedStateSync();
+	const saveHeaders = useEditorSaveHeaders();
+	const isBound =
+		getBoundGallerySummaryFromEditor(useModulaSettingsEditorConfig()) !==
+		null;
 	const baselineRef = useRef(null);
 	const snapshotCacheRef = useRef({
 		rows: null,
@@ -93,25 +100,36 @@ export function useGalleryItemsSavePart({ galleryId, store, commitItemsStep }) {
 
 	/**
 	 * Store what is unsaved now; an edit made during the request stays
-	 * unsaved. Each write reports the saved-state marker it returned, so the
-	 * recovery copy is based on what it stored.
+	 * unsaved. Each write sends the saved-state marker it is based on (the
+	 * server refuses it when the gallery changed elsewhere) and reports the
+	 * one it returned, so the next write and the recovery copy are based on
+	 * what it stored.
 	 */
-	const saveUnsavedItems = useCallback(
-		() =>
-			saveGalleryItemsChanges({
+	const saveUnsavedItems = useCallback(async () => {
+		try {
+			await saveGalleryItemsChanges({
 				snapshot: readSnapshot(),
 				baseline: baselineRef.current,
-				writeItems: async (items) =>
+				writeItems: async (items, knownItemIds) =>
 					syncSavedState(
-						await saveMergedGalleryItems(galleryId, items)
+						await saveMergedGalleryItems(galleryId, items, {
+							headers: saveHeaders(),
+							// Only a bound gallery hides files a save leaves out.
+							...(isBound ? { knownItemIds } : {}),
+						})
 					),
 				writeSortingMode: async (mode) =>
 					syncSavedState(
-						await gallerySetSortingMode(galleryId, mode)
+						await gallerySetSortingMode(galleryId, mode, {
+							headers: saveHeaders(),
+						})
 					),
-			}),
-		[galleryId, readSnapshot, syncSavedState]
-	);
+			});
+		} finally {
+			// A row shown again during the request stays known after the save forgot it.
+			baselineRef.current.noteShown(readSnapshot());
+		}
+	}, [galleryId, isBound, readSnapshot, saveHeaders, syncSavedState]);
 
 	// Through the queue: the top bar's save state follows the write.
 	const save = useCallback(
@@ -120,16 +138,24 @@ export function useGalleryItemsSavePart({ galleryId, store, commitItemsStep }) {
 		[runPersistTask, saveUnsavedItems]
 	);
 
-	/** The recovery copy keeps the catalog as shown, so rows never stored come back too. */
+	/**
+	 * The recovery copy keeps the catalog as shown, so rows never stored come
+	 * back too, and the item ids this editor knew.
+	 */
 	const getRecoverySnapshot = useCallback(
 		() => ({
 			catalog: asGalleryItemList(store.getState().items.items),
 			sortingMode: readPreviewSortingMode(store),
+			knownItemIds: baselineRef.current.knownItemIds(),
 		}),
 		[store]
 	);
 
-	/** Restore: the copied catalog as one history step, then its sort mode. */
+	/**
+	 * Restore: the copied catalog as one history step, then its sort mode.
+	 * The ids the copying editor knew replace this one's, so a file that
+	 * reached a bound gallery's folder since then is not hidden by the save.
+	 */
 	const restoreRecoverySnapshot = useCallback(
 		(snapshot) => {
 			const restored = readItemsRecoverySnapshot(snapshot);
@@ -137,6 +163,7 @@ export function useGalleryItemsSavePart({ galleryId, store, commitItemsStep }) {
 				return;
 			}
 			const before = asGalleryItemList(store.getState().items.items);
+			baselineRef.current.replaceKnown(restored.knownItemIds);
 			commitPreviewCatalog(store, restored.catalog);
 			setPreviewSortingMode(store, restored.sortingMode);
 			commitItemsStep({
@@ -191,9 +218,10 @@ export function useGalleryItemsSavePart({ galleryId, store, commitItemsStep }) {
 			}
 			rows = nextRows;
 			sortingMode = nextSortingMode;
+			baselineRef.current.noteShown(readSnapshot());
 			notifyChange();
 		});
-	}, [store, notifyChange]);
+	}, [store, readSnapshot, notifyChange]);
 
 	return { hasUnsavedChanges, adoptStoredItems, commitDerivedItems };
 }

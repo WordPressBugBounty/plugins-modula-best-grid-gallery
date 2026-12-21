@@ -1,16 +1,44 @@
 import { __ } from '@wordpress/i18n';
 import { isListingApplyPresetEligible } from './listingApplyPreset';
+import { isFileableGalleryRow } from './listingGalleryFiling';
 
-/** @typedef {'edit'|'try-new-editor'|'convert-new-editor'|'restore-classic-editor'|'view'|'copy-shortcode'|'duplicate'|'apply-preset'|'trash'|'restore'|'delete-permanently'} ListingRowActionId */
+/** @typedef {'edit'|'quick-edit'|'try-new-editor'|'convert-new-editor'|'restore-classic-editor'|'view'|'copy-shortcode'|'duplicate'|'move-to-folder'|'bulk-editor'|'apply-preset'|'save-as-preset'|'trash'|'restore'|'delete-permanently'} ListingRowActionId */
+
+/**
+ * @typedef {Object} ListingRowActionOptions What the page offers, beyond the row itself.
+ * @property {boolean}  [canUseStandalone]       View on site without the PRO pill.
+ * @property {boolean}  [canUseApplyPreset]      Pro Defaults is active.
+ * @property {boolean}  [albumTakeoverAvailable] Albums open in the new editor.
+ * @property {boolean}  [canMoveToFolder]        Galleries can be filed (the folders sidebar shows, the user manages folders).
+ * @property {string[]} [hiddenShortcuts]        The row's hover shortcuts its line has no room for (listingHoverActions.js).
+ */
+
+/**
+ * Whether the row's line hides this shortcut. Quick Edit, Bulk Editor and
+ * Save as preset are shortcuts only: the menu offers them just while the
+ * line has no room for them, and the hover actions already decided the row
+ * has them.
+ *
+ * @param {ListingRowActionOptions} options
+ * @param {ListingRowActionId}      id
+ * @return {boolean} Whether the shortcut is hidden from the row's line.
+ */
+function isHiddenShortcut(options, id) {
+	return (
+		Array.isArray(options.hiddenShortcuts) &&
+		options.hiddenShortcuts.includes(id)
+	);
+}
 
 /**
  * @typedef {Object} ListingRowActionDef
- * @property {ListingRowActionId}                                                                                     id
- * @property {(item: Object) => string}                                                                               getLabel
- * @property {(item: Object) => string}                                                                               [getDescription]
- * @property {(item: Object, options?: { canUseApplyPreset?: boolean, albumTakeoverAvailable?: boolean }) => boolean} isEligible
- * @property {boolean}                                                                                                [isDestructive]
- * @property {boolean}                                                                                                [showProBadge]
+ * @property {ListingRowActionId}                                           id                The action's one name.
+ * @property {(item: Object) => string}                                     getLabel          The menu item's label.
+ * @property {(item: Object) => string}                                     [getDescription]  A muted line under the label.
+ * @property {(item: Object, options?: ListingRowActionOptions) => boolean} isEligible        Whether the row's menu offers it.
+ * @property {boolean}                                                      [isDestructive]   Drawn in the danger colour.
+ * @property {boolean}                                                      [showProBadge]    Shows the PRO pill.
+ * @property {boolean}                                                      [opensFolderMenu] Choosing it turns the menu into the folder menu.
  */
 
 /** @type {Record<ListingRowActionId, ListingRowActionDef>} */
@@ -29,6 +57,12 @@ export const LISTING_ROW_ACTION_DEFS = {
 					)
 				: __('Photos, layout, everything', 'modula-best-grid-gallery'),
 		isEligible: (item) => Boolean(item.editUrl) && item.status !== 'trash',
+	},
+	'quick-edit': {
+		id: 'quick-edit',
+		getLabel: () => __('Quick Edit', 'modula-best-grid-gallery'),
+		isEligible: (item, options = {}) =>
+			isHiddenShortcut(options, 'quick-edit'),
 	},
 	'try-new-editor': {
 		id: 'try-new-editor',
@@ -118,6 +152,19 @@ export const LISTING_ROW_ACTION_DEFS = {
 			Boolean(item.editUrl) &&
 			item.status !== 'trash',
 	},
+	'move-to-folder': {
+		id: 'move-to-folder',
+		getLabel: () => __('Move to folder', 'modula-best-grid-gallery'),
+		isEligible: (item, options = {}) =>
+			options.canMoveToFolder === true && isFileableGalleryRow(item),
+		opensFolderMenu: true,
+	},
+	'bulk-editor': {
+		id: 'bulk-editor',
+		getLabel: () => __('Bulk Editor', 'modula-best-grid-gallery'),
+		isEligible: (item, options = {}) =>
+			isHiddenShortcut(options, 'bulk-editor'),
+	},
 	'apply-preset': {
 		id: 'apply-preset',
 		getLabel: () => __('Apply preset', 'modula-best-grid-gallery'),
@@ -133,6 +180,14 @@ export const LISTING_ROW_ACTION_DEFS = {
 					),
 		isEligible: (item, options = {}) =>
 			isListingApplyPresetEligible(item, options),
+	},
+	'save-as-preset': {
+		id: 'save-as-preset',
+		getLabel: () => __('Save as preset', 'modula-best-grid-gallery'),
+		isEligible: (item, options = {}) =>
+			isHiddenShortcut(options, 'save-as-preset'),
+		// Lite's upsell, as on the row's line.
+		showProBadge: true,
 	},
 	trash: {
 		id: 'trash',
@@ -159,13 +214,14 @@ export const LISTING_ROW_ACTION_DEFS = {
 const LIVE_ROW_MENU_GROUPS = [
 	[
 		'edit',
+		'quick-edit',
 		'try-new-editor',
 		'convert-new-editor',
 		'restore-classic-editor',
 		'view',
 	],
-	['copy-shortcode', 'duplicate'],
-	['apply-preset'],
+	['copy-shortcode', 'duplicate', 'move-to-folder'],
+	['bulk-editor', 'apply-preset', 'save-as-preset'],
 	['trash'],
 ];
 
@@ -173,9 +229,9 @@ const LIVE_ROW_MENU_GROUPS = [
 const TRASH_ROW_MENU_GROUPS = [['restore', 'delete-permanently']];
 
 /**
- * @param {ListingRowActionId[][]}                                                                        groups
- * @param {Object}                                                                                        item
- * @param {{ canUseStandalone?: boolean, canUseApplyPreset?: boolean, albumTakeoverAvailable?: boolean }} [options]
+ * @param {ListingRowActionId[][]}  groups
+ * @param {Object}                  item
+ * @param {ListingRowActionOptions} [options]
  * @return {ListingRowActionDef[][]}
  */
 function filterMenuGroups(groups, item, options = {}) {
@@ -206,8 +262,8 @@ function decorateListingRowAction(action, options) {
 /**
  * Menu groups for a listing row (dividers between groups).
  *
- * @param {Object}                                                                                        item
- * @param {{ canUseStandalone?: boolean, canUseApplyPreset?: boolean, albumTakeoverAvailable?: boolean }} [options]
+ * @param {Object}                  item
+ * @param {ListingRowActionOptions} [options]
  * @return {ListingRowActionDef[][]}
  */
 export function getListingRowMenuGroups(item, options = {}) {

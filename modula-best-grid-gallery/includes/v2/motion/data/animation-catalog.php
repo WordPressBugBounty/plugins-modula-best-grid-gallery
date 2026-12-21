@@ -154,19 +154,19 @@ $modula_entrance_preset = static function ( string $id, string $label, string $d
 /*
  * A hover preset. `$look` holds cardTreatment, dimOverlay, the three
  * *Enter ids and one `visibility` for the three layers; `graphicElement` when
- * the preset draws one (shown on hover). `$inline_social`:
- * the social icons are the preset's look, so they show inline even when the
- * gallery folds them into the share button on desktop.
+ * the preset draws one (shown on hover). Lite's presets are free and fold
+ * their social icons with the gallery; a row Pro registers may set `pro` and
+ * `inlineSocial` (Animation_Catalog::presets()).
  */
-$modula_hover_preset = static function ( string $id, string $label, string $description, bool $pro, array $look, array $timing, array $slots, string $hover_color, int $hover_opacity, bool $inline_social = false ): array {
+$modula_hover_preset = static function ( string $id, string $label, string $description, array $look, array $timing, array $slots, string $hover_color, int $hover_opacity ): array {
 	return array(
 		'id'           => $id,
 		'kind'         => 'hover',
 		'label'        => $label,
 		'description'  => $description,
 		'galleryTypes' => Animation_Catalog::ALL_TYPES,
-		'pro'          => $pro,
-		'inlineSocial' => $inline_social,
+		'pro'          => false,
+		'inlineSocial' => false,
 		'composition'  => array(
 			'builder' => array_merge(
 				array(
@@ -193,6 +193,20 @@ $modula_hover_preset = static function ( string $id, string $label, string $desc
 };
 
 /*
+ * A premium hover preset's name, which Modula Pro registers (`premium`): no
+ * look, timing or slots. Only Animation_Catalog reads it; presets() returns
+ * Pro's row in its place, or nothing.
+ */
+$modula_premium_hover_name = static function ( string $id, string $label ): array {
+	return array(
+		'id'      => $id,
+		'kind'    => 'hover',
+		'label'   => $label,
+		'premium' => true,
+	);
+};
+
+/*
  * A simple hover move: Modula's default hover (title, caption and social fade
  * in on hover; Adapter::default_hover_builder()) with one card treatment.
  * So Zoom is what the Zoom on hover switch has always played. The text sits at
@@ -204,7 +218,6 @@ $modula_simple_hover_preset = static function ( string $id, string $label, strin
 		$id,
 		$label,
 		$description,
-		false,
 		array(
 			'cardTreatment' => $card_treatment,
 			'dimOverlay'    => false,
@@ -598,7 +611,6 @@ return array(
 			'none',
 			'None',
 			'Pure photos only: no hover motion, overlay, or on-image title, caption, or social icons.',
-			false,
 			array(
 				'cardTreatment' => 'none',
 				'dimOverlay'    => false,
@@ -616,7 +628,6 @@ return array(
 			'none-with-captions',
 			'None - with captions',
 			'No hover effects, but title, caption, and social stay visible on the image.',
-			false,
 			array(
 				'cardTreatment' => 'none',
 				'dimOverlay'    => false,
@@ -634,7 +645,6 @@ return array(
 			'balanced-reveal',
 			'Balanced reveal',
 			'General-purpose hover: soft zoom, readable overlay, all content revealed without drama.',
-			false,
 			array(
 				'cardTreatment' => 'zoom',
 				'dimOverlay'    => true,
@@ -652,7 +662,6 @@ return array(
 			'portfolio-lift',
 			'Portfolio lift',
 			'A polished portfolio card with a small lift and upward content entrance.',
-			false,
 			array(
 				'cardTreatment' => 'lift',
 				'dimOverlay'    => true,
@@ -670,7 +679,6 @@ return array(
 			'center-hero',
 			'Center hero',
 			'Hero-style hover with centered copy, stronger title emphasis, and balanced timing.',
-			false,
 			array(
 				'cardTreatment' => 'zoom',
 				'dimOverlay'    => true,
@@ -684,194 +692,23 @@ return array(
 			'rgba(31,41,55,.52)',
 			52
 		),
-		$modula_hover_preset(
-			'caption-spotlight',
-			'Caption spotlight',
-			'For storytelling galleries where the caption is the main content layer.',
-			true,
-			array(
-				'cardTreatment' => 'none',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'blur-in',
-				'captionEnter'  => 'slide-up',
-				'socialEnter'   => 'fade',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 340, 40, 70 ),
-			$modula_preset_slots( 50, 56, 50, 70, 50, 86 ),
-			'rgba(17,24,39,.64)',
-			64
-		),
-		$modula_hover_preset(
-			'cinematic-dark',
-			'Cinematic dark',
-			'Darker, slower, dramatic reveal for large photography tiles.',
-			true,
-			array(
-				'cardTreatment' => 'lift',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'blur-in',
-				'captionEnter'  => 'slide-up',
-				'socialEnter'   => 'slide-up',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 420, 50, 80 ),
-			$modula_preset_slots( 50, 60, 50, 74, 50, 88 ),
-			'rgba(2,6,23,.72)',
-			72
-		),
-		$modula_hover_preset(
-			'editorial-corner-left',
-			'Editorial corner left',
-			'Magazine-like top-left stack: copy reveals together on hover.',
-			true,
-			array(
-				'cardTreatment' => 'none',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'slide-right',
-				'captionEnter'  => 'slide-right',
-				'socialEnter'   => 'fade',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 280, 10, 35 ),
-			$modula_preset_slots( 12, 16, 12, 30, 12, 46 ),
-			'rgba(16,24,39,.3)',
-			30
-		),
-		$modula_hover_preset(
-			'editorial-corner-right',
-			'Editorial corner right',
-			'Clean top-right editorial layout: stacked copy reveals on hover.',
-			true,
-			array(
-				'cardTreatment' => 'none',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'slide-left',
-				'captionEnter'  => 'slide-left',
-				'socialEnter'   => 'fade',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 280, 10, 35 ),
-			$modula_preset_slots( 88, 16, 88, 30, 88, 46 ),
-			'rgba(15,23,42,.34)',
-			34
-		),
-		$modula_hover_preset(
-			'monochrome-frame',
-			'Monochrome',
-			'Grayscale editorial hover with compact stacked content.',
-			true,
-			array(
-				'cardTreatment' => 'grayscale',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'slide-up',
-				'captionEnter'  => 'slide-up',
-				'socialEnter'   => 'fade',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 300, 15, 45 ),
-			$modula_preset_slots( 50, 24, 50, 42, 50, 62 ),
-			'rgba(15,17,21,.36)',
-			36
-		),
-		$modula_hover_preset(
-			'social-strip-bottom',
-			'Social strip bottom',
-			'Keeps social actions predictable at the bottom while text enters above.',
-			true,
-			array(
-				'cardTreatment' => 'none',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'slide-down',
-				'captionEnter'  => 'slide-right',
-				'socialEnter'   => 'slide-up',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 300, 25, 55 ),
-			$modula_preset_slots( 50, 20, 50, 36, 50, 88 ),
-			'rgba(11,18,32,.56)',
-			56,
-			true
-		),
-		$modula_hover_preset(
-			'product-card-clean',
-			'Product card clean',
-			'A restrained product/gallery hover: no tile motion, low overlay, bottom-stacked content.',
-			true,
-			array(
-				'cardTreatment' => 'none',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'fade',
-				'captionEnter'  => 'slide-up',
-				'socialEnter'   => 'fade',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 240, 0, 25 ),
-			$modula_preset_slots( 50, 70, 50, 82, 50, 92 ),
-			'rgba(0,0,0,.24)',
-			24
-		),
-		$modula_hover_preset(
-			'soft-zoom-stack',
-			'Soft zoom stack',
-			'Friendly modern preset with soft zoom and bottom stacked metadata.',
-			true,
-			array(
-				'cardTreatment' => 'zoom',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'blur-in',
-				'captionEnter'  => 'slide-up',
-				'socialEnter'   => 'slide-up',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 350, 35, 65 ),
-			$modula_preset_slots( 50, 60, 50, 72, 50, 84 ),
-			'rgba(15,23,42,.6)',
-			60
-		),
-		$modula_hover_preset(
-			'accessible-no-motion',
-			'Accessible no motion',
-			'No animation preset: content appears on hover without movement or scaling.',
-			true,
-			array(
-				'cardTreatment' => 'none',
-				'dimOverlay'    => true,
-				'titleEnter'    => 'none',
-				'captionEnter'  => 'none',
-				'socialEnter'   => 'none',
-				'visibility'    => 'on-hover',
-			),
-			$modula_preset_timing( 180, 0, 0 ),
-			$modula_preset_slots( 50, 64, 50, 76, 50, 88 ),
-			'rgba(0,0,0,.42)',
-			42
-		),
 		/*
-		 * The classic Terry effect in the builder's format (Adapter::TERRY_HOVER_PRESET):
-		 * its frame, timing (350ms, the social icons 25ms apart) and colour. The
-		 * title and caption sit on the frame's bottom band at the left, the
-		 * social icons at the top of its right band.
+		 * The premium presets are Modula Pro's rows (ticket 38, ADR 0062): Pro
+		 * registers each as metadata of its `motion.hover` value
+		 * (settings-v2-contribution-keys.php presents these ids). Lite keeps
+		 * their names, in place, for the upsell; Animation_Catalog::presets()
+		 * puts a registered row where its name stands and leaves out the rest.
 		 */
-		$modula_hover_preset(
-			'corner-frame',
-			'Corner frame',
-			'A solid frame slides over the image edges from two opposite corners, with the title and caption on its bottom band.',
-			true,
-			array(
-				'cardTreatment'  => 'none',
-				'graphicElement' => 'corner-frame',
-				'dimOverlay'     => true,
-				'titleEnter'     => 'fade',
-				'captionEnter'   => 'fade',
-				'socialEnter'    => 'slide-left',
-				'visibility'     => 'on-hover',
-			),
-			$modula_preset_timing( 350, 0, 25 ),
-			$modula_preset_slots( 6, 86, 6, 94, 94, 14 ),
-			'rgba(16,16,16,.4)',
-			40
-		),
+		$modula_premium_hover_name( 'caption-spotlight', 'Caption spotlight' ),
+		$modula_premium_hover_name( 'cinematic-dark', 'Cinematic dark' ),
+		$modula_premium_hover_name( 'editorial-corner-left', 'Editorial corner left' ),
+		$modula_premium_hover_name( 'editorial-corner-right', 'Editorial corner right' ),
+		$modula_premium_hover_name( 'monochrome-frame', 'Monochrome' ),
+		$modula_premium_hover_name( 'social-strip-bottom', 'Social strip bottom' ),
+		$modula_premium_hover_name( 'product-card-clean', 'Product card clean' ),
+		$modula_premium_hover_name( 'soft-zoom-stack', 'Soft zoom stack' ),
+		$modula_premium_hover_name( 'accessible-no-motion', 'Accessible no motion' ),
+		$modula_premium_hover_name( 'corner-frame', 'Corner frame' ),
 		$modula_simple_hover_preset( 'captions', 'Captions only', 'Title, caption and social fade in on hover; the image stays still.', 'none' ),
 		$modula_simple_hover_preset( 'zoom', 'Zoom', 'The image zooms in slightly on hover.', 'zoom' ),
 		$modula_simple_hover_preset( 'lift', 'Lift', 'The image lifts off the page with a soft shadow.', 'lift' ),

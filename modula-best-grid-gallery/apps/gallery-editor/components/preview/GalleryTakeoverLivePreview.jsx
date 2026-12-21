@@ -2,21 +2,24 @@
  * Live gallery preview: items from React Query bootstrap; settings from TanStack Form (reactive).
  */
 import {
-	CanvasFiltersPreviewBar,
-	EAGER_LAYOUTS,
 	FILTERS_PREVIEW_BAR_CLASS,
 	Gallery,
 	GalleryPreviewAdminActionsContext,
 	GalleryPreviewEagerLayoutsContext,
-	GalleryPreviewFilterBarContext,
 	GalleryPreviewHoverTileContext,
 	asGalleryItemList,
 	buildFilteringFromSettings,
+	galleryModules,
 	isEmbeddedGalleryItemRow,
+	moduleFilterBar,
 	resolveGalleryHoverBuilder,
 } from 'gallery-shared/preview';
-import FreeformEditorLayout from './FreeformEditorLayout';
-import { WatermarkPreviewProvider } from './WatermarkPreviewProvider';
+import { buildEditorLayouts } from './editorLayouts';
+import { registeredHoverPresets } from '../../data/animationCatalog';
+import { useEditorSlot } from '../../hooks/useEditorSlot';
+import { useEditorPreviewModulesReady } from '../../platform/editorGalleryModules';
+import { CanvasOverlaySlot } from './CanvasOverlaySlot';
+import { UnavailableItemChromeProvider } from './UnavailableItemChrome';
 import {
 	useEffect,
 	useMemo,
@@ -36,7 +39,7 @@ import { useWatermarkPreviewSelection } from '../../context/WatermarkPreviewSele
 import { useGalleryPreviewTileSelection } from '../../context/GalleryPreviewTileSelectionContext';
 import GalleryTakeoverPreviewEmptyState from './GalleryTakeoverPreviewEmptyState';
 import MoveToCaptionNotice from './move-to-caption/MoveToCaptionNotice';
-import GallerySelectionGrid from './selection-grid/GallerySelectionGrid';
+import { CanvasSelectionView } from '../canvas-selection/CanvasSelectionSlot';
 import { galleryHasPreviewContent } from './galleryPreviewContent';
 import { useGalleryTakeoverLivePreviewController } from '../../hooks/useGalleryTakeoverLivePreviewController';
 import { PreviewItemsPartProvider } from '../../context/PreviewItemsPartContext';
@@ -70,8 +73,6 @@ const KEEPS_ITEM_SELECTION = [
 	'textarea',
 	'label',
 ].join(', ');
-
-const EDITOR_LAYOUTS = { ...EAGER_LAYOUTS, freeform: FreeformEditorLayout };
 
 /**
  * The preview store's catalog (the editor's working items), re-read on change.
@@ -113,6 +114,11 @@ export default function GalleryTakeoverLivePreview({
 	const { data: bootstrap, error } = bootstrapQuery;
 	const phase = editorDocumentQueryPhase(bootstrapQuery);
 	const { form } = useGallerySettingsFormBundle();
+	// The preview's `Gallery` reads its modules once, when it mounts.
+	const modulesReady = useEditorPreviewModulesReady(
+		galleryId,
+		bootstrap?.modules
+	);
 
 	if (!galleryId) {
 		return (
@@ -129,7 +135,7 @@ export default function GalleryTakeoverLivePreview({
 		);
 	}
 
-	if (phase === 'loading') {
+	if (phase === 'loading' || (phase !== 'error' && !modulesReady)) {
 		return (
 			<div
 				className="modula-gallery-takeover__preview-loading"
@@ -213,6 +219,7 @@ function GalleryTakeoverLivePreviewMounted({
 }) {
 	const previewBodyRef = useRef(/** @type {HTMLDivElement|null} */ (null));
 	const [artboardInnerWidth, setArtboardInnerWidth] = useState(0);
+	const editorLayouts = buildEditorLayouts(useEditorSlot('canvasLayout'));
 
 	useEffect(() => {
 		const el = previewBodyRef.current;
@@ -286,11 +293,14 @@ function GalleryTakeoverLivePreviewMounted({
 	const hoverTile = useMemo(
 		() =>
 			buildPreviewHoverTile({
-				builder: resolveGalleryHoverBuilder({
-					hover: hoverSettings,
-					motion: motionSettings,
-					general: { type: galleryTypeSetting },
-				}),
+				builder: resolveGalleryHoverBuilder(
+					{
+						hover: hoverSettings,
+						motion: motionSettings,
+						general: { type: galleryTypeSetting },
+					},
+					registeredHoverPresets
+				),
 				hover: hoverSettings,
 				captionBelowImage: editorCaptionsAreBelowImage(
 					captionSettings,
@@ -327,10 +337,13 @@ function GalleryTakeoverLivePreviewMounted({
 	const isHoverBuilderPreview =
 		hoverEffectBuilderActive || activeCategory === 'hover';
 	const isLightboxPreview = lightboxPreviewActive;
-	// Without filter names there is no bar to preview: the Filters tab keeps
-	// the gallery on the artboard, as the canvas does.
+	// The bar is Pro's filters module (paid-code-to-pro 36 Q5); the modules are
+	// loaded before the preview draws. Without filter names or a bar there is
+	// nothing to preview: the Filters tab keeps the gallery on the artboard.
+	const FilterBar = moduleFilterBar(galleryModules(galleryId));
 	const isFiltersPreview =
 		filtersPreviewActive &&
+		FilterBar !== null &&
 		buildFilteringFromSettings(groupedSettings).availableFilters.length > 0;
 	const isPaginationPreview = paginationPreviewActive;
 	const lightboxClickMode = normalizeLightboxClickMode(
@@ -378,7 +391,7 @@ function GalleryTakeoverLivePreviewMounted({
 					}`}
 				>
 					{isSelectingTiles && hasPreviewContent ? (
-						<GallerySelectionGrid />
+						<CanvasSelectionView />
 					) : isHoverBuilderPreview ? (
 						<>
 							<HoverBuilderBelowImageNotice
@@ -404,12 +417,14 @@ function GalleryTakeoverLivePreviewMounted({
 							groupedSettings={groupedSettings}
 							galleryId={galleryId}
 							previewViewport={previewViewport}
+							galleryTitle={postTitle}
 						/>
 					) : isFiltersPreview ? (
 						<FiltersPreviewPanel
 							galleryId={galleryId}
 							groupedSettings={groupedSettings}
 							previewViewport={previewViewport}
+							FilterBar={FilterBar}
 						/>
 					) : isPaginationPreview && PaginationPreviewPanel ? (
 						<PaginationPreviewPanel
@@ -463,7 +478,7 @@ function GalleryTakeoverLivePreviewMounted({
 								>
 									<Provider store={store}>
 										<GalleryPreviewEagerLayoutsContext.Provider
-											value={EDITOR_LAYOUTS}
+											value={editorLayouts}
 										>
 											<div
 												id={`modula-${galleryId}`}
@@ -473,19 +488,15 @@ function GalleryTakeoverLivePreviewMounted({
 												<GalleryPreviewHoverTileContext.Provider
 													value={hoverTile}
 												>
-													<GalleryPreviewFilterBarContext.Provider
-														value={
-															CanvasFiltersPreviewBar
+													<CanvasOverlaySlot
+														settings={
+															groupedSettings
 														}
 													>
-														<WatermarkPreviewProvider
-															watermarkSettings={
-																groupedSettings?.watermark
-															}
-														>
+														<UnavailableItemChromeProvider>
 															<Gallery />
-														</WatermarkPreviewProvider>
-													</GalleryPreviewFilterBarContext.Provider>
+														</UnavailableItemChromeProvider>
+													</CanvasOverlaySlot>
 												</GalleryPreviewHoverTileContext.Provider>
 											</div>
 										</GalleryPreviewEagerLayoutsContext.Provider>

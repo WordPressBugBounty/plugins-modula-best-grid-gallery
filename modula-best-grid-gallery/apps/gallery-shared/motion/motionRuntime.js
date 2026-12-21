@@ -157,18 +157,24 @@ export function getMotionSpeedScale(speed) {
  * hover choice, or a value the catalog has no preset for), else the builder
  * of the preset the choice resolves to, every timing (`…Ms`) scaled by the
  * Motion speed. Darken on hover (`dimOverlay`) and the `sourcePresetId`
- * stamp stay the stored builder's.
+ * stamp stay the stored builder's. A premium choice Pro did not register
+ * plays `auto`, as the visitor payload sends it.
  *
- * @param {Object|null|undefined} settings Grouped settings.
+ * @param {Object|null|undefined}  settings       Grouped settings.
+ * @param {RegisteredHoverPresets} [hoverPresets] Hover presets Pro registered.
  * @return {Object|undefined} `hover.builder` as it plays; the stored value when it is not an object.
  */
-export function resolveGalleryHoverBuilder(settings) {
+export function resolveGalleryHoverBuilder(settings, hoverPresets = {}) {
 	const stored = settings?.hover?.builder;
-	const presetId = resolvePlayedHoverPreset(settings);
+	const presetId = resolvePlayedHoverPreset(settings, hoverPresets);
 	if (!presetId) {
 		return stored;
 	}
-	const played = getPlayedHoverBuilder(presetId, settings?.motion?.speed);
+	const played = getPlayedHoverBuilder(
+		presetId,
+		settings?.motion?.speed,
+		hoverPresets
+	);
 	for (const key of motionRuntime.storedBuilderKeys) {
 		if (key in stored) {
 			played[key] = stored[key];
@@ -184,24 +190,19 @@ export function resolveGalleryHoverBuilder(settings) {
  * stored builder's, and the Pro Albums canvas sets Darken on hover from the
  * album's own key.
  *
- * @param {string}  presetId Catalog hover preset id.
- * @param {unknown} speed    Stored `motion.speed`.
- * @return {Object|undefined} The builder; undefined when the catalog has no such preset.
+ * @param {string}                 presetId       Catalog hover preset id.
+ * @param {unknown}                speed          Stored `motion.speed`.
+ * @param {RegisteredHoverPresets} [hoverPresets] Hover presets Pro registered.
+ * @return {Object|undefined} The builder; undefined when neither the catalog nor Pro has such a preset.
  */
-export function getPlayedHoverBuilder(presetId, speed) {
-	if (
-		!Object.prototype.hasOwnProperty.call(
-			motionRuntime.hoverBuilders,
-			presetId
-		)
-	) {
+export function getPlayedHoverBuilder(presetId, speed, hoverPresets = {}) {
+	const builder = hoverRuntimeRow(presetId, hoverPresets)?.builder;
+	if (!builder) {
 		return undefined;
 	}
 	const scale = getMotionSpeedScale(speed);
 	const played = {};
-	for (const [key, value] of Object.entries(
-		motionRuntime.hoverBuilders[presetId]
-	)) {
+	for (const [key, value] of Object.entries(builder)) {
 		if (motionRuntime.storedBuilderKeys.includes(key)) {
 			continue;
 		}
@@ -217,40 +218,70 @@ export function getPlayedHoverBuilder(presetId, speed) {
  * `hideSocials`, so this alone decides it, for the visitor and for the editor
  * preview, whose rows keep the saved settings.
  *
- * @param {Object|null|undefined} settings Grouped settings.
+ * @param {Object|null|undefined}  settings       Grouped settings.
+ * @param {RegisteredHoverPresets} [hoverPresets] Hover presets Pro registered.
  * @return {boolean} "Collapsed on desktop" does not fold this gallery's social icons.
  */
-export function showsInlineSocial(settings) {
-	return motionRuntime.inlineSocialHovers.includes(
-		resolvePlayedHoverPreset(settings)
+export function showsInlineSocial(settings, hoverPresets = {}) {
+	const row = hoverRuntimeRow(
+		resolvePlayedHoverPreset(settings, hoverPresets),
+		hoverPresets
 	);
+	return Boolean(row?.inlineSocial);
+}
+
+/**
+ * @typedef {Record<string, { builder: Object, inlineSocial: boolean }>} RegisteredHoverPresets
+ * The hover presets Modula Pro registered, in the runtime's shape
+ * (`Animation_Catalog::registered_hover_runtime()`): the payload's
+ * `metadata.hoverPresets`, or the editor's boot data. The compiled runtime
+ * JSON holds Lite's own presets only.
+ */
+
+/**
+ * @param {string}                 presetId     Hover preset id.
+ * @param {RegisteredHoverPresets} hoverPresets Hover presets Pro registered.
+ * @return {{ builder: Object, inlineSocial: boolean }|undefined} The preset's builder and social folding; undefined for an unknown id.
+ */
+function hoverRuntimeRow(presetId, hoverPresets) {
+	const has = (table) =>
+		Boolean(table) &&
+		typeof table === 'object' &&
+		Object.prototype.hasOwnProperty.call(table, presetId);
+	if (has(motionRuntime.hoverBuilders)) {
+		return {
+			builder: motionRuntime.hoverBuilders[presetId],
+			inlineSocial: motionRuntime.inlineSocialHovers.includes(presetId),
+		};
+	}
+	return has(hoverPresets) ? hoverPresets[presetId] : undefined;
 }
 
 /**
  * The hover preset a gallery plays (resolveGalleryHoverBuilder()): none for
- * `custom`, a value the catalog has no preset for, or a gallery without a
- * hover choice or a stored builder, which all play their own builder.
+ * `custom`, a value neither the catalog nor Pro has a preset for, or a
+ * gallery without a hover choice or a stored builder, which all play their
+ * own builder. A premium choice Pro did not register plays `auto`.
  *
- * @param {Object|null|undefined} settings Grouped settings.
- * @return {string} A catalog hover preset id; empty when the gallery plays its own builder.
+ * @param {Object|null|undefined}  settings     Grouped settings.
+ * @param {RegisteredHoverPresets} hoverPresets Hover presets Pro registered.
+ * @return {string} A hover preset id; empty when the gallery plays its own builder.
  */
-function resolvePlayedHoverPreset(settings) {
+function resolvePlayedHoverPreset(settings, hoverPresets) {
 	const stored = settings?.hover?.builder;
 	const choice = settings?.motion?.hover;
 	if (!stored || typeof stored !== 'object' || typeof choice !== 'string') {
 		return '';
 	}
+	const unregistered =
+		motionRuntime.premiumHovers.includes(choice) &&
+		!hoverRuntimeRow(choice, hoverPresets);
 	const presetId = resolveMotionChoice(
 		'hover',
-		choice,
+		unregistered ? MOTION_AUTO : choice,
 		galleryTypeOf(settings)
 	);
-	return Object.prototype.hasOwnProperty.call(
-		motionRuntime.hoverBuilders,
-		presetId
-	)
-		? presetId
-		: '';
+	return hoverRuntimeRow(presetId, hoverPresets) ? presetId : '';
 }
 
 /**

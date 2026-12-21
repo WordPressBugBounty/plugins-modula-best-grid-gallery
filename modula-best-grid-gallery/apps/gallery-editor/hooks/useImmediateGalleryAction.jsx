@@ -34,6 +34,7 @@ import { useEditorSaveSession, useEditorSavedStateSync } from 'editor-shell';
 import {
 	fetchGalleryBootstrapPayload,
 	getGalleryBootstrapQueryKey,
+	shareBootstrapKeepingFetchedCatalog,
 } from '../query/useGalleryBootstrapQuery';
 
 /**
@@ -112,6 +113,9 @@ export function useImmediateGalleryAction(galleryId) {
 			queryKey: getGalleryBootstrapQueryKey(galleryId),
 			queryFn: () => fetchGalleryBootstrapPayload(galleryId),
 			staleTime: 0,
+			// The query's own sharing: this fetch's options stand in for it
+			// until the editor renders again.
+			structuralSharing: shareBootstrapKeepingFetchedCatalog,
 		});
 		// The action started with nothing unsaved; an edit made since keeps the older base.
 		if (!sessionRef.current?.hasUnsavedChanges) {

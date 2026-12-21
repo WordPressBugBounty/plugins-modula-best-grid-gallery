@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Gutenberg class
  *
@@ -39,7 +43,8 @@ class Modula_Gutenberg {
 	 */
 	public function register_block_type() {
 
-		wp_register_script( 'modula-gutenberg', MODULA_URL . 'assets/js/admin/wp-modula-gutenberg.js', array( 'wp-blocks', 'wp-element', 'wp-data', 'jquery-ui-autocomplete', 'wp-api-fetch' ), MODULA_LITE_VERSION, true );
+		wp_register_script( 'modula-gutenberg', MODULA_URL . 'assets/js/admin/wp-modula-gutenberg.js', array( 'wp-blocks', 'wp-element', 'wp-data', 'jquery-ui-autocomplete', 'wp-api-fetch', 'react-jsx-runtime' ), MODULA_LITE_VERSION, true );
+		wp_set_script_translations( 'modula-gutenberg', 'modula-best-grid-gallery', MODULA_PATH . 'languages' );
 
 		wp_register_style( 'modula-gutenberg', MODULA_URL . 'assets/css/admin/modula-gutenberg.css', array(), true );
 		wp_register_style( 'modula-front-editor', MODULA_URL . 'assets/css/front.css', array(), MODULA_LITE_VERSION );
@@ -138,7 +143,7 @@ class Modula_Gutenberg {
 		if ( isset( $atts['galleryType'] ) && 'gallery' !== $atts['galleryType'] ) {
 			$html = apply_filters( 'modula_render_defaults_block', 'An error occurred', $atts );
 
-			return $html;
+			return \Modula\V2\Shortcode\Pre_Output_Html::sanitize( $html );
 		} else {
 			return do_shortcode( '[modula id=' . absint( $atts['id'] ) . ' align=' . esc_attr( $atts['align'] ) . ']' );
 		}

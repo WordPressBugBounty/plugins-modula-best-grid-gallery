@@ -7,7 +7,6 @@ use WPChill\Folders\Rest\Folders_Controller;
 use WPChill\Folders\Rest\Memberships_Controller;
 use WPChill\Folders\Rest\Status_Controller;
 use WPChill\Folders\Memberships\Wpdb_Membership_Repository;
-use WPChill\Folders\Storage\Folder_Transfer_State;
 defined( 'ABSPATH' ) || exit;
 final class Media_Folders {
 	public const DELETE = 'modula/delete-media-folder';
@@ -164,7 +163,7 @@ final class Media_Folders {
 		);
 	}
 	public static function accessible( ?array $row ): bool {
-		return $row && ( empty( $row['owner_user_id'] ) || (int) $row['owner_user_id'] === get_current_user_id() ) && ( empty( $row['connection_id'] ) || Plugin::instance()->config()->storage() );
+		return $row && ( empty( $row['owner_user_id'] ) || (int) $row['owner_user_id'] === get_current_user_id() ) && ( empty( $row['connection_id'] ) || Plugin::storage_supplied() );
 	}
 	public static function listing( array $input ) {
 		if ( ! self::can_manage() ) {
@@ -209,7 +208,7 @@ final class Media_Folders {
 				return false;
 			}
 		}
-		return empty( $record['storage_required'] ) || Plugin::instance()->config()->storage();
+		return empty( $record['storage_required'] ) || Plugin::storage_supplied();
 	}
 	private static function mutate( array $input, string $operation ): array {
 		$existing = Requests::existing( $input, $operation );
@@ -280,7 +279,8 @@ final class Media_Folders {
 					$storage_required = $storage_required || ! empty( $row['connection_id'] );
 				}
 				global $wpdb;
-				$ids  = implode( ',', array_map( 'absint', $subtree ) );
+				$ids = implode( ',', array_map( 'absint', $subtree ) );
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $ids is the absint() list above, never empty: subtree_ids() includes the folder itself.
 				$rows = $wpdb->get_results( "SELECT object_id,object_type FROM {$wpdb->prefix}wpchill_folder_memberships WHERE folder_id IN ($ids)", ARRAY_A );
 				foreach ( $rows as $row ) {
 					if ( 'attachment' !== $row['object_type'] || ! Attachments::can_read( (int) $row['object_id'] ) ) {
@@ -311,9 +311,9 @@ final class Media_Folders {
 					$error = new \WP_Error( 'inaccessible_member', 'Every affected attachment must be accessible.' );
 				}
 			}
-			$transfer = new Folder_Transfer_State();
-			wp_cache_delete( Folder_Transfer_State::OPTION_KEY, 'options' );
-			foreach ( $folder_ids as $folder_id ) {
+			// The `transfer_state` slot: without Pro no transfer runs, so no folder is locked.
+			$transfer = \WPChill\Folders\Plugin::service( 'transfer_state' );
+			foreach ( null === $transfer ? array() : $folder_ids as $folder_id ) {
 				if ( $transfer->is_folder_locked( $folder_id ) ) {
 					$error = new \WP_Error( 'folder_locked', 'A folder transfer is running.' );
 				}

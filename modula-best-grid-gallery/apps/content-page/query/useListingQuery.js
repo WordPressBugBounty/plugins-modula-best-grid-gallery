@@ -5,9 +5,10 @@ import { viewToListingQuery } from '../viewToListingQuery';
 
 /**
  * @param {import('../viewToListingQuery').ListingView} view
+ * @param {import('../listingFolderView').FolderView}   [shownFolderView] The gallery folder view the table shows.
  */
-export function useListingQuery(view) {
-	const queryArgs = viewToListingQuery(view);
+export function useListingQuery(view, shownFolderView) {
+	const queryArgs = viewToListingQuery(view, shownFolderView);
 
 	return useQuery({
 		queryKey: ['modula-listing', queryArgs],

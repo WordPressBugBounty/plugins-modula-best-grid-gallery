@@ -1,12 +1,15 @@
 /**
- * Handcrafted template gallery presets — slot maps, tiers, and content-block seeds.
+ * Handcrafted template gallery presets — slot maps and content-block seeds.
  *
  * @package
  */
 
 import { DEFAULT_CONTENT_BLOCK_BACKGROUND } from '../../utils/contentBlockContrast';
+import {
+	isTemplateImageRow,
+	TEMPLATE_IMAGE_SLOT_COUNTS,
+} from './templateImageSlots';
 
-/** @typedef {'lite'|'pro'} TemplateTier */
 /** @typedef {'image'|'content'} TemplateSlotRole */
 
 /**
@@ -22,7 +25,6 @@ import { DEFAULT_CONTENT_BLOCK_BACKGROUND } from '../../utils/contentBlockContra
  * @typedef {Object} TemplateDefinition
  * @property {string}            slug
  * @property {string}            label
- * @property {TemplateTier}      tier
  * @property {number}            imageSlotCount
  * @property {TemplateSlotDef[]} slots
  */
@@ -32,8 +34,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'split-stack': {
 		slug: 'split-stack',
 		label: 'Split Stack',
-		tier: 'lite',
-		imageSlotCount: 3,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['split-stack'],
 		slots: [
 			{ id: 'leftTop', role: 'image', imageOrder: 0 },
 			{ id: 'leftBottom', role: 'image', imageOrder: 1 },
@@ -43,8 +44,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'asymmetric-trio': {
 		slug: 'asymmetric-trio',
 		label: 'Asymmetric Trio',
-		tier: 'lite',
-		imageSlotCount: 3,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['asymmetric-trio'],
 		slots: [
 			{ id: 'leftPortrait', role: 'image', imageOrder: 0 },
 			{ id: 'rightTop', role: 'image', imageOrder: 1 },
@@ -54,8 +54,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'offset-duo': {
 		slug: 'offset-duo',
 		label: 'Offset Duo',
-		tier: 'lite',
-		imageSlotCount: 3,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['offset-duo'],
 		slots: [
 			{ id: 'banner', role: 'image', imageOrder: 0 },
 			{ id: 'leftTall', role: 'image', imageOrder: 1 },
@@ -65,8 +64,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'minimal-feature': {
 		slug: 'minimal-feature',
 		label: 'Minimal Feature',
-		tier: 'lite',
-		imageSlotCount: 3,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['minimal-feature'],
 		slots: [
 			{ id: 'hero', role: 'image', imageOrder: 0 },
 			{ id: 'supportLeft', role: 'image', imageOrder: 1 },
@@ -76,8 +74,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'editorial-hero': {
 		slug: 'editorial-hero',
 		label: 'Editorial Hero',
-		tier: 'pro',
-		imageSlotCount: 4,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['editorial-hero'],
 		slots: [
 			{ id: 'topLeft', role: 'image', imageOrder: 0 },
 			{ id: 'topRight', role: 'image', imageOrder: 1 },
@@ -102,8 +99,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'magazine-spread': {
 		slug: 'magazine-spread',
 		label: 'Magazine Spread',
-		tier: 'pro',
-		imageSlotCount: 3,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['magazine-spread'],
 		slots: [
 			{ id: 'leftLarge', role: 'image', imageOrder: 0 },
 			{ id: 'centerTall', role: 'image', imageOrder: 1 },
@@ -140,8 +136,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'lookbook-ladder': {
 		slug: 'lookbook-ladder',
 		label: 'Lookbook Ladder',
-		tier: 'pro',
-		imageSlotCount: 5,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['lookbook-ladder'],
 		slots: [
 			{ id: 'step0', role: 'image', imageOrder: 0 },
 			{ id: 'step1', role: 'image', imageOrder: 1 },
@@ -153,8 +148,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'corner-collage': {
 		slug: 'corner-collage',
 		label: 'Corner Collage',
-		tier: 'pro',
-		imageSlotCount: 5,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['corner-collage'],
 		slots: [
 			{ id: 'topLeft', role: 'image', imageOrder: 0 },
 			{ id: 'topRight', role: 'image', imageOrder: 1 },
@@ -166,8 +160,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'portfolio-statement': {
 		slug: 'portfolio-statement',
 		label: 'Portfolio Statement',
-		tier: 'pro',
-		imageSlotCount: 4,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['portfolio-statement'],
 		slots: [
 			{
 				id: 'statement',
@@ -192,8 +185,7 @@ export const TEMPLATE_DEFINITIONS = {
 	'editorial-cluster': {
 		slug: 'editorial-cluster',
 		label: 'Editorial Cluster',
-		tier: 'pro',
-		imageSlotCount: 6,
+		imageSlotCount: TEMPLATE_IMAGE_SLOT_COUNTS['editorial-cluster'],
 		slots: [
 			{ id: 'a', role: 'image', imageOrder: 0 },
 			{ id: 'b', role: 'image', imageOrder: 1 },
@@ -277,19 +269,7 @@ export function filterTemplateImageRows(items) {
 	if (!Array.isArray(items)) {
 		return [];
 	}
-	return items.filter((row) => {
-		if (!row || typeof row !== 'object') {
-			return false;
-		}
-		const kind = String(row.itemKind || '').trim();
-		if (kind === 'content_block' || kind === 'shortcode') {
-			return false;
-		}
-		if (row.embeddedId || row.shortcodeRaw) {
-			return false;
-		}
-		return true;
-	});
+	return items.filter(isTemplateImageRow);
 }
 
 /**

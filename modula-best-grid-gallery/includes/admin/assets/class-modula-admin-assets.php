@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 use Modula\Ai\Optimizer\Optimizer;
 
@@ -50,6 +53,11 @@ class Modula_Admin_Assets {
 
 		$allowed_post_types = apply_filters( 'modula_enqueue_for_post_types', array( 'modula-gallery' ) );
 
+		// Nothing below is used outside Modula's screens and the post types that reuse its editor.
+		if ( ! $screen || ( ! $this->is_modula_screen( $screen ) && ! in_array( $screen->post_type, $allowed_post_types, true ) ) ) {
+			return;
+		}
+
 		if ( 'post-new.php' === $hook || 'post.php' === $hook ) {
 
 			// Check if is modula custom post type
@@ -84,11 +92,10 @@ class Modula_Admin_Assets {
 					}
 
 					$attachment = wp_prepare_attachment_for_js( $image['id'] );
-					$image_url  = wp_get_attachment_image_src( $image['id'], 'large' );
-					$image_full = wp_get_attachment_image_src( $image['id'], 'full' );
 
-					$image['full']            = $image_full[0];
-					$image['thumbnail']       = $image_url[0];
+					// An attachment with no image source (an mp4) gives false: keep its row with empty URLs.
+					$image['full']            = (string) wp_get_attachment_image_url( $image['id'], 'full' );
+					$image['thumbnail']       = (string) wp_get_attachment_image_url( $image['id'], 'large' );
 					$image['orientation']     = ( isset( $attachment['orientation'] ) ) ? $attachment['orientation'] : '';
 					$image['alt']             = get_post_meta( $image['id'], '_wp_attachment_image_alt', true );
 					$image['title']           = get_the_title( $image['id'] );
@@ -191,7 +198,44 @@ class Modula_Admin_Assets {
 			wp_localize_script( 'modula-edit-screen', 'modulaHelper', $modula_helper );
 		}
 		wp_enqueue_style( 'modula-notices-style', MODULA_URL . 'assets/css/admin/modula-notices' . $suffix . '.css', null, MODULA_LITE_VERSION );
+		self::enqueue_edit_style();
+	}
+
+	/**
+	 * Enqueues the stylesheet of the gallery screens, which also styles the
+	 * upgrade modals. A screen outside Modula's that opens one calls this.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_edit_style() {
+		$suffix = ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) ? '' : '.min';
+
 		wp_enqueue_style( 'modula-edit-style', MODULA_URL . 'assets/css/admin/edit' . $suffix . '.css', null, MODULA_LITE_VERSION );
+	}
+
+	/**
+	 * Whether the screen is one of Modula's: its gallery post type, the pages
+	 * of its menu and the WPChill dashboard.
+	 *
+	 * @param WP_Screen|null $screen Current screen.
+	 * @return bool
+	 */
+	private function is_modula_screen( $screen ) {
+		if ( ! $screen ) {
+			return false;
+		}
+
+		if ( 'modula-gallery' === $screen->post_type ) {
+			return true;
+		}
+
+		foreach ( array( 'modula-gallery', 'modula-addons', 'modula-insights', 'wpchill-dashboard' ) as $page ) {
+			if ( false !== strpos( $screen->id, $page ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -369,8 +413,7 @@ class Modula_Admin_Assets {
 			'modula-insights',
 			'insightsStrings',
 			array(
-				'proExists' => modula_is_compatible_pro(),
-				'offer'     => apply_filters( 'modula_extensions_offer', new \stdClass() ),
+				'offer' => apply_filters( 'modula_extensions_offer', new \stdClass() ),
 			),
 			'before'
 		);
@@ -415,25 +458,7 @@ class Modula_Admin_Assets {
 	 * @return void
 	 */
 	public function output_wp_css_variables() {
-		$screen = get_current_screen();
-		if ( ! $screen ) {
-			return;
-		}
-
-		$is_modula_page = false;
-
-		if ( isset( $screen->post_type ) && 'modula-gallery' === $screen->post_type ) {
-			$is_modula_page = true;
-		}
-
-		if ( false !== strpos( $screen->id, 'modula-gallery' ) ||
-			false !== strpos( $screen->id, 'modula-addons' ) ||
-			false !== strpos( $screen->id, 'modula-insights' ) ||
-			false !== strpos( $screen->id, 'wpchill-dashboard' ) ) {
-			$is_modula_page = true;
-		}
-
-		if ( ! $is_modula_page ) {
+		if ( ! $this->is_modula_screen( get_current_screen() ) ) {
 			return;
 		}
 
@@ -443,7 +468,9 @@ class Modula_Admin_Assets {
 		if ( function_exists( 'wp_admin_css_color' ) ) {
 			global $_wp_admin_css_colors;
 			if ( isset( $_wp_admin_css_colors[ $admin_theme_color ] ) ) {
-				$wp_admin_color = $_wp_admin_css_colors[ $admin_theme_color ]->colors[0];
+				// Any plugin can register a scheme; only a hex colour may reach the <style> block below.
+				$scheme_color   = sanitize_hex_color( $_wp_admin_css_colors[ $admin_theme_color ]->colors[0] );
+				$wp_admin_color = $scheme_color ? $scheme_color : $wp_admin_color;
 			}
 		}
 
@@ -501,6 +528,6 @@ class Modula_Admin_Assets {
 			}
 		</style>';
 
-		echo $css;
+		echo $css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal CSS; its one dynamic value is the sanitize_hex_color() result above.
 	}
 }

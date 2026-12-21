@@ -32,7 +32,7 @@ final class Operation_Table {
 	 * Union family tables. Duplicate names keep the first execute and combine restrictions.
 	 *
 	 * @param array<int,class-string> $owners
-	 * @return array<string,array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,blocker_checks:array<int,callable>}>
+	 * @return array<string,array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,moved_feature:string,blocker_checks:array<int,callable>}>
 	 */
 	public static function collect( array $owners ): array {
 		$table = array();
@@ -57,7 +57,7 @@ final class Operation_Table {
 
 	/**
 	 * @param array<string,mixed> $row
-	 * @return array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,blocker_checks:array<int,callable>}
+	 * @return array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,moved_feature:string,blocker_checks:array<int,callable>}
 	 */
 	private static function normalize( array $row ): array {
 		$gates = array();
@@ -77,11 +77,13 @@ final class Operation_Table {
 				$features[] = $feature;
 			}
 		}
-		$permission = isset( $row['permission'] ) && is_callable( $row['permission'] ) ? $row['permission'] : null;
-		$mcp_public = isset( $row['mcp_public'] ) && is_callable( $row['mcp_public'] ) ? $row['mcp_public'] : null;
-		$dependency = isset( $row['dependency'] ) && is_string( $row['dependency'] ) ? $row['dependency'] : '';
+		$permission    = isset( $row['permission'] ) && is_callable( $row['permission'] ) ? $row['permission'] : null;
+		$mcp_public    = isset( $row['mcp_public'] ) && is_callable( $row['mcp_public'] ) ? $row['mcp_public'] : null;
+		$dependency    = isset( $row['dependency'] ) && is_string( $row['dependency'] ) ? $row['dependency'] : '';
+		$moved_feature = isset( $row['moved_feature'] ) && is_string( $row['moved_feature'] ) ? $row['moved_feature'] : '';
 		return array(
-			'executor_checks' => isset( $row['executor_ready'] ) && is_callable( $row['executor_ready'] ) ? array( $row['executor_ready'] ) : array(),
+			'executor_checks' => self::executor_checks( $row, $moved_feature ),
+			'moved_feature'   => $moved_feature,
 			'blocker_checks'  => isset( $row['blockers'] ) && is_callable( $row['blockers'] ) ? array( $row['blockers'] ) : array(),
 			'execute'         => $row['execute'],
 			'permission'      => $permission,
@@ -96,9 +98,29 @@ final class Operation_Table {
 	}
 
 	/**
-	 * @param array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,blocker_checks:array<int,callable>} $kept
-	 * @param array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,blocker_checks:array<int,callable>} $incoming
-	 * @return array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,blocker_checks:array<int,callable>}
+	 * A stub family (ADR 0062 part 7) declares `moved_feature`, the slug of its row in
+	 * Extension_Contract::moved(). Its executor is ready exactly when the handshake accepts
+	 * that feature from the active Pro, so Lite names no Pro class for it; a readiness check
+	 * left on the row is ignored. Every other family keeps its own check.
+	 *
+	 * @param array<string,mixed> $row Family row.
+	 * @return array<int,callable>
+	 */
+	private static function executor_checks( array $row, string $moved_feature ): array {
+		if ( '' !== $moved_feature ) {
+			return array(
+				static function () use ( $moved_feature ): bool {
+					return \Modula\V2\Extension_Contract::pro_accepts( $moved_feature );
+				},
+			);
+		}
+		return isset( $row['executor_ready'] ) && is_callable( $row['executor_ready'] ) ? array( $row['executor_ready'] ) : array();
+	}
+
+	/**
+	 * @param array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,moved_feature:string,blocker_checks:array<int,callable>} $kept
+	 * @param array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,moved_feature:string,blocker_checks:array<int,callable>} $incoming
+	 * @return array{execute:callable,permission:?callable,gates:array<int,callable>,destructive:bool,outcome:bool,features:array<int,string>,requires_pro:bool,dependency:string,mcp_public:?callable,executor_checks:array<int,callable>,moved_feature:string,blocker_checks:array<int,callable>}
 	 */
 	private static function combine( array $kept, array $incoming ): array {
 		$kept['executor_checks'] = array_merge( $kept['executor_checks'], $incoming['executor_checks'] );
@@ -109,6 +131,9 @@ final class Operation_Table {
 		$kept['features']        = array_values( array_unique( array_merge( $kept['features'], $incoming['features'] ) ) );
 		if ( '' === $kept['dependency'] ) {
 			$kept['dependency'] = $incoming['dependency'];
+		}
+		if ( '' === $kept['moved_feature'] ) {
+			$kept['moved_feature'] = $incoming['moved_feature'];
 		}
 		foreach ( $incoming['gates'] as $gate ) {
 			$kept['gates'][] = $gate;

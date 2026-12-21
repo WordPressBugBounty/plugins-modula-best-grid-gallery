@@ -19,12 +19,7 @@ import {
 	deriveGalleryConfig,
 	galleryConfigExtrasFromPreloadData,
 } from './deriveGalleryConfig';
-import {
-	clientPaginationTotals,
-	filterItems,
-	getPageSlice,
-	isAppendPaginationMode,
-} from '../store/clientLogic';
+import { filterItems, isAppendPaginationMode } from '../store/clientLogic';
 import {
 	isPaginationModeEnabledFromFlatLike,
 	paginationFlatFromGroupedSettings,
@@ -86,6 +81,25 @@ export function buildCatalogFetchFunction(itemsUrl, shuffleSeed) {
 }
 
 /**
+ * The gallery id the preloaded config carries: the payload's, else the
+ * container's id. Gallery modules are kept under it (galleryModules.js).
+ *
+ * @param {Object}           data    Raw gallery data.
+ * @param {HTMLElement|null} element Gallery container.
+ * @return {string|null} Normalized gallery id.
+ */
+export function resolvePreloadGalleryId(data, element) {
+	return (
+		normalizeGalleryDomId(
+			data?.metadata?.galleryId ||
+				(element &&
+					(element.id || element.getAttribute('data-gallery-id'))) ||
+				null
+		) || null
+	);
+}
+
+/**
  * Normalize raw gallery data into preloaded state (mirrors DataManager logic).
  * Used at bootstrap: loadGalleryData(element) → buildPreloadedState(data, element) → createGalleryStore(preloadedState).
  *
@@ -105,7 +119,10 @@ export function buildPreloadedState(data, element) {
 			: {};
 
 	let effectivePaginationBootstrap = bootstrapPagination;
-	const shouldDerivePaginationFromSettings = Object.keys(settings).length > 0;
+	// A visitor's pages are the payload's, as Pro's catalog step answered them (paid-code-to-pro 37);
+	// the editor preview reads the stored settings, unsaved ones included.
+	const shouldDerivePaginationFromSettings =
+		isSettingsEditorPreviewContext && Object.keys(settings).length > 0;
 
 	if (shouldDerivePaginationFromSettings) {
 		const paginationModeOn = isPaginationModeEnabledFromFlatLike(
@@ -147,13 +164,7 @@ export function buildPreloadedState(data, element) {
 		}
 	}
 
-	const galleryId =
-		normalizeGalleryDomId(
-			metadata.galleryId ||
-				(element &&
-					(element.id || element.getAttribute('data-gallery-id'))) ||
-				null
-		) || null;
+	const galleryId = resolvePreloadGalleryId(data, element);
 
 	const config = deriveGalleryConfig(
 		settings,
@@ -231,35 +242,11 @@ export function buildPreloadedState(data, element) {
 		}
 	}
 
-	// Filter the full client catalog before slicing the first page.
+	// Lite slices no pages: a gallery the client filters fits on one page.
 	const initialItems = filteredItems || rawItems;
 	let items = [...initialItems];
 	if (filteredItems) {
 		pagination.totalItems = filteredItems.length;
-	}
-	if (pagination.enabled && pagination.type === 'client') {
-		if (pagination.mode === 'page') {
-			items = getPageSlice(
-				initialItems,
-				pagination.currentPage,
-				pagination.perPage
-			);
-			const totals = clientPaginationTotals(
-				initialItems.length,
-				pagination.perPage
-			);
-			pagination.totalItems = totals.totalItems;
-			pagination.totalPages = totals.totalPages;
-		} else if (isAppendPaginationMode(pagination.mode)) {
-			items = getPageSlice(initialItems, 1, pagination.perPage);
-			const totals = clientPaginationTotals(
-				initialItems.length,
-				pagination.perPage
-			);
-			pagination.totalItems = totals.totalItems;
-			pagination.totalPages = totals.totalPages;
-			pagination.hasMore = pagination.currentPage < pagination.totalPages;
-		}
 	}
 
 	if (isServerCatalog) {

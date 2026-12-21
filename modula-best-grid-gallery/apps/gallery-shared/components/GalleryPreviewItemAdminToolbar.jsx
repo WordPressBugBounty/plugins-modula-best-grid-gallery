@@ -2,7 +2,8 @@
  * Settings-editor live preview tile chrome: click-to-select (double-click
  * opens the item's panel when the host offers `openItem`), the selected
  * tile's toolbar (the host's `SelectedTileToolbar` slot), watermark pick,
- * lock badge and the "Remove from gallery" trash button.
+ * lock badge and the "Remove from gallery" trash button (on the tiles
+ * `canRemovePreviewItemFromTile()` allows).
  * Per-item actions live in the Image sidebar (no ⋮ overflow menu).
  * Multi-select has its own grid (gallery editor selection mode), not tile chrome.
  *
@@ -24,6 +25,7 @@ import {
 	isContentBlockGalleryItemRow,
 	isEmbeddedGalleryItemRow,
 } from '../utils/embeddedGalleryItemKinds';
+import { canRemovePreviewItemFromTile } from '../utils/galleryPreviewItemRemoval';
 import { isGalleryPreviewVideoItem } from '../video/videoGalleryModel';
 import {
 	INITIAL_TILE_PRESSES,
@@ -123,7 +125,9 @@ export default function GalleryPreviewItemAdminToolbar({
 		typeof ctx.isWatermarkSelected === 'function' &&
 		ctx.isWatermarkSelected(attachmentId);
 	const showTrash =
-		!wmSelectActive && !isEmbedded && typeof ctx.removeItem === 'function';
+		!wmSelectActive &&
+		canRemovePreviewItemFromTile(itemData, config?.type) &&
+		typeof ctx.removeItem === 'function';
 
 	const stop = (e) => {
 		e.preventDefault();

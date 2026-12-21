@@ -208,6 +208,9 @@ class Sanitizer {
 	 */
 	private static function sanitize_group( array $keys, array $group_def, $group ) {
 	 // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $group for filter context
+		$presented = self::presented_unregistered_keys( $keys, $group );
+		$keys      = array_diff_key( $keys, $presented );
+		$presented = self::plain_values( $presented );
 		if ( 'hover' === $group ) {
 			unset( $keys['effect'] );
 			if ( isset( $keys['builder'] ) && is_array( $keys['builder'] ) ) {
@@ -286,7 +289,80 @@ class Sanitizer {
 			$result = self::sync_hover_dim_overlay( $result );
 			$result = self::sync_hover_color_opacity( $result );
 		}
-		return $result;
+		return $result + $presented;
+	}
+
+	/**
+	 * The keys of a group Lite presents for Pro and nobody registered.
+	 *
+	 * Lite has no definition to sanitize them by, and casting them would lose what Pro
+	 * stored: Pro 3.0.15-3.0.25's Apply preset writes this sanitizer's output straight to
+	 * the gallery (paid-code-to-pro 43). They are kept as plain data (plain_values()).
+	 *
+	 * @param array<string, mixed> $keys  Raw key => value.
+	 * @param string               $group Group name.
+	 * @return array<string, mixed> Key => raw value.
+	 */
+	private static function presented_unregistered_keys( array $keys, $group ) {
+		$registered = Registry::registered();
+		return array_filter(
+			$keys,
+			static function ( $key ) use ( $registered, $group ) {
+				return $registered->is_unregistered_field( (string) $group, (string) $key );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+	}
+
+	/**
+	 * Values that are plain data, with their strings sanitized. A value that is not is left
+	 * out, so the caller keeps the stored one or stores none.
+	 *
+	 * @param array<string, mixed> $values Key => raw value.
+	 * @return array<string, mixed> Key => plain value.
+	 */
+	private static function plain_values( array $values ) {
+		$plain = array();
+		foreach ( $values as $key => $value ) {
+			if ( self::is_plain_data( $value ) ) {
+				$plain[ $key ] = self::sanitize_plain_data( $value );
+			}
+		}
+		return $plain;
+	}
+
+	/**
+	 * Whether a value is JSON data: lists and maps of strings, finite numbers and booleans.
+	 *
+	 * @param mixed $value Value.
+	 * @return bool
+	 */
+	private static function is_plain_data( $value ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $item ) {
+				if ( null !== $item && ! self::is_plain_data( $item ) ) {
+					return false;
+				}
+			}
+			return true;
+		}
+		if ( is_float( $value ) ) {
+			return is_finite( $value );
+		}
+		return is_string( $value ) || is_int( $value ) || is_bool( $value );
+	}
+
+	/**
+	 * Plain data with its strings sanitized as text; numbers, booleans and nulls kept.
+	 *
+	 * @param mixed $value Value that passed is_plain_data().
+	 * @return mixed
+	 */
+	private static function sanitize_plain_data( $value ) {
+		if ( is_array( $value ) ) {
+			return array_map( array( __CLASS__, 'sanitize_plain_data' ), $value );
+		}
+		return is_string( $value ) ? sanitize_text_field( $value ) : $value;
 	}
 
 	/**
@@ -667,6 +743,10 @@ class Sanitizer {
 				// sanitize_text_field() would flatten CSS onto one line.
 				if ( isset( $def['format'] ) && 'css' === $def['format'] ) {
 					return \Modula_Helper::sanitize_custom_css( is_scalar( $value ) ? $value : $fallback );
+				}
+				// The value goes into a <style> rule: only hex, rgb() or rgba() survive; anything else is ''.
+				if ( isset( $def['format'] ) && 'color' === $def['format'] ) {
+					return self::sanitize_color( is_scalar( $value ) ? (string) $value : '' );
 				}
 				$out = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : ( is_scalar( $fallback ) ? (string) $fallback : '' );
 				if ( null !== $allowed_values && is_array( $allowed_values ) && ! in_array( $out, $allowed_values, true ) ) {

@@ -1,7 +1,6 @@
 import { renderToggleKind } from './kinds/toggleKind';
 import {
 	renderTextKind,
-	renderMetadataFiltersAutocompleteKind,
 	renderNumberKind,
 	renderActionButtonKind,
 	renderTextareaKind,
@@ -13,10 +12,7 @@ import { renderCustomCssTextareaKind } from './kinds/customCssTextareaKind';
 import { renderRangeKind } from './kinds/rangeKind';
 import { renderProofingSelectionRangeKind } from './kinds/proofingSelectionRangeKind';
 import { renderSelectKind } from './kinds/selectKind';
-import { renderLicenseImageSelectKind } from './kinds/licenseImageSelectKind';
 import {
-	renderDefaultActiveFilterKind,
-	renderFilterNameListKind,
 	renderMediaAttachmentKind,
 	renderMediaUrlKind,
 } from './kinds/wiredKinds';
@@ -32,6 +28,8 @@ import { renderWatermarkApplyScopeKind } from './kinds/watermarkApplyScopeKind';
 import { renderPlaceholderPatternKind } from './kinds/placeholderPatternKind';
 import { renderTemplateLayoutSelectKind } from './kinds/templateLayoutSelectKind';
 import { renderMotionChoiceKind } from './kinds/motionChoiceKind';
+import { renderPaginationNavigationKind } from './kinds/paginationNavigationKind';
+import { slottedFieldControl } from './fieldControlSlot';
 
 /**
  * The one mapping from `control.kind` to its admin-ui control (entry:
@@ -49,20 +47,18 @@ const FIELD_CONTROL_RENDERERS = {
 	toggleWithNested: renderToggleKind,
 	text: renderTextKind,
 	cssLength: renderCssLengthKind,
-	metadataFiltersAutocomplete: renderMetadataFiltersAutocompleteKind,
 	number: renderNumberKind,
 	actionButton: renderActionButtonKind,
 	range: renderRangeKind,
 	proofingSelectionRange: renderProofingSelectionRangeKind,
 	select: renderSelectKind,
-	licenseImageSelect: renderLicenseImageSelectKind,
 	segmentedEnum: renderSegmentedEnumKind,
 	positionGrid: renderPositionGridKind,
 	watermarkApplyScope: renderWatermarkApplyScopeKind,
 	placeholderPattern: renderPlaceholderPatternKind,
 	templateLayoutSelect: renderTemplateLayoutSelectKind,
 	motionChoice: renderMotionChoiceKind,
-	defaultActiveFilterSelect: renderDefaultActiveFilterKind,
+	paginationNavigation: renderPaginationNavigationKind,
 	textarea: renderTextareaKind,
 	customCssTextarea: renderCustomCssTextareaKind,
 	passwordWithStrength: renderPasswordWithStrengthKind,
@@ -70,7 +66,6 @@ const FIELD_CONTROL_RENDERERS = {
 	parallaxOverlayColor: renderParallaxOverlayColorKind,
 	tuple3: renderTuple3Kind,
 	dimensions: renderDimensionsKind,
-	filterNameList: renderFilterNameListKind,
 	mediaAttachment: renderMediaAttachmentKind,
 	mediaUrl: renderMediaUrlKind,
 	stringList: renderStringListKind,
@@ -91,16 +86,19 @@ const FIELD_CONTROL_RENDERERS = {
  */
 
 /**
+ * Lite's renderer for the kind; otherwise one Pro registered in the
+ * `fieldControl` editor slot; otherwise the unknown-kind control.
+ *
  * @param {FieldControlContext} ctx
+ * @param {Object[]}            [slotEntries] `fieldControl` editor slot entries.
  * @return {import('react').ReactNode} The control for `ctx.kind`.
  */
-export function renderFieldControlKind(ctx) {
-	const render = Object.prototype.hasOwnProperty.call(
-		FIELD_CONTROL_RENDERERS,
-		ctx.kind
-	)
-		? FIELD_CONTROL_RENDERERS[ctx.kind]
-		: renderUnknownKind;
-
-	return render(ctx);
+export function renderFieldControlKind(ctx, slotEntries = []) {
+	if (
+		Object.prototype.hasOwnProperty.call(FIELD_CONTROL_RENDERERS, ctx.kind)
+	) {
+		return FIELD_CONTROL_RENDERERS[ctx.kind](ctx);
+	}
+	const slotted = slottedFieldControl(ctx.kind, slotEntries);
+	return slotted ? slotted(ctx) : renderUnknownKind(ctx);
 }

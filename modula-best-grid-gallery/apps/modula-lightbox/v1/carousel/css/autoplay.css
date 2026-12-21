@@ -1,0 +1,6 @@
+/**
+ * Carousel plugin Autoplay: the progress bar.
+ *
+ * Modified and maintained by Modula (WPChill).
+ */
+:root{--modula-lightbox-progressbar-height: var(--f-progressbar-height, 3px);--modula-lightbox-progressbar-color: var(--f-progressbar-color, var(--modula-lightbox-carousel-theme-color, var(--f-carousel-theme-color, #575ad6)));--modula-lightbox-progressbar-opacity: var(--f-progressbar-opacity, 1);--modula-lightbox-progressbar-z-index: var(--f-progressbar-z-index, 30);}.modula-lightbox__progressbar{position:absolute;top:0;left:0;right:0;z-index:var(--modula-lightbox-progressbar-z-index, var(--f-progressbar-z-index));height:var(--modula-lightbox-progressbar-height, var(--f-progressbar-height));transform:scaleX(0);transform-origin:0;opacity:var(--modula-lightbox-progressbar-opacity, var(--f-progressbar-opacity));background:var(--modula-lightbox-progressbar-color, var(--f-progressbar-color));user-select:none;pointer-events:none;animation-name:modula-lightbox__progressbar;animation-play-state:running;animation-timing-function:linear}.modula-lightbox__progressbar:empty{display:block}button>.modula-lightbox__progressbar{--modula-lightbox-progressbar-height: var(--f-progressbar-height, 100%);--modula-lightbox-progressbar-opacity: var(--f-progressbar-opacity, .2);}@keyframes modula-lightbox__progressbar{0%{transform:scaleX(0)}to{transform:scaleX(1)}}

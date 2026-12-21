@@ -94,11 +94,6 @@ class Modula_Gallery_Upload {
 	 * @since 2.11.0
 	 */
 	public function check_user_upload_rights() {
-		// Include the pluggable file if it's not already included. Seems to be a problem
-		// when checking the current user capabilities.
-		if ( ! function_exists( 'wp_get_current_user' ) ) {
-			include_once ABSPATH . 'wp-includes/pluggable.php';
-		}
 		// Check if the user has the rights to upload files and edit posts.
 		if ( ! current_user_can( 'upload_files' ) || ! current_user_can( 'edit_posts' ) ) {
 			return false;
@@ -276,9 +271,9 @@ class Modula_Gallery_Upload {
 
 	/**
 	 * Import one server file into the Media Library and nothing else: no
-	 * gallery is read or written. Upload rights, the path under uploads and
-	 * the attachment authorization of ADR 0031 are checked first; a failure
-	 * is only returned.
+	 * gallery is read or written. Upload rights, the source root (the browse
+	 * root or the user's own ZIP extraction directory) and the attachment
+	 * authorization of ADR 0031 are checked first; a failure is only returned.
 	 *
 	 * @param string $file        Server file path.
 	 * @param bool   $delete_file Whether Delete after import was requested (unlinks source after a temp sideload).
@@ -300,11 +295,8 @@ class Modula_Gallery_Upload {
 				array( 'status' => 400 )
 			);
 		}
-		$real_path    = realpath( $file );
-		$uploads_dir  = wp_upload_dir();
-		$allowed_base = realpath( $uploads_dir['basedir'] );
-
-		if ( false === $real_path || false === $allowed_base || ! Modula_Folder_Import_Path::is_path_under_root( $real_path, $allowed_base ) ) {
+		$real_path = realpath( $file );
+		if ( false === $real_path || ! $this->is_allowed_folder_import_source( $real_path ) ) {
 			return new \WP_Error(
 				'modula_invalid_path',
 				__( 'Invalid file path.', 'modula-best-grid-gallery' ),
@@ -589,6 +581,7 @@ class Modula_Gallery_Upload {
 		$notice = array(
 			'title'   => esc_html__( 'Import process completed.', 'modula-best-grid-gallery' ),
 			'message' => sprintf(
+				/* translators: %d: number of images imported */
 				_n(
 					'Finished importing %d image.',
 					'Finished importing %d images.',
@@ -1003,6 +996,8 @@ class Modula_Gallery_Upload {
 
 		$zip->close();
 
+		// The extraction directory sits outside the browse root: allow this user to import from it.
+		$this->record_zip_extraction_dir( $unzip_path );
 		$this->delete_atachment( $file_id, true );
 		$this->remove_empty_folders( $unzip_path, $unzip_path );
 
@@ -1373,10 +1368,6 @@ class Modula_Gallery_Upload {
 	 * @since 2.11.0
 	 */
 	public function upload_image( $file_path, $delete_file ) {
-		// Include the media functions file.
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/media.php';
 		// Always copy to a temp file first — never pass a library/orphan path as sideload tmp_name.
 		$attachment_id = $this->handle_sideload_without_deleting(
 			array(
@@ -1674,6 +1665,11 @@ class Modula_Gallery_Upload {
 	 * @since 2.11.0
 	 */
 	public function handle_sideload_without_deleting( $file_array ) {
+		// wp_tempnam() is in file.php; media_handle_sideload() is in media.php and
+		// needs image.php for the attachment metadata.
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
 		// Step 1: Copy the original file to a temporary location
 		$temp_file = wp_tempnam( $file_array['name'] );
 		if ( ! $temp_file ) {
@@ -1692,7 +1688,7 @@ class Modula_Gallery_Upload {
 
 		// Step 4: Ensure the original file remains intact
 		if ( is_wp_error( $attachment_id ) ) {
-			@unlink( $temp_file ); // Clean up the temporary file if there was an error
+			wp_delete_file( $temp_file ); // Clean up the temporary file if there was an error
 		}
 
 		return $attachment_id;
@@ -1726,6 +1722,12 @@ class Modula_Gallery_Upload {
 		// We don't process form we just modify the upload path for our custom post type.
 		// phpcs:ignore
 		if (! isset($_POST['type']) || ! isset($_POST['action']) || 'modula-gallery' !== $_POST['type'] || 'modula_upload_zip' !== $_POST['action']) {
+			return $pathdata;
+		}
+		// upload_dir runs on every wp_upload_dir() call, including one another plugin makes
+		// while plugins load, before core has loaded pluggable.php and the current user.
+		// That call is not the upload: keep its directory. The upload comes later and is checked.
+		if ( ! function_exists( 'wp_get_current_user' ) ) {
 			return $pathdata;
 		}
 		// Check if the user has the rights to upload files.
@@ -1859,7 +1861,12 @@ class Modula_Gallery_Upload {
 		}
 		ob_start();
 		?>
-		<p><?php echo wp_kses_post( sprintf( __( 'Some files could not be uploaded in <a href="%1$s" target="_blank">gallery ID %2$s</a>. Please check the following paths:', 'modula-best-grid-gallery' ), esc_url( admin_url( 'post.php?post=' . absint( $gallery_id ) . '&action=edit#!layout' ) ), $gallery_id ) ); ?></p>
+		<p>
+		<?php
+		/* translators: 1: URL of the gallery's edit screen, 2: gallery ID */
+		echo wp_kses_post( sprintf( __( 'Some files could not be uploaded in <a href="%1$s" target="_blank">gallery ID %2$s</a>. Please check the following paths:', 'modula-best-grid-gallery' ), esc_url( admin_url( 'post.php?post=' . absint( $gallery_id ) . '&action=edit#!layout' ) ), $gallery_id ) );
+		?>
+		</p>
 		<ul>
 			<?php
 			if ( ! empty( $uploaded_files['folders'] ) ) {
@@ -1960,28 +1967,66 @@ class Modula_Gallery_Upload {
 		if ( false === $catalog ) {
 			return 'ambiguous';
 		}
-		return Modula_Folder_Import_Path::resolve_attachment_id( $relative, $catalog );
+		return Modula_Folder_Import_Path::resolve_owner( $relative, $catalog['registered'], $catalog['derived'] );
 	}
 
 	/**
 	 * @param string $relative Uploads-relative path.
-	 * @return array<int, string[]>|false Catalog, or false when lookup cannot be trusted.
+	 * @return array{registered: array<int, string[]>, derived: array<int, string[]>}|false
+	 *         Files WordPress registers and files derived from them, per attachment; false when lookup cannot be trusted.
 	 */
 	private function folder_import_owned_files_catalog( $relative ) {
 		$ids = $this->folder_import_candidate_attachment_ids( $relative );
 		if ( false === $ids ) {
 			return false;
 		}
-		$catalog = array();
+		$catalog = array(
+			'registered' => array(),
+			'derived'    => array(),
+		);
 		foreach ( $ids as $id ) {
-			$attached       = get_post_meta( $id, '_wp_attached_file', true );
-			$meta           = wp_get_attachment_metadata( $id );
-			$catalog[ $id ] = Modula_Folder_Import_Path::owned_uploads_relatives(
-				is_string( $attached ) ? $attached : '',
-				is_array( $meta ) ? $meta : array()
+			$attached = get_post_meta( $id, '_wp_attached_file', true );
+			$attached = is_string( $attached ) ? $attached : '';
+			$meta     = wp_get_attachment_metadata( $id );
+			$meta     = is_array( $meta ) ? $meta : array();
+			$owned    = Modula_Folder_Import_Path::owned_uploads_relatives( $attached, $meta );
+
+			$catalog['registered'][ $id ] = $owned;
+			$catalog['derived'][ $id ]    = Modula_Folder_Import_Path::derived_uploads_relatives(
+				$owned,
+				$this->folder_import_crop_relatives( $attached, $meta )
 			);
 		}
 		return $catalog;
+	}
+
+	/**
+	 * Uploads-relative paths of the Modula crops recorded for an attachment.
+	 *
+	 * @param string               $attached _wp_attached_file relative path.
+	 * @param array<string, mixed> $meta     Attachment metadata.
+	 * @return string[]
+	 */
+	private function folder_import_crop_relatives( $attached, $meta ) {
+		$suffixes = isset( $meta['image_meta']['resized_images'] ) ? $meta['image_meta']['resized_images'] : array();
+		if ( '' === $attached || ! is_array( $suffixes ) || array() === $suffixes ) {
+			return array();
+		}
+		if ( ! class_exists( 'Modula_Image' ) ) {
+			require_once dirname( __DIR__ ) . '/media/class-modula-image.php';
+		}
+		$crops = array();
+		foreach ( $suffixes as $suffix ) {
+			// A suffix is part of a file name; anything else cannot name a crop.
+			if ( ! is_string( $suffix ) || ! preg_match( Modula_Folder_Import_Path::CROP_SUFFIX_PATTERN, $suffix ) ) {
+				continue;
+			}
+			foreach ( Modula_Image::crop_file_paths( $attached, $suffix ) as $crop ) {
+				// pathinfo() gives '.' as the directory of a file at the uploads root.
+				$crops[] = 0 === strpos( $crop, './' ) ? substr( $crop, 2 ) : $crop;
+			}
+		}
+		return $crops;
 	}
 
 	/**
@@ -2017,25 +2062,44 @@ class Modula_Gallery_Upload {
 			$ids = array_merge( $ids, $found );
 		}
 
-		$dir = dirname( $relative );
-		if ( '.' !== $dir && '' !== $dir ) {
-			$like    = $wpdb->esc_like( $dir . '/' ) . '%';
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- same-directory intermediate/thumbnail owners.
-			$dir_ids = $wpdb->get_col(
+		foreach ( $this->folder_import_owner_like_patterns( $relative ) as $like ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- same-directory intermediate/derivative owners.
+			$like_ids = $wpdb->get_col(
 				$wpdb->prepare(
 					"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = %s AND meta_value LIKE %s",
 					'_wp_attached_file',
 					$like
 				)
 			);
-			if ( ! is_array( $dir_ids ) ) {
+			if ( ! is_array( $like_ids ) ) {
 				return false;
 			}
-			$ids = array_merge( $ids, $dir_ids );
+			$ids = array_merge( $ids, $like_ids );
 		}
 
 		$ids = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
 		return $ids;
+	}
+
+	/**
+	 * LIKE patterns for `_wp_attached_file` values that may own a size or derivative of this path:
+	 * every attachment of its directory, or at the uploads root (no directory to match),
+	 * the attachments named after one of its parent stems (`x-1024x768_c.jpg`, `x.webp` → `x.*`).
+	 *
+	 * @param string $relative Uploads-relative path.
+	 * @return string[]
+	 */
+	private function folder_import_owner_like_patterns( $relative ) {
+		global $wpdb;
+		$dir = dirname( $relative );
+		if ( '.' !== $dir && '' !== $dir ) {
+			return array( $wpdb->esc_like( $dir . '/' ) . '%' );
+		}
+		$patterns = array();
+		foreach ( Modula_Folder_Import_Path::derivative_lookup_stems( $relative ) as $stem ) {
+			$patterns[] = $wpdb->esc_like( $stem . '.' ) . '%';
+		}
+		return $patterns;
 	}
 
 	/**
@@ -2081,22 +2145,81 @@ class Modula_Gallery_Upload {
 	}
 
 	/**
-	 * Unlink a Folder import source after successful sideload, only when it is still under uploads.
+	 * Unlink a Folder import source after successful sideload, only when it is still
+	 * under a root the current user may import from (checked again here: the caller
+	 * may not have checked it).
 	 *
 	 * @param string $file_path Source path passed to sideload.
 	 * @return void
 	 */
 	private function maybe_delete_folder_import_source( $file_path ) {
-		$real    = realpath( $file_path );
-		$uploads = wp_upload_dir();
-		$base    = isset( $uploads['basedir'] ) ? realpath( $uploads['basedir'] ) : false;
-		if ( false === $real || false === $base || ! Modula_Folder_Import_Path::is_path_under_root( $real, $base ) ) {
+		$real = realpath( $file_path );
+		if ( false === $real || ! $this->is_allowed_folder_import_source( $real ) ) {
 			return;
 		}
 		if ( ! is_file( $real ) ) {
 			return;
 		}
 		wp_delete_file( $real );
+	}
+
+	/**
+	 * Whether the current user may import (and, after its checks, delete) this source:
+	 * it is under uploads and under the folder import browse root or one of the user's
+	 * own unexpired ZIP extraction directories.
+	 *
+	 * @param string $real_path Realpath'd source.
+	 * @return bool
+	 */
+	private function is_allowed_folder_import_source( $real_path ) {
+		$uploads = wp_upload_dir( null, false );
+		$base    = isset( $uploads['basedir'] ) ? realpath( $uploads['basedir'] ) : false;
+		if ( false === $base ) {
+			return false;
+		}
+		$roots       = array_keys( $this->zip_extraction_dirs( get_current_user_id() ) );
+		$browse_root = $this->get_folder_import_browse_root( false );
+		// realpath( '' ) is the working directory: an empty filtered root allows nothing.
+		$browse = '' === $browse_root ? false : realpath( $browse_root );
+		if ( false !== $browse ) {
+			$roots[] = $browse;
+		}
+		return Modula_Folder_Import_Path::is_allowed_source( $real_path, $base, $roots );
+	}
+
+	/**
+	 * The user's unexpired ZIP extraction directories.
+	 *
+	 * @param int $user_id User ID; none for logged-out requests.
+	 * @return array<string, int> Realpath => expiry.
+	 */
+	private function zip_extraction_dirs( $user_id ) {
+		if ( $user_id < 1 ) {
+			return array();
+		}
+		return Modula_Folder_Import_Path::unexpired_zip_dirs(
+			get_user_meta( $user_id, Modula_Folder_Import_Path::ZIP_DIRS_META, true ),
+			time()
+		);
+	}
+
+	/**
+	 * Allow the current user to import from a ZIP extraction directory their unzip created.
+	 * If the record is not stored, importing from it is refused: nothing else widens the roots.
+	 *
+	 * @param string $dir Realpath of the extraction directory.
+	 * @return void
+	 */
+	private function record_zip_extraction_dir( $dir ) {
+		$user_id = get_current_user_id();
+		if ( $user_id < 1 ) {
+			return;
+		}
+		update_user_meta(
+			$user_id,
+			Modula_Folder_Import_Path::ZIP_DIRS_META,
+			Modula_Folder_Import_Path::record_zip_dir( get_user_meta( $user_id, Modula_Folder_Import_Path::ZIP_DIRS_META, true ), $dir, time() )
+		);
 	}
 }
 

@@ -1,3 +1,8 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
 <script type="text/html" id="tmpl-modula-image">
 	<div class="modula-single-image-content {{data.orientation}}" <# if ( data.full != '' ) { #> style="background-image:url('{{ data.thumbnail }}'); background-position: {{ data.valign }} {{ data.halign }};" <# } #> >
 		<?php do_action( 'modula_admin_gallery_image_start' ); ?>
@@ -18,7 +23,7 @@
 <script type="text/html" id="tmpl-modula-image-editor">
 	<div class="modula-ai-report">
 		<button class="modula-ai-report-button button button-primary media-button button-large" id="modula-ai-report-generate-button" data-action="<# if ( data.report ) { #>refresh<# } else { #>generate<# } #>">
-		<?php echo Modula_Helper::get_icon( 'ai' ); ?>
+		<?php echo Modula_Helper::get_icon( 'ai' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?>
 		<span class="modula-ai-btn-text">
 		<# if ( data.report ) { #>
 				<?php esc_html_e( 'Regenerate with Modula AI', 'modula-best-grid-gallery' ); ?>
@@ -199,13 +204,6 @@
 	<# if ( 'undefined' != typeof data.pos && data.pos != '' && 'bottom' == data.pos ) { #>
 		<select id="modula_gallery_select_bottom" name="modula_gallery_select_bottom" style="display:none;">
 			<# _.each(data.posts, function(post) { #>
-				<option value="{{ post.id }}">{{ post.title }}</option>
-			<# }); #>
-		</select>
-	<# }  #>
-	<# if ( 'undefined' == typeof data.pos || data.pos == '' ) { #>
-		<select id="modula_gallery_select" name="modula_gallery_select">
-			<# _.each(data, function(post) { #>
 				<option value="{{ post.id }}">{{ post.title }}</option>
 			<# }); #>
 		</select>

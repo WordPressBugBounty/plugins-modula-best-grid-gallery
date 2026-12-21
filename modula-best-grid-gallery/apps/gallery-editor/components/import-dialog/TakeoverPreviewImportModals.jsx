@@ -1,15 +1,21 @@
 /**
  * Mounts takeover Add New import flows: folder, ZIP, and registry-driven extension modals.
- * Folder/ZIP implementations are registered by Pro (`window.modula.proCore`).
+ * Folder and ZIP import are Lite's own (free since paid-code-to-pro 07). An
+ * older Pro that still registers its copy on `window.modula.proCore` finds no
+ * registry there, so only these modals mount.
  */
+import { lazy } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Spinner } from 'admin-ui';
 import { AdminUiScope } from 'editor-shell';
 import { useExtensionImportHost } from '../../platform/ExtensionImportHostContext';
-import { getAddNewEntitlements } from '../../utils/addNewEntitlements';
-import { useProCoreRegistration } from '../../hooks/useProCoreRegistration';
 import LazySettingsEditorBoundary from '../shell/LazySettingsEditorBoundary';
 import TakeoverExtensionImportModals from './TakeoverExtensionImportModals';
+
+// Code-split: loaded the first time the Add menu opens the flow.
+const FolderImportModal = lazy(() => import('./FolderImportModal'));
+const ZipImporter = lazy(() => import('./ZipImporter'));
+const ZipImportModal = lazy(() => import('./ZipImportModal'));
 
 function ImportModalFallback() {
 	return (
@@ -29,11 +35,7 @@ function ImportModalFallback() {
 /**
  * @param {{
  *   galleryId: number,
- *   editor: {
- *     isPro?: boolean,
- *     folderBrowseRoot?: string,
- *     extensionEntitlements?: Record<string, { available?: boolean, enabled?: boolean }>,
- *   },
+ *   editor: Record<string, unknown> & { folderBrowseRoot?: string },
  *   openFlow: 'folder' | 'zip' | 'content-galleries' | 'instagram' | 'video' | 'video-playlist' | null,
  *   onClose: () => void,
  *   zipSession: ReturnType<import('../../hooks/useTakeoverZipImportSession').useTakeoverZipImportSession>,
@@ -47,25 +49,12 @@ export default function TakeoverPreviewImportModals({
 	zipSession,
 }) {
 	const { uploadPosition, invalidateBootstrap } = useExtensionImportHost();
-	const proCore = useProCoreRegistration();
-	const FolderImportModal = proCore?.FolderImportModal;
-	const addNewEntitlements = getAddNewEntitlements(editor);
-	const folderZipAllowed =
-		(openFlow === 'folder' && addNewEntitlements.folderImport) ||
-		(openFlow === 'zip' && addNewEntitlements.zipImport);
 
 	if (!galleryId || !openFlow) {
 		return null;
 	}
 
-	if ((openFlow === 'folder' || openFlow === 'zip') && !folderZipAllowed) {
-		return null;
-	}
-
 	if (openFlow === 'folder') {
-		if (!FolderImportModal) {
-			return null;
-		}
 		return (
 			<LazySettingsEditorBoundary fallback={<ImportModalFallback />}>
 				<FolderImportModal
@@ -88,8 +77,6 @@ export default function TakeoverPreviewImportModals({
 					uploadPosition={uploadPosition}
 					onClose={onClose}
 					zipSession={zipSession}
-					ZipImporter={proCore?.ZipImporter}
-					ZipImportModal={proCore?.ZipImportModal}
 				/>
 			</LazySettingsEditorBoundary>
 		);
@@ -111,8 +98,6 @@ export default function TakeoverPreviewImportModals({
  *   uploadPosition: 'start' | 'end',
  *   onClose: () => void,
  *   zipSession: ReturnType<import('../../hooks/useTakeoverZipImportSession').useTakeoverZipImportSession>,
- *   ZipImporter?: import('react').ComponentType<Record<string, unknown>>,
- *   ZipImportModal?: import('react').ComponentType<Record<string, unknown>>,
  * }} props
  */
 function TakeoverZipImportFlow({
@@ -120,8 +105,6 @@ function TakeoverZipImportFlow({
 	uploadPosition,
 	onClose,
 	zipSession,
-	ZipImporter,
-	ZipImportModal,
 }) {
 	const {
 		zipImporterRef,
@@ -133,10 +116,6 @@ function TakeoverZipImportFlow({
 		setZipDeleteAfter,
 		handleZipSuccess,
 	} = zipSession;
-
-	if (!ZipImporter || !ZipImportModal) {
-		return null;
-	}
 
 	return (
 		<>

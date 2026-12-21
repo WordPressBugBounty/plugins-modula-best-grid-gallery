@@ -1,6 +1,7 @@
 /**
- * Image edit panel — "More settings": Video, EXIF, Watermark and Advanced
- * (the CSS class) as sections that start collapsed. Their open state lives in the settings panel's
+ * Image edit panel — "More settings": Video, the sections Pro adds
+ * (`imageEditSection`: EXIF's, the watermark's) and Advanced (the CSS class) as
+ * sections that start collapsed. Their open state lives in the settings panel's
  * sections context, so it survives previous/next and leaving the panel.
  */
 import { useId } from '@wordpress/element';
@@ -14,7 +15,7 @@ import {
 	TextInput,
 } from 'admin-ui';
 import { useSettingsPanelSections } from '../../context/SettingsPanelSectionsContext';
-import WatermarkActionButtonSlot from '../field/WatermarkActionButtonSlot';
+import { useEditorSlot } from '../../hooks/useEditorSlot';
 import { ITEM_CSS_CLASS_KEY } from '../../utils/galleryItemFields';
 import ImageEditCssClassField from './ImageEditCssClassField';
 import ItemEditField from './ItemEditField';
@@ -46,28 +47,6 @@ const VIDEO_TRI_STATE_FIELDS = [
 		label: __('Autoplay in lightbox', 'modula-best-grid-gallery'),
 	},
 	{ name: 'loop_video', label: __('Loop video', 'modula-best-grid-gallery') },
-];
-
-const EXIF_FIELDS = [
-	{
-		name: 'exif_camera',
-		label: __('Camera model', 'modula-best-grid-gallery'),
-	},
-	{ name: 'exif_lens', label: __('Lens', 'modula-best-grid-gallery') },
-	{
-		name: 'exif_focal_length',
-		label: __('Focal length', 'modula-best-grid-gallery'),
-	},
-	{
-		name: 'exif_shutter_speed',
-		label: __('Shutter speed', 'modula-best-grid-gallery'),
-	},
-	{
-		name: 'exif_aperture',
-		label: __('Aperture', 'modula-best-grid-gallery'),
-	},
-	{ name: 'exif_iso', label: __('ISO', 'modula-best-grid-gallery') },
-	{ name: 'exif_date', label: __('Date taken', 'modula-best-grid-gallery') },
 ];
 
 /**
@@ -151,64 +130,30 @@ function VideoFields({ form, baseId }) {
 
 /**
  * @param {Object}  props
- * @param {number}  props.attachmentId
- * @param {boolean} props.applied      The item's `watermarkApplied`.
- */
-function WatermarkFields({ attachmentId, applied }) {
-	return (
-		<div className="modula-gallery-item-edit-panel__watermark">
-			<p className="modula-gallery-item-edit-panel__watermark-status">
-				<span>{__('On this image', 'modula-best-grid-gallery')}</span>
-				<span className="modula-gallery-item-edit-panel__watermark-state">
-					{applied
-						? __('Applied', 'modula-best-grid-gallery')
-						: __('Not applied', 'modula-best-grid-gallery')}
-				</span>
-			</p>
-			{attachmentId > 0 ? (
-				<div className="modula-gallery-item-edit-panel__watermark-actions">
-					<WatermarkActionButtonSlot
-						action="apply_watermark"
-						buttonLabel={__(
-							'Apply on image',
-							'modula-best-grid-gallery'
-						)}
-						imageId={attachmentId}
-						mini
-					/>
-					<WatermarkActionButtonSlot
-						action="remove_watermark"
-						buttonLabel={__(
-							'Remove from image',
-							'modula-best-grid-gallery'
-						)}
-						imageId={attachmentId}
-						mini
-					/>
-				</div>
-			) : null}
-		</div>
-	);
-}
-
-/**
- * @param {Object}  props
- * @param {Object}  props.form             Image metadata form.
+ * @param {Object}  props.form         Image metadata form.
+ * @param {Object}  props.item         The canvas item being edited.
  * @param {number}  props.attachmentId
  * @param {boolean} props.showVideo
- * @param {boolean} props.showExif
- * @param {boolean} props.showWatermark
- * @param {boolean} props.watermarkApplied
+ * @param {Object}  [props.settings]   The gallery's grouped settings form values.
+ * @param {boolean} [props.onStorage]  The item's file is on storage.
  */
 export default function ImageEditMoreSettings({
 	form,
+	item,
 	attachmentId,
 	showVideo,
-	showExif,
-	showWatermark,
-	watermarkApplied,
+	settings,
+	onStorage = false,
 }) {
 	const baseId = `modula-item-more-${useId()}`;
+	// Sections Pro adds (the `imageEditSection` editor slot, ADR 0062 part 5), such as EXIF's and the watermark's.
+	const sectionContext = { item, attachmentId, form, settings, onStorage };
+	// A `main` section is a card of the main column (`ImageEditMainSections`).
+	const slotSections = useEditorSlot('imageEditSection').filter(
+		(entry) =>
+			entry.placement !== 'main' &&
+			(!entry.isShown || entry.isShown(sectionContext))
+	);
 	return (
 		<section
 			className="modula-settings-panel__more"
@@ -229,29 +174,15 @@ export default function ImageEditMoreSettings({
 						<VideoFields form={form} baseId={baseId} />
 					</MoreSection>
 				) : null}
-				{showExif ? (
+				{slotSections.map((entry) => (
 					<MoreSection
-						id="exif"
-						title={__('EXIF', 'modula-best-grid-gallery')}
+						key={entry.id}
+						id={entry.id}
+						title={entry.title}
 					>
-						<TextFields
-							form={form}
-							fields={EXIF_FIELDS}
-							baseId={baseId}
-						/>
+						{entry.render(sectionContext)}
 					</MoreSection>
-				) : null}
-				{showWatermark ? (
-					<MoreSection
-						id="watermark"
-						title={__('Watermark', 'modula-best-grid-gallery')}
-					>
-						<WatermarkFields
-							attachmentId={attachmentId}
-							applied={watermarkApplied}
-						/>
-					</MoreSection>
-				) : null}
+				))}
 				<MoreSection
 					id="advanced"
 					title={__('Advanced', 'modula-best-grid-gallery')}

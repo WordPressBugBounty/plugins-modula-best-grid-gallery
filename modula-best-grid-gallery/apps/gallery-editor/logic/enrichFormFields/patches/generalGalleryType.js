@@ -36,6 +36,37 @@ export function buildOptionGatesFromProEnhancements(pe) {
 }
 
 /**
+ * A paid type Lite presents by name is an option of the compiled select but
+ * joins the enum only when Pro registers it (settingsContributions). One that
+ * is still missing from the merged enum would render as Masonry, so it is
+ * locked whatever its own gate says (ADR 0062 part 2; paid-code-to-pro 30).
+ * Its presented gate rides along (`presentedGate`) for the upsell without Pro.
+ *
+ * @param {Record<string, Object>|null} gates      Gates from proEnhancements.
+ * @param {string[]}                    options    The select's options.
+ * @param {unknown}                     schemaEnum The merged enum of `general.type`.
+ * @return {Record<string, Object>|null} Gates with unregistered values marked.
+ */
+function withUnregisteredGates(gates, options, schemaEnum) {
+	if (!Array.isArray(schemaEnum) || schemaEnum.length === 0) {
+		return gates;
+	}
+	const registered = new Set(schemaEnum.map(String));
+	const unregistered = options.filter((value) => !registered.has(value));
+	if (unregistered.length === 0) {
+		return gates;
+	}
+	const next = { ...(gates || {}) };
+	for (const value of unregistered) {
+		next[value] = {
+			kind: 'requiresRegistration',
+			presentedGate: next[value] ?? null,
+		};
+	}
+	return next;
+}
+
+/**
  * @param {unknown} raw
  * @return {{ id: string, label: string, values: string[] }[]}
  */
@@ -91,11 +122,14 @@ export function patchGeneralGalleryTypeField(field) {
 		field.schema && typeof field.schema === 'object'
 			? field.schema.proEnhancements
 			: null;
-	const optionGates = buildOptionGatesFromProEnhancements(pe);
-
 	const schemaOptions = Array.isArray(field.control?.options)
 		? field.control.options.map(String).filter(Boolean)
 		: [];
+	const optionGates = withUnregisteredGates(
+		buildOptionGatesFromProEnhancements(pe),
+		schemaOptions,
+		field.schema?.enum
+	);
 
 	let optionGroups = normalizeOptionGroups(
 		field.control?.optionGroups ?? field.schema?.editorOptionGroups

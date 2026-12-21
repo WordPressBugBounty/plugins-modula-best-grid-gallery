@@ -4,33 +4,37 @@
  * @package
  */
 
+import { ATTR, classes, ownClass } from './lightboxDomNames.js';
+
 export const MODULA_TOOLBAR_MORE_KEY = 'modulaMore';
 
+const BUTTON_CLASS = classes('button');
+
 const MORE_BUTTON_TPL =
-	'<button type="button" class="f-button modula-lightbox-toolbar-more" data-modula-toolbar-more title="{{MORE}}">' +
+	`<button type="button" class="${BUTTON_CLASS} modula-lightbox-toolbar-more" data-modula-toolbar-more title="{{MORE}}">` +
 	'<svg tabindex="-1" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
 	'<circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/>' +
 	'</svg></button>';
 
-/** Built-in Fancybox carousel toolbar templates (subset used by Modula). */
+/** Built-in Lightbox carousel toolbar templates (subset used by Modula). */
 const BUILTIN_TOOLBAR_ITEM_TPLS = {
 	toggleFull: {
-		tpl: '<button data-panzoom-action="toggleFull" class="f-button" title="{{TOGGLE_FULL}}"><svg><g><line x1="11" y1="8" x2="11" y2="14"></line></g><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.35-4.35M8 11h6"/></svg></button>',
+		tpl: `<button data-panzoom-action="toggleFull" class="${BUTTON_CLASS}" title="{{TOGGLE_FULL}}"><svg><g><line x1="11" y1="8" x2="11" y2="14"></line></g><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.35-4.35M8 11h6"/></svg></button>`,
 	},
 	download: {
-		tpl: '<button data-carousel-download class="f-button" title="{{DOWNLOAD}}"><svg><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12"/></svg></button>',
+		tpl: `<button data-carousel-download class="${BUTTON_CLASS}" title="{{DOWNLOAD}}"><svg><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12"/></svg></button>`,
 	},
 	thumbs: {
-		tpl: '<button data-thumbs-action="toggle" class="f-button" title="{{TOGGLE_THUMBS}}"><svg><rect width="18" height="14" x="3" y="3" rx="2"/><path d="M4 21h1M9 21h1M14 21h1M19 21h1"/></svg></button>',
+		tpl: `<button data-thumbs-action="toggle" class="${BUTTON_CLASS}" title="{{TOGGLE_THUMBS}}"><svg><rect width="18" height="14" x="3" y="3" rx="2"/><path d="M4 21h1M9 21h1M14 21h1M19 21h1"/></svg></button>`,
 	},
 	fullscreen: {
-		tpl: '<button data-fullscreen-action="toggle" class="f-button" title="{{TOGGLE_FULLSCREEN}}"><svg><g><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></g><g><path d="M15 19v-2a2 2 0 0 1 2-2h2M15 5v2a2 2 0 0 0 2 2h2M5 15h2a2 2 0 0 1 2 2v2M5 9h2a2 2 0 0 0 2-2V5"/></g></svg></button>',
+		tpl: `<button data-fullscreen-action="toggle" class="${BUTTON_CLASS}" title="{{TOGGLE_FULLSCREEN}}"><svg><g><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></g><g><path d="M15 19v-2a2 2 0 0 1 2-2h2M15 5v2a2 2 0 0 0 2 2h2M5 15h2a2 2 0 0 1 2 2v2M5 9h2a2 2 0 0 0 2-2V5"/></g></svg></button>`,
 	},
 	autoplay: {
-		tpl: '<button data-autoplay-action="toggle" class="f-button" title="{{TOGGLE_AUTOPLAY}}"><svg><g><path d="M5 3.5 19 12 5 20.5Z"/></g><g><path d="M8 4v15M17 4v15"/></g></svg></button>',
+		tpl: `<button data-autoplay-action="toggle" class="${BUTTON_CLASS}" title="{{TOGGLE_AUTOPLAY}}"><svg><g><path d="M5 3.5 19 12 5 20.5Z"/></g><g><path d="M8 4v15M17 4v15"/></g></svg></button>`,
 	},
 	close: {
-		tpl: '<button class="f-button" title="{{CLOSE}}" data-fancybox-close><svg tabindex="-1" width="24" height="24" viewBox="0 0 24 24"><path d="M19.286 4.714 4.714 19.286M4.714 4.714l14.572 14.572" /></svg></button>',
+		tpl: `<button class="${BUTTON_CLASS}" title="{{CLOSE}}" ${ATTR.close}><svg tabindex="-1" width="24" height="24" viewBox="0 0 24 24"><path d="M19.286 4.714 4.714 19.286M4.714 4.714l14.572 14.572" /></svg></button>`,
 	},
 };
 
@@ -152,7 +156,7 @@ export function applyCompactCarouselToolbar(carousel) {
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
+ * @param {Object} fancybox
  * @param {string}                                                             key
  * @param {Object}                                                             itemConfig
  */
@@ -160,7 +164,7 @@ function wireCompactToolbarOverflowItem(fancybox, key, itemConfig) {
 	if (key === 'toggleComments') {
 		return () => {
 			const layoutContainer = document.querySelector(
-				'.fancybox__container.has-modula-comments'
+				`.${ownClass('container')}.has-modula-comments`
 			);
 			if (layoutContainer instanceof HTMLElement) {
 				layoutContainer.classList.toggle('sidebar-hidden');
@@ -181,7 +185,7 @@ function wireCompactToolbarOverflowItem(fancybox, key, itemConfig) {
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance}                      fancybox
+ * @param {Object}                      fancybox
  * @param {HTMLElement}                                                                             anchor
  * @param {{ overflowKeys?: string[], items?: Record<string, { tpl?: string, click?: Function }> }} config
  */
@@ -226,7 +230,9 @@ function openCompactToolbarOverflowPanel(fancybox, anchor, config) {
 		wrapper.setAttribute('role', 'none');
 		wrapper.innerHTML = html;
 
-		const control = wrapper.querySelector('.f-button, a.f-button');
+		const control = wrapper.querySelector(
+			`.${ownClass('button')}, a.${ownClass('button')}`
+		);
 		if (!(control instanceof HTMLElement)) {
 			continue;
 		}
@@ -270,7 +276,7 @@ function openCompactToolbarOverflowPanel(fancybox, anchor, config) {
 		panel.append(wrapper);
 	}
 
-	const column = anchor.closest('.f-carousel__toolbar__column.is-right');
+	const column = anchor.closest('.modula-carousel__toolbar__column.is-right');
 	const host = column instanceof HTMLElement ? column : anchor.parentElement;
 	if (!(host instanceof HTMLElement)) {
 		return;
@@ -308,7 +314,7 @@ function onCompactToolbarDocumentKeydown(event) {
 	}
 	document
 		.querySelectorAll(
-			'.fancybox__container.modula-lightbox-toolbar-overflow-open'
+			`.${ownClass('container')}.modula-lightbox-toolbar-overflow-open`
 		)
 		.forEach((node) => {
 			if (node instanceof HTMLElement) {
@@ -318,7 +324,7 @@ function onCompactToolbarDocumentKeydown(event) {
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
+ * @param {Object} fancybox
  */
 export function attachModulaLightboxCompactToolbar(fancybox) {
 	const config = fancybox.getOptions?.()?.modulaCompactToolbar;
@@ -382,7 +388,7 @@ export function attachModulaLightboxCompactToolbar(fancybox) {
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
+ * @param {Object} fancybox
  */
 export function detachModulaLightboxCompactToolbar(fancybox) {
 	const container = fancybox.getContainer?.();

@@ -19,40 +19,17 @@ class ModulaGutenberg {
 	registerBlock() {
 		this.blockName = 'modula/gallery';
 
+		// WordPress saves every attribute declared here in the page content. What
+		// the editor fetches (photos, settings, loading status) must stay
+		// undeclared: it then lives on the block only while the page is open.
 		this.blockAttributes = {
 			id: {
 				type: 'number',
 				default: 0,
 			},
-			images: {
-				type: 'array',
-				default: [],
-			},
-			status: {
-				type: 'string',
-				default: 'ready',
-			},
-			galleryId: {
-				type: 'number',
-				default: 0,
-			},
-			defaultSettings: {
-				type: 'object',
-				default: [],
-			},
 			galleryType: {
 				type: 'string',
 				default: 'none',
-			},
-			// Attribute for current gallery
-			currentGallery: {
-				type: 'object',
-				default: {},
-			},
-			// Attribute for current gallery option in selectize
-			currentSelectize: {
-				type: 'array',
-				default: [],
 			},
 			proInstalled: {
 				type: 'boolean',
@@ -67,7 +44,11 @@ class ModulaGutenberg {
 				'Make your galleries stand out.',
 				'modula-best-grid-gallery'
 			),
-			keywords: [__('gallery'), __('modula'), __('images')],
+			keywords: [
+				__('gallery', 'modula-best-grid-gallery'),
+				__('modula', 'modula-best-grid-gallery'),
+				__('images', 'modula-best-grid-gallery'),
+			],
 			category: 'common',
 			supports: {
 				align: true,

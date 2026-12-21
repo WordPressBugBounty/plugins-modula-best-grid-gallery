@@ -147,7 +147,7 @@ export function letVisitorsMovePrints(host) {
 		drag = null;
 	};
 	// Capture phase on the host: the click after a drag reaches neither the
-	// item's link nor the lightbox (React and Fancybox listen above the host).
+	// item's link nor the lightbox (React and Lightbox listen above the host).
 	const onClick = (event) => {
 		if (!swallowClick) {
 			return;

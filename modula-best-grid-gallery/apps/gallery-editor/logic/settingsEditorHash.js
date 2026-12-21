@@ -57,7 +57,7 @@ const LEGACY_HASH_TO_CATEGORY = {
 
 /**
  * Parse the takeover category fragment from `#!category` only.
- * Plain hashes (e.g. Fancybox deeplink `#modulagallery-123-1`) are ignored.
+ * Plain hashes (e.g. Lightbox deeplink `#modulagallery-123-1`) are ignored.
  *
  * @return {string}
  */

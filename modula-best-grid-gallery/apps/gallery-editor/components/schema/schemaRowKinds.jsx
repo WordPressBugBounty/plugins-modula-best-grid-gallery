@@ -5,13 +5,15 @@
  * other kind is a control in `field/fieldControlKinds.js`.
  */
 import { useGallerySettingsFormBundle } from '../../form/GallerySettingsFormContext';
-import { isEditorDisabledWhen } from '../../logic/fieldVisibility';
+import {
+	isEditorDisabledWhen,
+	readEditorFact,
+} from '../../logic/fieldVisibility';
 import EditorUpsellBlurb from '../upsell/EditorUpsellBlurb';
 import SpeedupHelpBlurb from '../upsell/SpeedupHelpBlurb';
-import ExifResultPreview from '../field/ExifResultPreview';
-import DeeplinkUrlPreview from '../field/DeeplinkUrlPreview';
 import GalleryDefaultsShellField from '../field/GalleryDefaultsShellField';
 import InstagramAccountSlot from '../field/InstagramAccountSlot';
+import { slottedSchemaRow } from '../field/fieldControlSlot';
 import FieldHelpInfoTip from './FieldHelpInfoTip';
 
 const ROW_CLASS = 'modula-settings-editor__field-row';
@@ -107,14 +109,32 @@ function HeadingRow({ field, fieldName, label, rowLocked }) {
 }
 
 /**
+ * A callout's text with its count: `control.countFact` names an editor fact
+ * (`EDITOR_FACTS`) whose number replaces `%d` in the text. The view showing
+ * the row follows the fact (its `useLive…` hook), so the count stays current.
+ *
+ * @param {string}           text      The callout's text.
+ * @param {string|undefined} countFact Fact name; none leaves the text as it is.
+ * @return {string} The text to show.
+ */
+export function withCountFact(text, countFact) {
+	if (typeof countFact !== 'string' || countFact === '') {
+		return text;
+	}
+	const count = Number(readEditorFact(countFact));
+	return text.replace('%d', String(Number.isFinite(count) ? count : 0));
+}
+
+/**
  * @param {SchemaRowContext} ctx
  */
 function InfoCalloutRow({ field, fieldName, label, rowLocked }) {
-	const text =
+	const description =
 		typeof field.editorDescription === 'string' &&
 		field.editorDescription.trim() !== ''
 			? field.editorDescription.trim()
 			: label;
+	const text = withCountFact(description, field.control?.countFact);
 
 	return (
 		<RowWithDisabledWhen
@@ -147,33 +167,23 @@ function SpeedupHelpRow() {
 }
 
 /**
- * @param {SchemaRowContext} ctx
+ * A settings preview row: greyed while the field's `editorDisabledWhen` holds.
+ * Pro's preview rows use it through the host (`window.modulaSettingsEditor`):
+ * EXIF's (paid-code-to-pro 34) and the photo link's URL (35).
+ *
+ * @param {Object}                    props
+ * @param {Object}                    props.field
+ * @param {string}                    props.fieldName
+ * @param {string}                    props.modifier  Row class modifier.
+ * @param {import('react').ReactNode} props.children  The preview.
  */
-function ExifResultPreviewRow({ field, fieldName }) {
+export function SchemaPreviewRow({ field, fieldName, modifier, children }) {
 	return (
 		<RowWithDisabledWhen
 			field={field}
-			className={`${ROW_CLASS} ${ROW_CLASS}--exif-result`}
+			className={`${ROW_CLASS} ${ROW_CLASS}--${modifier}`}
 		>
-			<BoundRow fieldName={fieldName}>
-				<ExifResultPreview />
-			</BoundRow>
-		</RowWithDisabledWhen>
-	);
-}
-
-/**
- * @param {SchemaRowContext} ctx
- */
-function DeeplinkUrlPreviewRow({ field, fieldName }) {
-	return (
-		<RowWithDisabledWhen
-			field={field}
-			className={`${ROW_CLASS} ${ROW_CLASS}--deeplink-url`}
-		>
-			<BoundRow fieldName={fieldName}>
-				<DeeplinkUrlPreview />
-			</BoundRow>
+			<BoundRow fieldName={fieldName}>{children}</BoundRow>
 		</RowWithDisabledWhen>
 	);
 }
@@ -212,19 +222,23 @@ const SCHEMA_ROW_RENDERERS = {
 	heading: HeadingRow,
 	infoCallout: InfoCalloutRow,
 	speedupHelp: SpeedupHelpRow,
-	exifResultPreview: ExifResultPreviewRow,
-	deeplinkUrlPreview: DeeplinkUrlPreviewRow,
 	galleryDefaultsShell: GalleryDefaultsShellRow,
 	instagramAccount: InstagramAccountRow,
 };
 
 /**
+ * Lite's row kind first, then a row Pro registered in the `fieldControl` editor slot.
+ *
  * @param {string|undefined} kind
+ * @param {Object[]}         [slotEntries] `fieldControl` editor slot entries.
  * @return {import('react').ComponentType<SchemaRowContext>|null} The row component, or null for a control kind.
  */
-export function getSchemaRowRenderer(kind) {
-	return typeof kind === 'string' &&
+export function getSchemaRowRenderer(kind, slotEntries = []) {
+	if (
+		typeof kind === 'string' &&
 		Object.prototype.hasOwnProperty.call(SCHEMA_ROW_RENDERERS, kind)
-		? SCHEMA_ROW_RENDERERS[kind]
-		: null;
+	) {
+		return SCHEMA_ROW_RENDERERS[kind];
+	}
+	return slottedSchemaRow(kind, slotEntries);
 }

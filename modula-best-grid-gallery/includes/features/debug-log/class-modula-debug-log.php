@@ -28,9 +28,28 @@ class Modula_Debug_Log {
 	const DIR_NAME = 'modula/debug';
 
 	/**
-	 * Log filename.
+	 * Name of the downloaded log, and the fixed on-disk name logs had before
+	 * the per-site token (still looked for, so an old log can be moved).
 	 */
 	const FILE_NAME = 'modula-debug.jsonl';
+
+	/**
+	 * Option holding the per-site random token in the on-disk log name.
+	 *
+	 * The token keeps the log's URL unguessable on servers that ignore the
+	 * folder's .htaccess (nginx, for example).
+	 */
+	const TOKEN_OPTION_KEY = 'modula_debug_log_token';
+
+	/**
+	 * Length of the file name token.
+	 */
+	const TOKEN_LENGTH = 32;
+
+	/**
+	 * Folder .htaccess: deny in Apache 2.4 and 2.2 syntax.
+	 */
+	const HTACCESS_RULES = "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
 
 	/**
 	 * Max log size in bytes (~2 MB).
@@ -300,12 +319,14 @@ class Modula_Debug_Log {
 		} catch ( Throwable $error ) { return false; }
 	}
 	private function clear_locked() {
-		$path = $this->get_log_path();
-		if ( '' === $path || ! is_file( $path ) ) {
-			return;
+		// A log left under the old fixed name goes too: with no token yet nothing else removes it while logging is off.
+		foreach ( array( $this->get_log_path(), $this->get_legacy_log_path() ) as $path ) {
+			if ( '' === $path || ! is_file( $path ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- CLI-safe clear; a failed delete must throw, and wp_delete_file()'s filter could skip it.
+			if ( ! @unlink( $path ) ) { throw new RuntimeException( 'Log clear unconfirmed.' ); }
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_unlink -- CLI-safe clear.
-		if ( ! @unlink( $path ) ) { throw new RuntimeException( 'Log clear unconfirmed.' ); }
 	}
 
 	/**
@@ -338,16 +359,60 @@ class Modula_Debug_Log {
 	}
 
 	/**
-	 * Absolute path to the JSONL file, or empty on failure.
+	 * Absolute path to the JSONL file, or empty when uploads or the token are unavailable.
+	 *
+	 * The only place the on-disk name is built. Reads never create the token,
+	 * so Diagnostics status and download never write.
 	 *
 	 * @return string
 	 */
 	private function get_log_path() {
-		$uploads = wp_upload_dir( null, false );
-		if ( ! empty( $uploads['error'] ) || empty( $uploads['basedir'] ) ) {
+		$dir   = $this->get_dir_path();
+		$token = $this->get_token();
+		if ( '' === $dir || '' === $token ) {
 			return '';
 		}
-		return trailingslashit( $uploads['basedir'] ) . self::DIR_NAME . '/' . self::FILE_NAME;
+		return $dir . '/modula-debug-' . $token . '.jsonl';
+	}
+
+	/**
+	 * Absolute path of the log under the fixed name older versions used, or empty when uploads are unavailable.
+	 *
+	 * @return string
+	 */
+	private function get_legacy_log_path() {
+		$dir = $this->get_dir_path();
+		return '' === $dir ? '' : $dir . '/' . self::FILE_NAME;
+	}
+
+	/**
+	 * Stored file name token, or empty when none (or a malformed one) is stored.
+	 *
+	 * @return string
+	 */
+	private function get_token() {
+		$token = get_option( self::TOKEN_OPTION_KEY, '' );
+		if ( ! is_string( $token ) || 1 !== preg_match( '/^[A-Za-z0-9]{16,64}$/', $token ) ) {
+			return '';
+		}
+		return $token;
+	}
+
+	/**
+	 * Stored token, generating and storing one when missing.
+	 *
+	 * @return string Token, or empty when it could not be stored.
+	 */
+	private function ensure_token() {
+		$token = $this->get_token();
+		if ( '' !== $token ) {
+			return $token;
+		}
+		$token = wp_generate_password( self::TOKEN_LENGTH, false, false );
+		if ( ! update_option( self::TOKEN_OPTION_KEY, $token, false ) ) {
+			return '';
+		}
+		return $token;
 	}
 
 	/**
@@ -378,7 +443,88 @@ class Modula_Debug_Log {
 		}
 		$this->write_protection_files( $dir );
 		if ( ! is_file( $dir . '/index.php' ) || ! is_file( $dir . '/.htaccess' ) ) { return ''; }
-		return $this->get_log_path();
+		if ( '' === $this->ensure_token() ) {
+			return '';
+		}
+		$path = $this->get_log_path();
+		// An old log still at its guessable URL means storage is not ready: enable reports it.
+		if ( ! $this->move_legacy_log( $dir, $path ) ) {
+			return '';
+		}
+		return $path;
+	}
+
+	/**
+	 * Move a log left under the old fixed name to the tokened path, so its URL stops answering.
+	 *
+	 * When a tokened log already exists, the old one is removed instead.
+	 *
+	 * @param string $dir  Directory.
+	 * @param string $path Tokened log path.
+	 * @return bool Whether no log is left under the old name.
+	 */
+	private function move_legacy_log( $dir, $path ) {
+		$legacy = $this->get_legacy_log_path();
+		if ( '' === $legacy || ! is_file( $legacy ) ) {
+			return true;
+		}
+		if ( ! wp_is_writable( $dir ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same-folder move of the plugin's own file.
+		if ( ! is_file( $path ) && rename( $legacy, $path ) ) {
+			return true;
+		}
+		return $this->delete_legacy_log( $legacy );
+	}
+
+	/**
+	 * @param string $legacy Old fixed-name log path.
+	 * @return bool Whether the file is gone (wp_delete_file() itself reports nothing).
+	 */
+	private function delete_legacy_log( $legacy ) {
+		wp_delete_file( $legacy );
+		clearstatcache( true, $legacy );
+		return ! is_file( $legacy );
+	}
+
+	/**
+	 * Deal with a log left under the old fixed name, for the upgrade routine.
+	 *
+	 * Logging on: moved to the tokened name, as enable and write do. Logging off:
+	 * removed, with the tokened log kept. With no old file nothing is created,
+	 * neither the folder nor the token.
+	 *
+	 * @return bool Whether no log is left under the old name.
+	 */
+	public function resolve_legacy_log() {
+		$legacy = $this->get_legacy_log_path();
+		if ( '' === $legacy || ! is_file( $legacy ) ) {
+			return true;
+		}
+		try {
+			return (bool) $this->with_lock(
+				function () {
+					return $this->resolve_legacy_log_locked();
+				}
+			);
+		} catch ( Throwable $error ) {
+			return false;
+		}
+	}
+
+	/**
+	 * @return bool Whether no log is left under the old name.
+	 */
+	private function resolve_legacy_log_locked() {
+		if ( $this->is_active() ) {
+			return '' !== $this->ensure_storage();
+		}
+		$legacy = $this->get_legacy_log_path();
+		if ( ! is_file( $legacy ) ) {
+			return true;
+		}
+		return $this->delete_legacy_log( $legacy );
 	}
 
 	/**
@@ -391,10 +537,44 @@ class Modula_Debug_Log {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			@file_put_contents( $index, "<?php\n// Silence is golden.\n" );
 		}
+		// Rewritten when it differs, so a folder protected by an older version gets the 2.4 rule too.
 		$htaccess = trailingslashit( $dir ) . '.htaccess';
-		if ( ! is_file( $htaccess ) ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		if ( ! is_file( $htaccess ) || self::HTACCESS_RULES !== file_get_contents( $htaccess ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			@file_put_contents( $htaccess, "Deny from all\n" );
+			@file_put_contents( $htaccess, self::HTACCESS_RULES );
+		}
+	}
+
+	/**
+	 * Remove the log folder's files, the folder when empty, and the token option (uninstall).
+	 *
+	 * Every `modula-debug*.jsonl` goes, so a log orphaned by a deleted token is removed too.
+	 *
+	 * @return void
+	 */
+	public static function delete_storage() {
+		self::get_instance()->delete_log_folder();
+		delete_option( self::TOKEN_OPTION_KEY );
+	}
+
+	/**
+	 * @return void
+	 */
+	private function delete_log_folder() {
+		$dir = $this->get_dir_path();
+		if ( '' === $dir || ! is_dir( $dir ) ) {
+			return;
+		}
+		$logs  = glob( $dir . '/modula-debug*.jsonl' );
+		$files = array_merge( is_array( $logs ) ? $logs : array(), array( $dir . '/index.php', $dir . '/.htaccess' ) );
+		foreach ( $files as $file ) {
+			if ( is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+		}
+		if ( array( '.', '..' ) === array_values( (array) scandir( $dir ) ) ) {
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- The plugin's own, now empty folder.
 		}
 	}
 

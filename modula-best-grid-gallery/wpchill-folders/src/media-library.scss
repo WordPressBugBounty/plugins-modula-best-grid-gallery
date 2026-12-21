@@ -1,0 +1,375 @@
+@use "design-system/styles";
+@use "folder-name-dialog";
+@use "folder-sidebar";
+@use "media-library-grid";
+@use "media-library-host";
+@use "sidebar-panels";
+
+.wpchill-folders-media-layout {
+	display: flex;
+	align-items: stretch;
+	gap: 16px;
+	margin-top: 8px;
+	min-height: var(--wpchill-folders-remaining-height, 0px);
+	box-sizing: border-box;
+}
+
+body.upload-php #wpbody-content:has(> .wpchill-folders-media-layout) {
+	padding-bottom: 0;
+}
+
+// Screen Options and Help float at the end of the line above the page. The
+// layout is a flex container, which never flows around a float: it would
+// narrow beside the links for its whole height and leave an empty band at
+// the window's edge. Out of flow at their static place, the links stay
+// under the Screen Options panel when it opens and sit over the layout's
+// top corner, beside the page title; the layout keeps WordPress's `.wrap`
+// margin at that edge. At 782px and below, where the sidebar stacks above
+// the files and would run under the links, the layout clears them instead,
+// as WordPress's `.wrap` does there.
+@media screen and (min-width: 783px) {
+
+	body.upload-php #wpbody-content:has(> .wpchill-folders-media-layout) {
+		position: relative;
+
+		> #screen-meta-links {
+			float: none;
+			position: absolute;
+			inset-inline-end: 0;
+			z-index: 1;
+		}
+
+		> .wpchill-folders-media-layout {
+			margin-inline-end: 20px;
+		}
+	}
+}
+
+// The aside (Media Library and media modal) is not the AdminUiRoot inside
+// it, so it takes admin-ui's light tokens for its own box.
+.wpchill-folders-sidebar {
+
+	@extend %modula-admin-ui-tokens;
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	width: 240px;
+	min-height: 0;
+	padding: 16px 6px;
+	background: var(--modula-admin-surface);
+	border: 1px solid var(--modula-admin-border);
+	border-radius: 4px;
+	position: relative;
+}
+
+.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal) {
+	display: flex;
+	flex-direction: column;
+	align-self: stretch;
+	max-height: var(--wpchill-folders-remaining-height, none);
+}
+
+// A row's ⋮ menu may rise past the sidebar's scrolling part, over its New
+// folder button, up to the admin bar's foot (admin-ui Popover): nothing else
+// sticks over this page. Not in the media modal, whose sidebar is a layer
+// under the modal's own tabs and toolbar: there the menu keeps to the
+// column's height (mountModalFolderSidebar() marks the column as the menu's
+// frame). Not at 600px and below either: there the
+// admin bar scrolls with the page (absolute, 46px, over the menu), its foot
+// is no fixed length, and the sticky top token is 0. Undeclared, the menu
+// keeps to the top of the sidebar when the sidebar scrolls (below the bar).
+@media screen and (min-width: 601px) {
+
+	.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal) {
+		--modula-admin-popover-top: var(--modula-admin-sticky-top);
+	}
+}
+
+.wpchill-folders-sidebar--modal {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 var(--wpchill-folders-modal-sidebar-width, 240px);
+	width: var(--wpchill-folders-modal-sidebar-width, 240px);
+	min-height: 0;
+	max-height: 100%;
+	overflow: hidden;
+	border-radius: 0;
+	border-top: 0;
+	border-bottom: 0;
+	border-left: 0;
+}
+
+// The rail button fills the collapsed sidebar, so all of it opens the folders.
+.wpchill-folders-sidebar.is-collapsed {
+	overflow: hidden;
+	padding: 0;
+}
+
+// The sidebar's AdminUiRoot only scopes the admin-ui tokens and font; the
+// aside around it keeps the layout.
+.wpchill-folders-sidebar__ui {
+	display: contents;
+}
+
+.wpchill-folders-sidebar__collapse {
+	display: inline-flex;
+	width: 38px;
+	height: 38px;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	padding: 0;
+	border: 0;
+	border-radius: var(--modula-admin-radius-sm);
+	background: transparent;
+	color: var(--modula-admin-ink-soft);
+	cursor: pointer;
+
+	&:hover {
+		background: var(--modula-admin-surface-hover-strong);
+		color: var(--modula-admin-ink);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--modula-admin-ink);
+		outline-offset: 2px;
+	}
+}
+
+// The collapsed sidebar: folder icon, "Folders" read bottom to top, then the
+// chevron, as the Content page's folders handle draws them (the library may
+// not import the host's styles, so the look is repeated here).
+.wpchill-folders-sidebar__rail {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 12px;
+	width: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 16px 0;
+	border: 0;
+	border-radius: 0;
+	background: var(--modula-admin-surface-sunken);
+	color: var(--modula-admin-ink);
+	font-family: inherit;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--modula-admin-surface-hover);
+	}
+
+	// Inset: the collapsed sidebar hides what overflows it.
+	&:focus-visible {
+		outline: 2px solid var(--modula-admin-ink);
+		outline-offset: -2px;
+	}
+
+	svg {
+		flex-shrink: 0;
+	}
+}
+
+.wpchill-folders-sidebar__rail-text {
+	writing-mode: vertical-rl;
+	transform: rotate(180deg);
+	font-size: 13.5px;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.wpchill-folders-sidebar__rail-chevron {
+	display: inline-flex;
+	color: var(--modula-admin-ink-muted);
+}
+
+// Inside the sidebar's right padding: past its edge, the handle made the
+// sidebar 4px wider than itself, so it could scroll sideways.
+.wpchill-folders-sidebar__resize {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 8px;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: col-resize;
+	z-index: 2;
+}
+
+.wpchill-folders-sidebar__resize:hover,
+.wpchill-folders-sidebar__resize:focus-visible {
+	background: var(--modula-admin-border-strong);
+	outline: 0;
+}
+
+.wpchill-folders-sidebar.is-collapsed .wpchill-folders-sidebar__resize {
+	display: none;
+}
+
+.attachments-browser:has(> .wpchill-folders-sidebar--modal) {
+	--wpchill-folders-modal-sidebar-width: 240px;
+}
+
+.attachments-browser > .wpchill-folders-sidebar--modal {
+	position: absolute;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	width: var(--wpchill-folders-modal-sidebar-width, 240px);
+	z-index: 75;
+}
+
+/*
+ * Core media modal children are position:absolute and ignore parent padding.
+ * Offset toolbar + grid so they clear the folder rail; leave .media-sidebar
+ * (attachment details) on the right edge.
+ *
+ * WP 6.x wraps the grid in `.attachments-wrapper`; older markup keeps
+ * `.attachments` as a direct child — cover both.
+ */
+.attachments-browser:has(> .wpchill-folders-sidebar--modal) > .media-toolbar,
+.attachments-browser:has(> .wpchill-folders-sidebar--modal) > .uploader-inline,
+.attachments-browser:has(> .wpchill-folders-sidebar--modal) > .attachments,
+.attachments-browser:has(> .wpchill-folders-sidebar--modal)
+	.attachments-wrapper
+	> .attachments {
+	left: var(--wpchill-folders-modal-sidebar-width, 240px);
+}
+
+.wpchill-folders-sidebar--modal .wpchill-folders-sidebar__nav {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.wpchill-folders-sidebar--modal .wpchill-folders-sidebar__scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+}
+
+// Attachment details: the media folder field is an admin-ui menu select
+// (MediaFolderField.jsx) over the select WordPress saves. wp-admin's compat
+// field rules display that select, so `hidden` is restated.
+select.wpchill-folders-location[hidden] {
+	display: none;
+}
+
+// The menu select fills its compat cell at the height of WordPress's fields there.
+.modula-admin-ui.wpchill-folders-location-field {
+	--modula-admin-field-width: 100%;
+	--modula-admin-control-height: 32px;
+}
+
+.wpchill-folders-media-content {
+	flex: 1;
+	min-width: 0;
+	/* Match core `#wpbody-content` footer clearance after that padding is removed. */
+	padding-bottom: 65px;
+}
+
+.wpchill-folders-media-content > .wrap {
+	margin: 0;
+}
+
+.wpchill-folders-sidebar__nav {
+	margin: 0;
+}
+
+.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal)
+	.wpchill-folders-sidebar__nav {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.wpchill-folders-sidebar.is-collapsed:not(.wpchill-folders-sidebar--modal)
+	.wpchill-folders-sidebar__nav {
+	display: none;
+}
+
+.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal)
+	.wpchill-folders-sidebar__scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+}
+
+// The transfer notice and outcome under the Storage section are storage's
+// (storage/storage-sidebar.scss, paid-code-to-pro 29).
+
+body.wpchill-folders-internal-drag .uploader-window {
+	display: none !important;
+	visibility: hidden !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+
+body.wpchill-folders-internal-drag .wpchill-folders-sidebar {
+	z-index: 250001;
+}
+
+@media screen and (max-width: 782px) {
+
+	// Under Screen Options and Help, at WordPress's `.wrap` margin.
+	.wpchill-folders-media-layout {
+		clear: both;
+		flex-direction: column;
+		min-height: 0;
+		margin-inline-end: 12px;
+	}
+
+	.wpchill-folders-media-content {
+		padding-bottom: 0;
+	}
+
+	.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal) {
+		flex: 0 0 auto;
+		align-self: auto;
+		width: auto;
+		min-height: 0;
+		max-height: 40vh;
+		overflow: auto;
+	}
+
+	.wpchill-folders-sidebar.is-collapsed {
+		max-height: none;
+		width: 100%;
+	}
+
+	// The collapsed sidebar keeps its 36px square here (the host's inline
+	// width and flex basis), too small for the label: only the folder icon
+	// shows; the button keeps its name and title.
+	.wpchill-folders-sidebar__rail {
+		justify-content: center;
+		padding: 0;
+	}
+
+	.wpchill-folders-sidebar__rail-text,
+	.wpchill-folders-sidebar__rail-chevron {
+		display: none;
+	}
+
+	.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal)
+		.wpchill-folders-sidebar__nav,
+	.wpchill-folders-sidebar:not(.wpchill-folders-sidebar--modal)
+		.wpchill-folders-sidebar__scroll {
+		overflow: visible;
+		flex: 0 1 auto;
+		min-height: 0;
+		display: block;
+	}
+
+	.wpchill-folders-sidebar__resize {
+		display: none;
+	}
+}

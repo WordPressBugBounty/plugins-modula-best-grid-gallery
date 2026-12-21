@@ -18,6 +18,9 @@ final class Collections {
 	public const UNSTAR        = 'modula/remove-favorite';
 	public const DELETE        = 'modula/delete-collection';
 
+	/** The feature slug of the paid operations in Extension_Contract::features(). */
+	public const FEATURE = 'collections';
+
 	/** Outcome results the writes set, here and as media batch targets; member and favorite writes set none. */
 	public const RESULTS = array( 'collection', 'deleted_id' );
 
@@ -73,27 +76,6 @@ final class Collections {
 		);
 	}
 
-	/**
-	 * Signature contract for the Pro collection executor. Lite checks it without constructing Pro.
-	 *
-	 * @return array<string,array<string,int>>
-	 */
-	public static function executor_methods(): array {
-		return array_fill_keys(
-			self::premium(),
-			array(
-				'run'        => 2,
-				'operations' => 0,
-			)
-		);
-	}
-
-	/** Inspect the executor signature without constructing a service. */
-	public static function executor_ready( string $name ): bool {
-		$methods = self::executor_methods();
-		return isset( $methods[ $name ] ) && Pro_Dependency::methods( '\Modula_Pro\Abilities\Collection_Executor', $methods[ $name ] );
-	}
-
 	public static function mutations(): array {
 		return array( self::CREATE, self::UPDATE, self::DELETE, self::ADD_MEMBER, self::REMOVE_MEMBER, self::STAR, self::UNSTAR );
 	}
@@ -125,13 +107,14 @@ final class Collections {
 		$by_name = array(
 			self::DELETE => array( 'destructive' => true ),
 		);
+		// Collections moved to Pro (paid-code-to-pro 27): a stub family, whose executor check is the handshake.
 		foreach ( self::premium() as $name ) {
 			$by_name[ $name ] = array_merge(
 				array(
-					'requires_pro'   => true,
-					'blockers'       => array( self::class, 'blockers' ),
-					'executor_ready' => array( self::class, 'executor_ready' ),
-					'permission'     => array( self::class, 'can_invoke' ),
+					'requires_pro'  => true,
+					'blockers'      => array( self::class, 'blockers' ),
+					'moved_feature' => self::FEATURE,
+					'permission'    => array( self::class, 'can_invoke' ),
 				),
 				isset( $by_name[ $name ] ) ? $by_name[ $name ] : array()
 			);
@@ -158,74 +141,64 @@ final class Collections {
 			array( 'id', 'name', 'color' )
 		);
 	}
+	/**
+	 * Favorites' schemas, and a stub per paid collection operation: Collections moved to Pro
+	 * (paid-code-to-pro 27), which sends their schemas with protocol 2 (ADR 0062 part 7).
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
 	public static function definitions(): array {
-		$id     = array(
-			'type'    => 'integer',
-			'minimum' => 1,
-		);
-		$fields = array(
-			'name'  => array(
-				'type'      => 'string',
-				'minLength' => 1,
-				'maxLength' => 191,
-			),
-			'color' => array(
-				'type' => 'string',
-			),
-		);
-		if ( Folders_Dependency::available( 'collections' ) ) {
-			$fields['color']['enum'] = \WPChill\Folders\Folders\Folder_Color::palette();
-		}
-		$out = array();
-		foreach ( array_keys( self::callbacks() ) as $name ) {
-			$write    = in_array( $name, self::mutations(), true );
-			$props    = $write ? array(
-				'request_id' => Contract::request_id_schema(),
-				'revision'   => Contract::revision_schema(),
-			) : Contract::pagination();
-			$required = $write ? array_keys( $props ) : array();
-			if ( ! in_array( $name, array( self::LISTING, self::FAVORITES, self::CREATE ), true ) ) {
-				$props['id'] = $id;
-				$required[]  = 'id';
-			}
-			if ( self::CREATE === $name ) {
-				$props     += $fields;
-				$required[] = 'name';
-			}
-			if ( self::UPDATE === $name ) {
-				$props['changes'] = Contract::object( $fields ) + array( 'minProperties' => 1 );
-				$required[]       = 'changes';
-			}
-			if ( in_array( $name, array( self::ADD_MEMBER, self::REMOVE_MEMBER ), true ) ) {
-				$props['collection_id'] = $id;
-				$required[]             = 'collection_id';
-			}
-			$key  = self::LISTING === $name ? 'collections' : 'attachments';
-			$page = Contract::object(
-				Contract::page_output() + array(
-					'revision' => Contract::revision_schema(),
-					$key       => array(
-						'type'  => 'array',
-						'items' => 'collections' === $key ? self::collection_schema() : Attachments::summary_schema(),
-					),
-				),
-				array( 'schema_version', 'revision', $key, 'page', 'per_page', 'total', 'total_pages' )
-			);
-			if ( $write ) {
-				$output = Contract::outcome( $name, self::RESULTS );
-			} elseif ( in_array( $name, self::premium(), true ) ) {
-				$output = Contract::admitting( $page );
-			} else {
-				$output = $page;
+		$description = 'Existing organizer collections (Folders entitlement required) and site-wide favorites (media permission required). Attachment IDs only; member writes use id as attachment and collection_id as collection. No user_id override. No residence, shared text or file changes. Reads paginate 1–100 accessible objects. Writes require the revision from the corresponding list and an actor-scoped recoverable request_id. Delete removes only labels, authorizing all affected members.';
+		$out         = array();
+		foreach ( self::names() as $name ) {
+			$label = ucwords( str_replace( '-', ' ', substr( $name, 7 ) ) );
+			if ( in_array( $name, self::premium(), true ) ) {
+				$out[ $name ] = Contract::stub_definition( $name, $label, $description, self::RESULTS );
+				continue;
 			}
 			$out[ $name ] = array(
-				'label'         => ucwords( str_replace( '-', ' ', substr( $name, 7 ) ) ),
-				'description'   => 'Existing organizer collections (Folders entitlement required) and site-wide favorites (media permission required). Attachment IDs only; member writes use id as attachment and collection_id as collection. No user_id override. No residence, shared text or file changes. Reads paginate 1–100 accessible objects. Writes require the revision from the corresponding list and an actor-scoped recoverable request_id. Delete removes only labels, authorizing all affected members.',
-				'input_schema'  => Contract::object( $props, $required ),
-				'output_schema' => $output,
+				'label'         => $label,
+				'description'   => $description,
+				'input_schema'  => self::favorite_input_schema( $name ),
+				'output_schema' => self::FAVORITES === $name ? self::favorites_page_schema() : Contract::outcome( $name, self::RESULTS ),
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * @param string $name A favorites operation.
+	 * @return array<string,mixed>
+	 */
+	private static function favorite_input_schema( string $name ): array {
+		if ( self::FAVORITES === $name ) {
+			return Contract::object( Contract::pagination(), array() );
+		}
+		$props = array(
+			'request_id' => Contract::request_id_schema(),
+			'revision'   => Contract::revision_schema(),
+			'id'         => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			),
+		);
+		return Contract::object( $props, array_keys( $props ) );
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function favorites_page_schema(): array {
+		return Contract::object(
+			Contract::page_output() + array(
+				'revision'    => Contract::revision_schema(),
+				'attachments' => array(
+					'type'  => 'array',
+					'items' => Attachments::summary_schema(),
+				),
+			),
+			array( 'schema_version', 'revision', 'attachments', 'page', 'per_page', 'total', 'total_pages' )
+		);
 	}
 	/** Legacy entry point retained for free Favorites only. Paid reads are Pro-owned. */
 	public static function listing( array $input, string $operation ) {

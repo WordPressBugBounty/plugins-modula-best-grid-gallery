@@ -58,7 +58,7 @@
 // Below the WordPress admin bar, over the page and the admin menu.
 .modula-admin-notification-center__overlay {
 	position: fixed;
-	top: var(--modula-admin-sticky-top, 0);
+	top: var(--modula-admin-sticky-top);
 	right: 0;
 	bottom: 0;
 	left: 0;

@@ -92,7 +92,7 @@ class Settings_Controller {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( __CLASS__, 'get_images' ),
-				'permission_callback' => array( __CLASS__, 'check_gallery_access' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
 				'args'                => array(
 					'id' => array(
 						'required'          => true,
@@ -112,7 +112,7 @@ class Settings_Controller {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( __CLASS__, 'get_bootstrap' ),
-				'permission_callback' => array( __CLASS__, 'check_gallery_access' ),
+				'permission_callback' => array( __CLASS__, 'check_gallery_items_access' ),
 				'args'                => array(
 					'id'      => array(
 						'required'          => true,
@@ -139,61 +139,8 @@ class Settings_Controller {
 				),
 			)
 		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/gallery/(?P<id>\d+)/items',
-			array(
-				'methods'             => \WP_REST_Server::READABLE,
-				'callback'            => array( __CLASS__, 'get_items_page' ),
-				'permission_callback' => array( __CLASS__, 'check_gallery_access' ),
-				'args'                => array(
-					'id'           => array(
-						'required'          => true,
-						'type'              => 'integer',
-						'sanitize_callback' => 'absint',
-						'validate_callback' => function ( $param ) {
-							return $param > 0;
-						},
-					),
-					'page'         => array(
-						'required'          => false,
-						'type'              => 'integer',
-						'default'           => 1,
-						'sanitize_callback' => 'absint',
-					),
-					'per_page'     => array(
-						'required'          => false,
-						'type'              => 'integer',
-						'default'           => 12,
-						'sanitize_callback' => 'absint',
-					),
-					'filters'      => array(
-						'required'          => false,
-						'type'              => 'string',
-						'sanitize_callback' => function ( $value ) {
-							return is_string( $value ) ? wp_unslash( $value ) : '';
-						},
-						'description'       => __( 'JSON array of {key,value} filter objects.', 'modula-best-grid-gallery' ),
-					),
-					'shuffle_seed' => array(
-						'required'          => false,
-						'type'              => 'integer',
-						'sanitize_callback' => 'absint',
-						'description'       => __( 'Shuffle seed from gallery bootstrap metadata (keeps paginated order stable within one page load).', 'modula-best-grid-gallery' ),
-					),
-					'all'          => array(
-						'required'          => false,
-						'type'              => 'boolean',
-						'default'           => false,
-						'sanitize_callback' => function ( $value ) {
-							return (bool) filter_var( $value, FILTER_VALIDATE_BOOLEAN );
-						},
-						'description'       => __( 'When true, return the full filtered catalog (lightbox show-all) instead of a page slice.', 'modula-best-grid-gallery' ),
-					),
-				),
-			)
-		);
+		// The later-pages route (`/gallery/{id}/items`) is Pro's pagination's (paid-code-to-pro 37);
+		// it asks check_gallery_items_access() and builds items with Lite's Shortcode.
 	}
 
 	/**
@@ -212,6 +159,78 @@ class Settings_Controller {
 			return true;
 		}
 		return current_user_can( 'edit_post', $id );
+	}
+
+	/**
+	 * Permission for the routes that return a gallery's items: the gallery read rule, then the
+	 * visitor gate of the page.
+	 *
+	 * The settings route stays on check_gallery_access() alone: it returns redacted display
+	 * settings and no items.
+	 *
+	 * @param \WP_REST_Request|array $request Request (or its params).
+	 * @return bool|\WP_Error
+	 */
+	public static function check_gallery_items_access( $request ) {
+		$allowed = self::check_gallery_access( $request );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
+		if ( ! self::can_read_gallery_items( get_post( (int) $request['id'] ) ) ) {
+			return new \WP_Error(
+				'rest_gallery_password_required',
+				__( 'This gallery is password protected.', 'modula-best-grid-gallery' ),
+				array( 'status' => 403 )
+			);
+		}
+		return true;
+	}
+
+	/**
+	 * Whether the current request may read a gallery's items.
+	 *
+	 * An editor always may. Anyone else is refused while the gallery's password is required and
+	 * the page withholds the gallery too. Pro's Password Protect stores the password in core's
+	 * `post_password`; core's check reads the visitor's password cookie, which the visitor
+	 * frontend's REST calls send. The page's gate is asked as well because a password outlives
+	 * the code that enforces it (Pro deactivated, or no extension loaded on a lapsed licence):
+	 * the page then shows the gallery, and its pagination must keep working.
+	 *
+	 * Extensions (Pro's username check) may refuse further through
+	 * `modula_gallery_visitor_can_read_items`; they cannot lift the password.
+	 *
+	 * @param \WP_Post $gallery Gallery post.
+	 * @return bool
+	 */
+	public static function can_read_gallery_items( $gallery ) {
+		if ( current_user_can( 'edit_post', $gallery->ID ) ) {
+			return true;
+		}
+		if ( post_password_required( $gallery ) && self::is_withheld_on_page( $gallery ) ) {
+			return false;
+		}
+		/**
+		 * Filter whether a reader who cannot edit the gallery may read its items.
+		 *
+		 * Not asked while the gallery's password is still required on a gated page.
+		 *
+		 * @param bool     $readable True.
+		 * @param \WP_Post $gallery  Gallery post.
+		 */
+		return (bool) apply_filters( 'modula_gallery_visitor_can_read_items', true, $gallery );
+	}
+
+	/**
+	 * Whether the gallery's page shows something else in its place: the shortcode's pre-output
+	 * check, asked the way the shortcode asks it.
+	 *
+	 * @param \WP_Post $gallery Gallery post.
+	 * @return bool
+	 */
+	private static function is_withheld_on_page( $gallery ) {
+		$settings = get_post_meta( $gallery->ID, 'modula-settings', true );
+		$settings = is_array( $settings ) ? $settings : array();
+		return false !== apply_filters( 'modula_pre_output_filter_check', false, $settings, $gallery );
 	}
 
 	/**
@@ -244,17 +263,92 @@ class Settings_Controller {
 	}
 
 	/**
-	 * Strip sensitive grouped settings before public/unauthenticated reads.
+	 * Grouped settings a reader who cannot edit the gallery never receives, as group => keys.
+	 *
+	 * A denylist, not an allowlist of what the visitor renderer reads: those reads are spread
+	 * over the shared frontend and Pro's extensions, with no single list to derive one from.
+	 * Every other grouped setting is a display option the visitor renderer may read.
+	 */
+	const PUBLIC_REDACTED_SETTINGS = array(
+		// Pro checks both values server-side; visitors type them, so no public client needs either.
+		'passwordProtect' => array( 'password', 'passwordProtectUsername' ),
+		// Proofing notifications are sent from the server; no visitor code reads the address.
+		'proofing'        => array( 'notificationEmail' ),
+	);
+
+	/**
+	 * Lite's redacted settings plus the keys extensions add.
+	 *
+	 * An extension can only add: its keys are merged into Lite's, so it cannot lift them.
+	 * Malformed entries (a group that is not a string, keys that are not a list of strings) are ignored.
+	 *
+	 * @return array<string, string[]> Group => keys.
+	 */
+	public static function public_redacted_settings() {
+		/**
+		 * Filter further grouped settings to withhold from readers who cannot edit the gallery.
+		 *
+		 * @param array<string, string[]> $extra Group => keys, empty by default.
+		 */
+		$extra = apply_filters( 'modula_v2_public_redacted_settings', array() );
+		$rules = self::PUBLIC_REDACTED_SETTINGS;
+		if ( ! is_array( $extra ) ) {
+			return $rules;
+		}
+		foreach ( $extra as $group => $keys ) {
+			if ( ! is_string( $group ) || ! is_array( $keys ) ) {
+				continue;
+			}
+			$keys            = array_filter( $keys, 'is_string' );
+			$existing        = isset( $rules[ $group ] ) ? $rules[ $group ] : array();
+			$rules[ $group ] = array_values( array_unique( array_merge( $existing, $keys ) ) );
+		}
+		return $rules;
+	}
+
+	/**
+	 * Strip the settings meant for editors before a read by someone who cannot edit the gallery.
+	 *
+	 * Used by the settings route, the page payload (shortcode JSON and bootstrap route) and
+	 * Pro's album payload, so the name stays: Pro 3.0.19 and later call it. Only the
+	 * credential rule: the gallery reads leave out settings nobody registered themselves
+	 * (`Registry::registered_only()`, ADR 0062 part 1), because album settings are another
+	 * document whose groups share names with the ones Lite presents for Pro (paid-code-to-pro 45).
 	 *
 	 * @param array<string, array<string, mixed>> $data Grouped v2 settings.
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function redact_settings_for_public( array $data ) {
-		// Pro checks both values server-side; visitors type them, so no public client needs either.
-		if ( isset( $data['passwordProtect'] ) && is_array( $data['passwordProtect'] ) ) {
-			unset( $data['passwordProtect']['password'], $data['passwordProtect']['passwordProtectUsername'] );
+		foreach ( self::public_redacted_settings() as $group => $keys ) {
+			if ( ! isset( $data[ $group ] ) || ! is_array( $data[ $group ] ) ) {
+				continue;
+			}
+			$data[ $group ] = array_diff_key( $data[ $group ], array_flip( $keys ) );
 		}
 		return $data;
+	}
+
+	/**
+	 * The same rule for flat `modula-settings` meta: each redacted grouped setting is removed under
+	 * the flat key the field registry maps to it.
+	 *
+	 * Used by the `modulaSettings` field of the core gallery REST route, which serves the flat meta
+	 * of any published gallery. A flat key the registry does not map is kept. Settings nobody
+	 * registered are left out by the same reducer as the grouped read.
+	 *
+	 * @param array<string, mixed> $flat Flat settings.
+	 * @return array<string, mixed>
+	 */
+	public static function redact_flat_settings_for_public( array $flat ) {
+		$flat     = \Modula\V2\Settings\Registry::registered_only_flat( $flat );
+		$rules    = self::public_redacted_settings();
+		$redacted = array();
+		foreach ( \Modula\V2\Settings\Field_Registry::get_flat_to_grouped_mapping() as $flat_key => $target ) {
+			if ( isset( $rules[ $target['group'] ] ) && in_array( $target['key'], $rules[ $target['group'] ], true ) ) {
+				$redacted[] = $flat_key;
+			}
+		}
+		return array_diff_key( $flat, array_flip( $redacted ) );
 	}
 
 	/**
@@ -280,7 +374,7 @@ class Settings_Controller {
 			\Modula\V2\Settings\Adapter::enrich_video_media_urls( $data );
 		}
 		if ( ! current_user_can( 'edit_post', $id ) ) {
-			$data = self::redact_settings_for_public( $data );
+			$data = self::redact_settings_for_public( \Modula\V2\Settings\Registry::registered_only( $data ) );
 		}
 
 		$key = $request->get_param( 'key' );
@@ -417,13 +511,7 @@ class Settings_Controller {
 	 */
 	public static function get_images( $request ) {
 		$id   = (int) $request['id'];
-		$data = \Modula\V2\Meta_Sync::get_images_v2( $id );
-		if ( ! is_array( $data ) ) {
-			$data = array();
-		}
-		if ( class_exists( '\Modula\Bound_Gallery\Bound_Gallery', false ) ) {
-			$data = \Modula\Bound_Gallery\Bound_Gallery::apply_derived_catalog( $id, $data );
-		}
+		$data = \Modula\V2\Shortcode\Gallery_Pipeline::item_rows( \Modula\V2\Meta_Sync::get_images_v2( $id ), $id, array( 'reader' => 'settings' ) );
 		return new \WP_REST_Response( $data, 200 );
 	}
 
@@ -474,84 +562,6 @@ class Settings_Controller {
 		}
 
 		return new \WP_REST_Response( $payload, 200 );
-	}
-
-	/**
-	 * GET paginated, filterable gallery items (modern stack). Applies filters globally, then slices (§6.2 / §12.3).
-	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public static function get_items_page( $request ) {
-		$id = (int) $request['id'];
-
-		if ( current_user_can( 'edit_post', $id ) ) {
-			\Modula\V2\Meta_Sync::ensure_settings_v2_from_flat( $id );
-		}
-
-		$grouped = \Modula\V2\Meta_Sync::get_settings_v2( $id );
-		if ( empty( $grouped ) ) {
-			return new \WP_Error(
-				'rest_not_found',
-				__( 'Gallery not found.', 'modula-best-grid-gallery' ),
-				array( 'status' => 404 )
-			);
-		}
-
-		$flat               = \Modula\V2\Settings\Adapter::to_flat( $grouped );
-		$flat               = wp_parse_args( $flat, \Modula_CPT_Fields_Helper::get_defaults() );
-		$flat['gallery_id'] = 'modula-' . $id;
-		$flat['type']       = $flat['type'] ?? 'creative-gallery';
-
-		$return_all = (bool) $request->get_param( 'all' );
-		$page       = max( 1, (int) $request->get_param( 'page' ) );
-		$per        = (int) $request->get_param( 'per_page' );
-		if ( $per < 1 ) {
-			$per = 12;
-		}
-		$per = min( 100, $per );
-
-		$filters = \Modula\V2\Images\Catalog_Service::parse_filters_param( $request->get_param( 'filters' ) );
-
-		$shortcode    = new \Modula\V2\Shortcode\Shortcode( false );
-		$shuffle_seed = (int) $request->get_param( 'shuffle_seed' );
-		if ( $shuffle_seed <= 0 ) {
-			$shuffle_seed = null;
-		}
-		$all = $shortcode->get_gallery_images( $id, $flat, 'public', $shuffle_seed );
-		if ( ! is_array( $all ) ) {
-			$all = array();
-		}
-
-		$filtered = \Modula\V2\Images\Catalog_Service::apply_filters_to_rows( $all, $filters );
-		$total    = count( $filtered );
-
-		if ( $return_all ) {
-			$slice       = $filtered;
-			$page        = 1;
-			$per         = $total > 0 ? $total : 1;
-			$total_pages = 1;
-		} else {
-			$total_pages = (int) max( 1, ceil( $total / $per ) );
-			$offset      = ( $page - 1 ) * $per;
-			$slice       = array_slice( $filtered, $offset, $per );
-		}
-
-		$items = $shortcode->build_bootstrap_items_batch( $id, $flat, $slice, $all );
-
-		return new \WP_REST_Response(
-			array(
-				'items'      => $items,
-				'pagination' => array(
-					'totalItems'  => $total,
-					'totalPages'  => $total_pages,
-					'currentPage' => $page,
-					'perPage'     => $per,
-					'hasMore'     => $page < $total_pages,
-				),
-			),
-			200
-		);
 	}
 
 	/**

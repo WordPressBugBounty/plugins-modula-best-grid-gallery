@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Feature initializer for Modula plugin.
@@ -30,10 +33,16 @@ class Modula_Feature_Initializer {
 			add_action( 'admin_notices', 'modula_incompatible_pro_admin_notice' );
 		}
 
-		if ( ! is_admin() || ! class_exists( 'Modula\Ai_Compatibility' ) ) {
+		// Decided inside the callback: Pro's constants are defined after Lite boots.
+		if ( is_admin() && function_exists( 'modula_outdated_pro_extension_notice' ) ) {
+			add_action( 'admin_notices', 'modula_outdated_pro_extension_notice' );
+			add_action( 'network_admin_notices', 'modula_outdated_pro_extension_notice' );
+		}
+
+		if ( ! is_admin() || ! class_exists( 'Modula\Compatibility\Ai_Compatibility' ) ) {
 			return;
 		}
 
-		new Modula\Ai_Compatibility();
+		new Modula\Compatibility\Ai_Compatibility();
 	}
 }

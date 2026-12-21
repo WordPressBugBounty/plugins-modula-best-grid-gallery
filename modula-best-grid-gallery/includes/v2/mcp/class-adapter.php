@@ -194,7 +194,6 @@ final class Adapter {
 	/** @return true|\WP_Error */
 	private static function install() {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/misc.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		// The adapter has no latest-stable archive on wordpress.org; ask for its download link, as core does.

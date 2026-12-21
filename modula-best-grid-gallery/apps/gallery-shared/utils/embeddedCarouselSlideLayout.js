@@ -1,5 +1,5 @@
 /**
- * Embedded tile sizing inside Fancyapps carousel (slider / story).
+ * Embedded tile sizing inside the carousel (slider / story).
  *
  * Image slides get a flow box from `.modula-slider-image-wrapper` (aspect-ratio).
  * Embedded tiles must establish an equivalent box on the slide root or fixed-height
@@ -28,7 +28,7 @@ export function resolveEmbeddedCarouselSlideLayout(config, isCarouselSlide) {
 			: '16 / 9';
 	return {
 		rootFlexSizing: {
-			/* Width omitted — Fancyapps sets --f-carousel-slide-width on the slide. */
+			/* Width omitted — the carousel sets --f-carousel-slide-width on the slide. */
 			height: 'auto',
 			minWidth: 0,
 			minHeight: 0,

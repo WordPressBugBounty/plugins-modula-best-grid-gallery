@@ -332,6 +332,21 @@ class Ai_Helper {
 	}
 
 	/**
+	 * What the gallery editor needs to know before it asks the AI settings
+	 * route, which checks the key with the AI service. Read from this site only,
+	 * and without the key itself.
+	 *
+	 * @return array{enabled: bool, hasKey: bool, unavailableOnLocalhost: bool}
+	 */
+	public static function editor_boot_data() {
+		return array(
+			'enabled'                => (bool) get_option( 'use_modula_ai', 0 ),
+			'hasKey'                 => Cloud_User::is_key_present( get_option( 'modula_ai_api_key' ) ),
+			'unavailableOnLocalhost' => self::is_unavailable_on_localhost(),
+		);
+	}
+
+	/**
 	 * Map WordPress Site Language locale to an AI language option value.
 	 *
 	 * @param string     $locale        WP locale (e.g. en_US, ro_RO).

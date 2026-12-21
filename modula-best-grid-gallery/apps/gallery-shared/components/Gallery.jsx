@@ -1,6 +1,7 @@
 /**
  * Modula Gallery - Top-level component
- * Renders layout by config.type, FilterBar (if enabled), PaginationControls (if enabled).
+ * Renders layout by config.type in its filter layout, and its modules' filter
+ * bar and chrome (Pro's filter bar and pagination controls).
  * Same wrapper id/classes as PHP shortcode.
  *
  * @package
@@ -13,21 +14,28 @@ import {
 	useEffect,
 	useMemo,
 	useRef,
+	useState,
 } from '@wordpress/element';
 import { useSelector, shallowEqual } from 'react-redux';
 import { GalleryPreviewEagerLayoutsContext } from '../context/GalleryPreviewEagerLayoutsContext';
-import { GalleryPreviewFilterBarContext } from '../context/GalleryPreviewFilterBarContext';
 import { getLayoutLoader, resolveGalleryLayoutType } from '../layouts';
 import GalleryDynamicStyle from './GalleryDynamicStyle';
 import { useModulaGalleryLightbox } from '../lightbox/lightboxOpenFacade';
-import { useModulaGalleryDeeplink } from '../lightbox/useModulaGalleryDeeplink';
+import { useGalleryLightboxOpener } from '../lightbox/useGalleryLightboxOpener';
 import {
 	clearLightboxCatalogCache,
 	resolveLightboxItemsForOpen,
 } from '../lightbox/resolveLightboxItems';
 import { useGalleryImageLoaded } from '../hooks/useGalleryImageLoaded';
 import { useGalleryInView } from '../hooks/useGalleryInView';
-import { useGalleryProRuntime } from '../hooks/useGalleryProRuntime';
+import { galleryModules } from '../modules/galleryModules';
+import GalleryModuleChrome, {
+	GalleryModuleFilterBar,
+} from './GalleryModuleChrome';
+import {
+	moduleFilterBar,
+	useGalleryModuleHooks,
+} from '../modules/galleryModuleHooks';
 import { useGalleryRootClasses } from '../hooks/useGalleryRootClasses';
 import { useGalleryEntrance } from '../hooks/useGalleryEntrance';
 import { useGalleryMotionAllowed } from '../hooks/useGalleryMotionAllowed';
@@ -36,16 +44,12 @@ import { useLayoutMotion } from '../hooks/useLayoutMotion';
 import {
 	DEFAULT_GALLERY_TYPE,
 	isGalleryTypeWithoutFilters,
-	isGalleryTypeWithoutPagination,
 } from '../constants/galleryLayoutDefaults';
 import GalleryTitle from './GalleryTitle';
 import GalleryChunkLoadingFallback from './GalleryChunkLoadingFallback';
 import VisitorEditGalleryLink from './VisitorEditGalleryLink';
 import { selectGalleryShellState } from '../store/selectors/galleryShellSelectors';
-import {
-	isSettingsEditorPreview,
-	shouldHideVisitorChrome,
-} from '../utils/displayContext';
+import { shouldHideVisitorChrome } from '../utils/displayContext';
 import {
 	resolveFilterBarPlacements,
 	resolveFilterLayoutPreviewViewport,
@@ -53,12 +57,7 @@ import {
 	resolveFilterPositioning,
 } from '../utils/filterBarModel';
 
-const LazyFilterBar = lazy(() => import('./FilterBar'));
-const LazyPaginationControls = lazy(() => import('./PaginationControls'));
 const LazyGalleryLicensingBox = lazy(() => import('./GalleryLicensingBox'));
-const LazyGalleryDownloadAllButton = lazy(
-	() => import('./GalleryDownloadAllButton')
-);
 
 /**
  * @param {{ layoutType: string, EagerLayout: import('react').ComponentType|null }} props
@@ -80,17 +79,8 @@ function GalleryLayout({ layoutType, EagerLayout }) {
 	);
 }
 
-function GalleryFilterBar() {
-	return (
-		<Suspense fallback={<GalleryChunkLoadingFallback />}>
-			<LazyFilterBar />
-		</Suspense>
-	);
-}
-
 export default function Gallery() {
 	const eagerLayoutMap = useContext(GalleryPreviewEagerLayoutsContext);
-	const PreviewFilterBar = useContext(GalleryPreviewFilterBarContext);
 	const {
 		config,
 		settings,
@@ -109,9 +99,6 @@ export default function Gallery() {
 	const rawType = config?.type || DEFAULT_GALLERY_TYPE;
 	const layoutType = resolveGalleryLayoutType(config);
 	const skipFilters = isGalleryTypeWithoutFilters(rawType);
-	const skipPagination = isGalleryTypeWithoutPagination(rawType);
-	const showPagination =
-		!skipPagination && pagination.enabled && !hideVisitorChrome;
 
 	const lightboxResolveArgsRef = useRef({});
 	lightboxResolveArgsRef.current = {
@@ -146,7 +133,7 @@ export default function Gallery() {
 		resolveItems: resolveLightboxItems,
 		catalogItems,
 	});
-	useModulaGalleryDeeplink(lightboxHostRef, config, {
+	const openLightbox = useGalleryLightboxOpener(lightboxHostRef, config, {
 		enabled: !hideVisitorChrome,
 		items: displayItems,
 		settings,
@@ -155,9 +142,21 @@ export default function Gallery() {
 	});
 	useGalleryInView(lightboxHostRef, !!config?.inView && !hideVisitorChrome);
 	useGalleryImageLoaded(lightboxHostRef, !hideVisitorChrome);
-	useGalleryProRuntime(lightboxHostRef, config, settings, {
-		imageGuardian: !hideVisitorChrome,
-		visitorChrome: !hideVisitorChrome,
+	// The modules' hooks are fixed at mount (ADR 0062 part 3), so the hook order never changes.
+	const [mountedModules] = useState(() => galleryModules(galleryId));
+	const chromeContext = {
+		settings,
+		galleryId,
+		editorPreview: hideVisitorChrome,
+		type: rawType,
+	};
+	useGalleryModuleHooks(mountedModules, {
+		settings,
+		galleryId,
+		editorPreview: hideVisitorChrome,
+		rootRef: lightboxHostRef,
+		type: rawType,
+		openLightbox,
 	});
 	const motionAllowed = useGalleryMotionAllowed(settings, config, metadata);
 	useGalleryRootClasses(lightboxHostRef, config, metadata, motionAllowed);
@@ -165,13 +164,23 @@ export default function Gallery() {
 	useHoverPointer(lightboxHostRef, motionAllowed);
 	useLayoutMotion(lightboxHostRef, settings, config, motionAllowed);
 
-	// Only the visitor filters: the settings-editor canvas draws the static
-	// bar its editor provides, or none (Lite ticket 96).
-	const PlacedFilterBar = isSettingsEditorPreview(metadata)
-		? PreviewFilterBar
-		: GalleryFilterBar;
+	// The bar is a module's (Pro's filters): live at the visitor, static on the
+	// settings editor's canvas (Lite ticket 96). Without one, no room is kept.
+	const ModuleFilterBar = moduleFilterBar(mountedModules);
 	const showFilters =
-		!skipFilters && filtering.enabled && PlacedFilterBar !== null;
+		!skipFilters && filtering.enabled && ModuleFilterBar !== null;
+	const filterBarContext = {
+		...chromeContext,
+		previewViewport: config?.previewViewport,
+		items,
+		surface: 'gallery',
+	};
+	const placedFilterBar = showFilters ? (
+		<GalleryModuleFilterBar
+			Bar={ModuleFilterBar}
+			context={filterBarContext}
+		/>
+	) : null;
 	const filterPositioning = resolveFilterPositioning(config, settings);
 	const filterPlacements = resolveFilterBarPlacements(filterPositioning);
 	const filterLayoutShellClass = resolveFilterLayoutShellClass(
@@ -192,32 +201,28 @@ export default function Gallery() {
 			<GalleryDynamicStyle />
 			<VisitorEditGalleryLink />
 			<GalleryTitle />
-			<Suspense fallback={null}>
-				<LazyGalleryDownloadAllButton placement="above" />
-			</Suspense>
+			<GalleryModuleChrome
+				modules={mountedModules}
+				slot="aboveGallery"
+				context={chromeContext}
+			/>
 			<div
 				className={filterLayoutShellClass}
 				data-preview-viewport={filterLayoutViewport}
 			>
-				{showFilters && filterPlacements.before ? (
-					<PlacedFilterBar />
-				) : null}
+				{filterPlacements.before ? placedFilterBar : null}
 				<GalleryLayout
 					layoutType={layoutType}
 					EagerLayout={eagerLayoutMap?.[layoutType] ?? null}
 				/>
-				{showFilters && filterPlacements.after ? (
-					<PlacedFilterBar />
-				) : null}
+				{filterPlacements.after ? placedFilterBar : null}
 			</div>
-			{showPagination && (
-				<Suspense fallback={<GalleryChunkLoadingFallback />}>
-					<LazyPaginationControls />
-				</Suspense>
-			)}
-			<Suspense fallback={null}>
-				<LazyGalleryDownloadAllButton placement="below" />
-			</Suspense>
+			{/* Pages and their controls are Pro's pagination module, below the gallery (paid-code-to-pro 37). */}
+			<GalleryModuleChrome
+				modules={mountedModules}
+				slot="belowGallery"
+				context={chromeContext}
+			/>
 			{!hideVisitorChrome && (
 				<Suspense fallback={null}>
 					<LazyGalleryLicensingBox />

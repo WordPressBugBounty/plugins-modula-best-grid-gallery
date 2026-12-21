@@ -401,6 +401,124 @@ export function buildPaginationLinkItems(currentPage, totalPages, maxLinks) {
 }
 
 /**
+ * The Navigation choices of a paginated gallery: one per visitor mode.
+ * The stored settings keep two flags (`enableInfiniteScroll`,
+ * `enableLoadMore`); a choice writes them so at most one is on.
+ */
+export const PAGINATION_NAVIGATION_PAGE = 'page';
+export const PAGINATION_NAVIGATION_LOAD_MORE = 'load-more';
+export const PAGINATION_NAVIGATION_INFINITE_SCROLL = 'infinite-scroll';
+
+/** Flag pair each Navigation choice stores. */
+const PAGINATION_NAVIGATION_FLAGS = {
+	[PAGINATION_NAVIGATION_PAGE]: {
+		enableInfiniteScroll: false,
+		enableLoadMore: false,
+	},
+	[PAGINATION_NAVIGATION_LOAD_MORE]: {
+		enableInfiniteScroll: false,
+		enableLoadMore: true,
+	},
+	[PAGINATION_NAVIGATION_INFINITE_SCROLL]: {
+		enableInfiniteScroll: true,
+		enableLoadMore: false,
+	},
+};
+
+/**
+ * @param {Object} settings Grouped v2 settings.
+ * @return {string} `general.type`, or empty when unset.
+ */
+function galleryTypeFromGroupedSettings(settings) {
+	return settings &&
+		typeof settings === 'object' &&
+		settings.general &&
+		typeof settings.general.type === 'string'
+		? settings.general.type
+		: '';
+}
+
+/**
+ * Whether the gallery's type (with its Creative engine and Polaroid uniform
+ * size) can use Infinite scroll.
+ *
+ * @param {Object} settings Grouped v2 settings.
+ * @return {boolean} True where the visitor can get Infinite scroll.
+ */
+export function isInfiniteScrollAvailableForSettings(settings) {
+	return isInfiniteScrollSupportedForGalleryType(
+		galleryTypeFromGroupedSettings(settings),
+		settings
+	);
+}
+
+/**
+ * The Navigation the visitor gets from the stored flags, whether or not
+ * Pagination is on: Infinite scroll where the type supports it, else Load
+ * more, else page numbers. Galleries saved with both flags on resolve here
+ * (Infinite scroll wins where the type can use it). PHP mirrors the rule in
+ * `Adapter::normalize_pagination_modes()`.
+ *
+ * @param {Object} settings Grouped v2 settings.
+ * @return {string} One of the `PAGINATION_NAVIGATION_*` choices.
+ */
+export function paginationNavigationFromSettings(settings) {
+	const flat = paginationFlatFromGroupedSettings(settings);
+	if (
+		isTruthyPaginationFlag(flat.enable_infinite_scroll) &&
+		isInfiniteScrollAvailableForSettings(settings)
+	) {
+		return PAGINATION_NAVIGATION_INFINITE_SCROLL;
+	}
+	if (isTruthyPaginationFlag(flat.enable_load_more)) {
+		return PAGINATION_NAVIGATION_LOAD_MORE;
+	}
+	return PAGINATION_NAVIGATION_PAGE;
+}
+
+/**
+ * The stored flag pair for a Navigation choice.
+ *
+ * @param {string} choice One of the `PAGINATION_NAVIGATION_*` choices.
+ * @return {{ enableInfiniteScroll: boolean, enableLoadMore: boolean }|null} Null for an unknown choice.
+ */
+export function paginationFlagsForNavigation(choice) {
+	if (
+		!Object.prototype.hasOwnProperty.call(
+			PAGINATION_NAVIGATION_FLAGS,
+			choice
+		)
+	) {
+		return null;
+	}
+	return { ...PAGINATION_NAVIGATION_FLAGS[choice] };
+}
+
+/**
+ * Type fallback (maintainer, QA 3.0.23 ticket 04): while Pagination is on
+ * and Infinite scroll is selected, a change of type, Creative engine or
+ * Polaroid uniform size to one without Infinite scroll moves the gallery to
+ * Load more, so the editor and, after save, the visitor show it. Any other
+ * change, and any change with Pagination off, leaves the flags alone.
+ *
+ * @param {Object} previous Grouped settings before the change.
+ * @param {Object} current  Grouped settings after the change.
+ * @return {{ enableInfiniteScroll: boolean, enableLoadMore: boolean }|null} Flags to write; null when they stay.
+ */
+export function paginationFlagsAfterInfiniteScrollLost(previous, current) {
+	const currentFlat = paginationFlatFromGroupedSettings(current);
+	const lostInfiniteScroll =
+		isNumberedPaginationEnabledFromFlatLike(currentFlat) &&
+		paginationNavigationFromSettings(previous) ===
+			PAGINATION_NAVIGATION_INFINITE_SCROLL &&
+		!isInfiniteScrollAvailableForSettings(current) &&
+		isTruthyPaginationFlag(currentFlat.enable_infinite_scroll);
+	return lostInfiniteScroll
+		? paginationFlagsForNavigation(PAGINATION_NAVIGATION_LOAD_MORE)
+		: null;
+}
+
+/**
  * Build pagination slice fields from grouped settings.pagination (and totals from bootstrap).
  *
  * @param {Object}                      settings                  Grouped v2 settings.
@@ -432,28 +550,15 @@ export function paginationFromGroupedSettings(settings, options = {}) {
 		perPage = 12;
 	}
 
-	const galleryType =
-		settings &&
-		typeof settings === 'object' &&
-		settings.general &&
-		typeof settings.general.type === 'string'
-			? settings.general.type
-			: '';
+	const galleryType = galleryTypeFromGroupedSettings(settings);
 
 	const enabled = isGalleryTypeWithoutPagination(galleryType)
 		? false
 		: isPaginationModeEnabledFromFlatLike(flat);
 
-	let mode = 'page';
-	if (
-		enabled &&
-		isInfiniteScrollSupportedForGalleryType(galleryType, settings) &&
-		isTruthyPaginationFlag(flat.enable_infinite_scroll)
-	) {
-		mode = 'infinite-scroll';
-	} else if (enabled && isTruthyPaginationFlag(flat.enable_load_more)) {
-		mode = 'load-more';
-	}
+	const mode = enabled
+		? paginationNavigationFromSettings(settings)
+		: PAGINATION_NAVIGATION_PAGE;
 
 	const type = serverCatalog && enabled ? 'server' : 'client';
 

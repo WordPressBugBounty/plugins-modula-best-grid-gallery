@@ -7,9 +7,11 @@ final class Gallery_Relations {
 		global $wpdb;
 		$suffix = $lock ? ' FOR UPDATE' : '';
 		// Lock the membership index range as well as existing rows to exclude new references.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- No value in the query; $suffix is '' or the literal ' FOR UPDATE'.
 		$posts = $wpdb->get_results( "SELECT ID,post_status,post_author FROM {$wpdb->posts} WHERE post_type = 'modula-album' ORDER BY ID" . $suffix, ARRAY_A );
 		$result = array();
 		foreach ( $posts as $post ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The id is a %d placeholder; $suffix is '' or the literal ' FOR UPDATE'.
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id = %d ORDER BY meta_id" . $suffix, $post['ID'] ), ARRAY_A );
 			$meta = array_column( $rows, 'meta_value', 'meta_key' );
 			$doc = json_decode( $meta['modula_album_members_v2'] ?? '', true );

@@ -23,6 +23,57 @@ class Freeform_Catalog {
 		$saved    = $settings['freeform']['placements'] ?? get_post_meta( $post_id, self::PLACEMENTS_META_KEY, true );
 		return ! empty( $saved ) ? self::identify( $rows ) : $rows;
 	}
+
+	/**
+	 * The composition stored in grouped settings, or none when it is not well formed.
+	 *
+	 * Without Pro, `freeform.placements` is a field nobody registered, so the sanitizer
+	 * keeps it as plain data of any shape (paid-code-to-pro 43). The write-time readers
+	 * do arithmetic on it, so they read it through this check.
+	 *
+	 * @param array<string, mixed> $settings Grouped settings.
+	 * @return array<int, array{id: string, x: int, y: int, w: int, h: int, z: int}> Empty when there is none.
+	 */
+	public static function stored_composition( array $settings ): array {
+		$placements = $settings['freeform']['placements'] ?? array();
+		return self::is_composition( $placements ) ? $placements : array();
+	}
+
+	/**
+	 * Whether a value is a composition: a list of placements.
+	 *
+	 * @param mixed $placements Value.
+	 * @return bool
+	 */
+	public static function is_composition( $placements ): bool {
+		if ( ! is_array( $placements ) || array_values( $placements ) !== $placements ) {
+			return false;
+		}
+		foreach ( $placements as $placement ) {
+			if ( ! self::is_placement( $placement ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether a value is one placement: a string occurrence id and whole-number geometry.
+	 *
+	 * @param mixed $placement Value.
+	 * @return bool
+	 */
+	private static function is_placement( $placement ): bool {
+		if ( ! is_array( $placement ) || ! isset( $placement['id'] ) || ! is_string( $placement['id'] ) ) {
+			return false;
+		}
+		foreach ( array( 'x', 'y', 'w', 'h', 'z' ) as $key ) {
+			if ( ! isset( $placement[ $key ] ) || ! is_int( $placement[ $key ] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
 	/**
 	 * Pin legacy attachment:ordinal identities on rows; preserve them across reordering/removal.
 	 * Older writers may omit the optional field. Match their surviving rows to the previous catalog.

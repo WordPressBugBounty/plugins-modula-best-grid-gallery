@@ -1,0 +1,204 @@
+@use "../../variables" as *;
+
+// Folder and ZIP import modals (GalleryModal shell), free since
+// paid-code-to-pro 07. The bodies render inside the admin-ui scope, so
+// colours and type come from the --modula-admin-* tokens (light and dark).
+
+.modula-folder-import-modal__inner {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding: $mod-space-16 $mod-space-20 $mod-space-20;
+	box-sizing: border-box;
+}
+
+.modula-folder-import-modal__content {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.modula-folder-import-modal__intro {
+	margin: 0 0 $mod-space-14;
+	font-size: var(--modula-admin-text-help);
+	line-height: 1.55;
+	color: var(--modula-admin-ink-muted);
+}
+
+.modula-folder-import-modal__notice {
+	margin-bottom: $mod-space-12;
+}
+
+.modula-folder-import-modal__progress {
+	margin: 0 0 $mod-space-14;
+	padding: $mod-space-11 $mod-space-14;
+	border-radius: var(--modula-admin-radius-lg);
+	background: var(--modula-admin-surface-sunken);
+	border: 1px solid var(--modula-admin-border);
+	font-size: var(--modula-admin-text-help);
+	line-height: 1.45;
+	color: var(--modula-admin-ink);
+}
+
+.modula-folder-import-modal__tree-panel {
+	margin: 0 0 $mod-space-18;
+	border-radius: var(--modula-admin-radius-lg);
+	background: var(--modula-admin-surface-sunken);
+	border: 1px solid var(--modula-admin-border);
+	overflow: hidden;
+}
+
+.modula-folder-import-modal__tree-scroll {
+	max-height: min(48vh, 400px);
+	overflow: auto;
+	padding: $mod-space-10 $mod-space-8;
+	scrollbar-width: thin;
+	scrollbar-color: var(--modula-admin-border-strong) transparent;
+}
+
+.modula-folder-import-modal__row {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	align-items: center;
+	column-gap: $mod-space-4;
+	min-height: $mod-space-36;
+	padding: $mod-space-2 $mod-space-4 $mod-space-2
+		calc(#{$mod-space-8} + var(--modula-folder-depth, 0) * #{$mod-space-14});
+	margin: $mod-space-px 0;
+	border-radius: var(--modula-admin-radius-md);
+	transition: background-color var(--modula-admin-transition) ease;
+}
+
+.modula-folder-import-modal__row:hover {
+	background: var(--modula-admin-surface-hover);
+}
+
+.modula-folder-import-modal__row--checked {
+	background: var(--modula-admin-surface-segment);
+}
+
+.modula-folder-import-modal__row--checked:hover {
+	background: var(--modula-admin-surface-hover-strong);
+}
+
+.modula-folder-import-modal__checkbox {
+	flex-shrink: 0;
+	margin: 0;
+}
+
+.modula-folder-import-modal__row-main {
+	min-width: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: $mod-space-4;
+	margin: 0;
+	padding: $mod-space-4 $mod-space-6;
+	border: none;
+	border-radius: var(--modula-admin-radius-sm);
+	background: transparent;
+	cursor: pointer;
+	text-align: left;
+	font: inherit;
+	color: var(--modula-admin-ink);
+	justify-self: stretch;
+}
+
+.modula-folder-import-modal__row-main:focus-visible {
+	outline: 2px solid var(--modula-admin-ink);
+	outline-offset: -2px;
+}
+
+.modula-folder-import-modal__chevron {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 1.125rem;
+	height: 1.125rem;
+	color: var(--modula-admin-ink-muted);
+}
+
+.modula-folder-import-modal__chevron svg {
+	display: block;
+	fill: currentcolor;
+}
+
+.modula-folder-import-modal__folder-ico {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	color: var(--modula-admin-ink-muted);
+
+	svg {
+		fill: currentcolor;
+	}
+}
+
+.modula-folder-import-modal__basename {
+	min-width: 0;
+	font-size: var(--modula-admin-text-help);
+	font-weight: 550;
+	letter-spacing: -0.01em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.modula-folder-import-modal__empty {
+	margin: 0;
+	padding: $mod-space-28 $mod-space-16;
+	text-align: center;
+	font-size: var(--modula-admin-text-help);
+	color: var(--modula-admin-ink-muted);
+}
+
+.modula-folder-import-modal__loading {
+	display: flex;
+	flex-direction: column;
+	gap: $mod-space-10;
+	padding: $mod-space-10 $mod-space-8;
+}
+
+.modula-folder-import-modal__options {
+	padding-top: $mod-space-16;
+	margin: 0;
+	border-top: 1px solid var(--modula-admin-border-divider);
+}
+
+.modula-folder-import-modal__help {
+	margin: $mod-space-4 0 0;
+	font-size: var(--modula-admin-text-help);
+	line-height: 1.45;
+	color: var(--modula-admin-ink-muted);
+}
+
+.modula-zip-import-modal__body {
+	display: flex;
+	flex-direction: column;
+	gap: $mod-space-12;
+	padding: $mod-space-16 $mod-space-20 $mod-space-20;
+	box-sizing: border-box;
+}
+
+.modula-zip-import-modal__status {
+	margin: 0;
+	padding: $mod-space-10 $mod-space-12;
+	border-radius: var(--modula-admin-radius-lg);
+	background: var(--modula-admin-surface-sunken);
+	border: 1px solid var(--modula-admin-border);
+	font-size: var(--modula-admin-text-help);
+	color: var(--modula-admin-ink);
+}
+
+// The hidden wp.Uploader browse button and container of the ZIP importer.
+.modula-takeover-zip-importer {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: (-$mod-space-px);
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	border: 0;
+}

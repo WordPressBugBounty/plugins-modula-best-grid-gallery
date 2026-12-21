@@ -1,13 +1,14 @@
 /**
- * The toolbar inside the selected tile, for every type but an arrangeable
- * Freeform (which draws its own beside the tile, with stacking). Inside the
+ * The toolbar inside the selected tile, for every type whose canvas does not
+ * draw its own (`ownsTileToolbar` on its `canvasLayout` entry: Pro's
+ * arrangeable Freeform draws one beside the tile, with stacking). Inside the
  * tile because most layouts clip their tiles; placed at the canvas's
  * near-top offset. Rendered through the preview admin actions' slot.
  */
 import { useContext } from '@wordpress/element';
 import { useSelector } from 'react-redux';
 import { GalleryPreviewAdminActionsContext } from 'gallery-shared/preview';
-import { canArrangeFreeform } from '../../utils/canArrangeFreeform';
+import { useCanvasLayoutEntry } from '../../hooks/useCanvasLayoutEntry';
 import { selectedTileActions } from '../../utils/selectedTileActions';
 import TileToolbar, { TILE_SELECT_BUTTON_SELECTOR } from './TileToolbar';
 
@@ -24,10 +25,8 @@ const findSelectButton = (toolbar) =>
 export default function SelectedTileToolbar({ storeIndex, itemData }) {
 	const adminActions = useContext(GalleryPreviewAdminActionsContext);
 	const galleryType = useSelector((state) => state.gallery.config?.type);
-	if (
-		galleryType === 'freeform' &&
-		canArrangeFreeform(adminActions?.previewViewport)
-	) {
+	const canvasEntry = useCanvasLayoutEntry(galleryType);
+	if (canvasEntry?.ownsTileToolbar?.(adminActions?.previewViewport)) {
 		return null;
 	}
 	const { edit, onRemove } = selectedTileActions(

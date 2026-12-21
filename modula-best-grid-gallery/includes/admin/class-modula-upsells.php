@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Class Modula Upsells
  *
@@ -56,6 +60,7 @@ class Modula_Upsells {
 		require_once MODULA_PATH . 'includes/admin/upsells/class-modula-metabox-handler.php';
 		require_once MODULA_PATH . 'includes/admin/upsells/class-modula-navigation-handler.php';
 		require_once MODULA_PATH . 'includes/admin/upsells/class-modula-button-handler.php';
+		require_once MODULA_PATH . 'includes/admin/upsells/class-modula-bound-gallery-upsell.php';
 
 		// Initialize all handlers
 		$this->modal_handler       = new Modula_Modal_Handler();
@@ -63,6 +68,7 @@ class Modula_Upsells {
 		$this->metabox_handler     = new Modula_Metabox_Handler();
 		$this->navigation_handler  = new Modula_Navigation_Handler();
 		$this->button_handler      = new Modula_Button_Handler();
+		new Modula_Bound_Gallery_Upsell();
 	}
 
 	/**

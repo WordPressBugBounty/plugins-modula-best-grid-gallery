@@ -75,80 +75,31 @@ final class Modern_Gallery {
 	}
 
 	/**
-	 * Pagination max for current device (flat modula-settings shape).
-	 */
-	public static function resolve_per_page_from_flat( array $flat ): int {
-		if ( wp_is_mobile() && ! empty( $flat['maxImagesCount_mobile'] ) && absint( $flat['maxImagesCount_mobile'] ) > 0 ) {
-			return absint( $flat['maxImagesCount_mobile'] );
-		}
-		if ( ! empty( $flat['maxImagesCount'] ) && absint( $flat['maxImagesCount'] ) > 0 ) {
-			return absint( $flat['maxImagesCount'] );
-		}
-		return 0;
-	}
-
-	/**
-	 * Whether the visible lightbox zoom master is available to a visitor
-	 * lightbox: the gallery's, and the Pro album's gallery members'.
+	 * Whether Pro's Zoom extension is on. Lite no longer reads it: zoom is
+	 * Pro's visitor module (paid-code-to-pro 31). Kept, with its answer, for
+	 * Pro 3.0.19–3.0.25, which call it on album pages; remove it once the
+	 * Compatible Pro floor passes 3.0.25.
 	 *
 	 * @return bool
 	 */
 	public static function is_zoom_extension_active(): bool {
+		return self::is_pro_extension_active( 'modula-zoom' );
+	}
+
+	/**
+	 * An extension Pro delivers is active only while Compatible Pro is: the
+	 * list of enabled extensions is an option, which stays behind when Pro
+	 * is removed.
+	 *
+	 * @param string $slug Extension slug.
+	 * @return bool
+	 */
+	private static function is_pro_extension_active( string $slug ): bool {
 		if ( ! modula_is_compatible_pro() || ! class_exists( 'Modula_Extensions_Base' ) ) {
 			return false;
 		}
 		$extensions = \Modula_Extensions_Base::get_instance();
-		return method_exists( $extensions, 'extension_enabled' ) && $extensions->extension_enabled( 'modula-zoom' );
-	}
-
-	/**
-	 * Master Pagination hub toggle only (flat `enable_pagination`).
-	 * Nested infinite scroll / load-more are ignored when this is off — matches settings-editor drill-in.
-	 * Does not treat maxImagesCount alone as enabled — matches React bootstrap / visitor UX.
-	 */
-	public static function is_pagination_mode_enabled( array $flat ): bool {
-		if ( empty( $flat['enable_pagination'] ) ) {
-			return false;
-		}
-		if ( (int) $flat['enable_pagination'] === 0 || '0' === $flat['enable_pagination'] || false === $flat['enable_pagination'] ) {
-			return false;
-		}
-		return true;
-	}
-
-	/**
-	 * Any Pro/UI pagination mode that limits the grid.
-	 * Max-images-per-page alone counts: Pro slices on maxImagesCount even when numbered pagination is off.
-	 */
-	public static function is_any_pagination_enabled( array $flat ): bool {
-		if ( self::resolve_per_page_from_flat( $flat ) > 0 ) {
-			return true;
-		}
-		return self::is_pagination_mode_enabled( $flat );
-	}
-
-	/**
-	 * Full image list must reach React/REST for filtering + server pagination (skip Pro grid slice).
-	 *
-	 * @param int   $post_id     Gallery post ID.
-	 * @param int   $image_count Image count after load, before maxImagesCount slice.
-	 * @param array $flat        Flat gallery settings.
-	 */
-	public static function gallery_needs_server_item_catalog( int $post_id, int $image_count, array $flat ): bool {
-		if ( ! self::is_modern_stack_enabled( $post_id ) || $image_count < 1 ) {
-			return false;
-		}
-		if ( Images\Chunked_Storage::has_manifest( $post_id ) ) {
-			return true;
-		}
-		if ( ! self::is_pagination_mode_enabled( $flat ) ) {
-			return false;
-		}
-		$per = self::resolve_per_page_from_flat( $flat );
-		if ( $per <= 0 ) {
-			return false;
-		}
-		return $image_count > $per;
+		return method_exists( $extensions, 'extension_enabled' ) && $extensions->extension_enabled( $slug );
 	}
 
 	/**
@@ -161,50 +112,39 @@ final class Modern_Gallery {
 	}
 
 	/**
-	 * Gallery types this site renders as the default type (Masonry): the base Pro types the
-	 * settings document lists in `general.type` proEnhancements.fallbackToDefaultWithoutPro,
-	 * while Compatible Pro is absent. The visitor runtime reads it as `fallbackToDefaultTypes`
-	 * (resolveGalleryLayoutType in apps/gallery-shared/layouts/layoutTypes.js).
+	 * Gallery types this site renders as the default type (Masonry): the `general.type`
+	 * values Lite presents that nobody registered (a paid type whose code is Pro's, ADR
+	 * 0062). The visitor payload already carries the reducer's fallback for those; the
+	 * editor keeps the stored type, so its preview reads this list as
+	 * `fallbackToDefaultTypes` (resolveGalleryLayoutType in
+	 * apps/gallery-shared/layouts/layoutTypes.js) to draw the default.
 	 *
-	 * @return array<int, string> Type slugs; empty with Compatible Pro.
+	 * @return array<int, string> Type slugs, each once.
 	 */
 	public static function fallback_to_default_types(): array {
-		if ( modula_is_compatible_pro() ) {
-			return array();
-		}
-		$gates    = \Modula\V2\Settings\Settings_Schema_Document::get_settings_tree_raw()['general']['type']['proEnhancements'] ?? array();
-		$base     = is_array( $gates['base'] ?? null ) ? $gates['base'] : array();
-		$fallback = is_array( $gates['fallbackToDefaultWithoutPro'] ?? null ) ? $gates['fallbackToDefaultWithoutPro'] : array();
-		// Only a Pro-gated type can fall back; a free type never loses its layout.
-		return array_values( array_intersect( $fallback, $base ) );
+		$unregistered = \Modula\V2\Settings\Registry::registered()->unregistered()['values']['general.type'] ?? array();
+		return array_values( array_unique( $unregistered ) );
 	}
 
 	/**
-	 * Let Pro / extensions skip slicing the grid to maxImagesCount when modern catalog handles pages.
+	 * Tell Pro 3.0.19–3.0.25 not to cut a Beta gallery to its page size. Their
+	 * `Gallery_Upgrade::pro_max_count()` slices `modula_gallery_images` to
+	 * `maxImagesCount` unless this answers true; pages are Pro's own since
+	 * paid-code-to-pro 37 (its catalog step slices, its route serves the rest),
+	 * so a slice here would drop images no page reaches. Pro from 3.0.26 skips
+	 * Beta galleries itself. Kept until the Compatible Pro floor passes 3.0.25
+	 * (paid-code-to-pro 42).
 	 *
-	 * @param bool  $skip      Incoming (unused).
-	 * @param array $images    Images list.
-	 * @param array $settings  Flat settings.
+	 * @param bool  $skip     Incoming.
+	 * @param array $images   Images list (unused).
+	 * @param array $settings Flat settings.
 	 */
 	public static function filter_skip_pro_max_slice( $skip, $images, $settings ): bool {
-		if ( ! is_array( $images ) || ! is_array( $settings ) ) {
+		if ( ! is_array( $settings ) ) {
 			return (bool) $skip;
 		}
 		$post_id = self::gallery_post_id_from_flat( $settings );
-		if ( ! $post_id || ! self::is_modern_stack_enabled( $post_id ) ) {
-			return (bool) $skip;
-		}
-		// These layouts expect the full catalog; a max-images slice would drop items with no pages to reach them.
-		if ( self::is_type_without_filter_pagination_chrome( (string) ( $settings['type'] ?? '' ) ) ) {
-			return true;
-		}
-		if ( ! self::is_pagination_mode_enabled( $settings ) ) {
-			return true;
-		}
-		if ( self::gallery_needs_server_item_catalog( $post_id, count( $images ), $settings ) ) {
-			return true;
-		}
-		return (bool) $skip;
+		return ( $post_id && self::is_modern_stack_enabled( $post_id ) ) || (bool) $skip;
 	}
 
 	/**
@@ -363,6 +303,10 @@ final class Modern_Gallery {
 				'publicPath'   => trailingslashit( MODULA_URL . 'assets/' ),
 				'assetVersion' => $version,
 				'bootstrapStylesheet' => self::bootstrap_stylesheet_url(),
+				// Nested: wp_localize_script turns top-level scalars into strings.
+				'extensionContract' => Extension_Contract::boot_data(),
+				// The gallery types Lite lists by name for Pro to register (the layout registry refuses others).
+				'presentedLayoutTypes' => Settings\Settings_Schema_Document::presented_values( Settings\Settings_Schema_Document::get_document(), 'general.type' ),
 				'strings'      => array(
 					'loadingGallery' => esc_html__( 'Loading gallery…', 'modula-best-grid-gallery' ),
 					'loadingFailed'  => esc_html__( 'Could not load gallery.', 'modula-best-grid-gallery' ),

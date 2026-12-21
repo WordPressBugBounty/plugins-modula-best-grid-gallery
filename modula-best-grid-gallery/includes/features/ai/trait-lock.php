@@ -1,6 +1,10 @@
 <?php
 namespace Modula\Ai;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 trait Lock {
 	/**
 	 * Attempts to acquire a lock.

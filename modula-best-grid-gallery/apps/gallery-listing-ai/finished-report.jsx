@@ -12,7 +12,12 @@ export function FinishedReport() {
 	return (
 		<>
 			<div className="modula-ai-item">
-				<p>{__('Last optimization was on:') + data.timestamp}</p>
+				<p>
+					{__(
+						'Last optimization was on:',
+						'modula-best-grid-gallery'
+					) + data.timestamp}
+				</p>
 			</div>
 			<div className="modula-ai-item">
 				<p>

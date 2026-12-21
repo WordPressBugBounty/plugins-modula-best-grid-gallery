@@ -4,28 +4,37 @@
  * `CanvasReorderDialog` over the gallery's items. Content blocks keep their
  * pencil.
  */
+import { useSyncExternalStore } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { CanvasReorderDialog } from 'editor-shell';
 import { useGalleryReorderController } from '../../hooks/useGalleryReorderController';
-import { useModulaSettingsEditorConfig } from '../../hooks/useModulaSettingsEditorConfig';
+import { useGalleryPostFields } from '../../context/GalleryPostFieldsContext';
 
 /**
- * @param {string} postTitle
- * @param {number} galleryId
+ * The title the top bar shows, renamed or not. Read only: the shell's
+ * `useGalleryPostFieldsPart` owns the field's save part.
+ *
+ * @return {string} The editor's current gallery title.
+ */
+function useLiveGalleryTitle() {
+	const postFields = useGalleryPostFields();
+	return useSyncExternalStore(
+		postFields.subscribe,
+		() => postFields.getSnapshot().title
+	);
+}
+
+/**
+ * @param {string} postTitle The editor's current gallery title.
  * @return {string} Dialog title, "Reorder · Slider 3.0" in the canvas.
  */
-function reorderTitle(postTitle, galleryId) {
-	if (postTitle) {
-		return sprintf(
-			/* translators: %s: gallery title */
-			__('Reorder · %s', 'modula-best-grid-gallery'),
-			postTitle
-		);
-	}
+function reorderTitle(postTitle) {
+	const title =
+		postTitle.trim() || __('Untitled gallery', 'modula-best-grid-gallery');
 	return sprintf(
-		/* translators: %d: gallery id */
-		__('Reorder · Gallery #%d', 'modula-best-grid-gallery'),
-		galleryId
+		/* translators: %s: gallery title */
+		__('Reorder · %s', 'modula-best-grid-gallery'),
+		title
 	);
 }
 
@@ -71,10 +80,10 @@ function reorderItem(row, openContentBlockEdit) {
 }
 
 /**
- * @param {{ galleryId: number, onClose: () => void }} props
+ * @param {{ onClose: () => void }} props
  */
-function GalleryReorderDialogContent({ galleryId, onClose }) {
-	const editor = useModulaSettingsEditorConfig();
+function GalleryReorderDialogContent({ onClose }) {
+	const postTitle = useLiveGalleryTitle();
 	const {
 		orderedRows,
 		openContentBlockEdit,
@@ -89,7 +98,7 @@ function GalleryReorderDialogContent({ galleryId, onClose }) {
 
 	return (
 		<CanvasReorderDialog
-			title={reorderTitle(editor.postTitle || '', galleryId)}
+			title={reorderTitle(postTitle)}
 			subtitle={reorderSubtitle(orderedRows.length)}
 			emptyMessage={__(
 				'No items in this gallery yet.',
@@ -114,11 +123,5 @@ export default function GalleryReorderDialog({ galleryId, open, onClose }) {
 	if (!open || !galleryId) {
 		return null;
 	}
-	return (
-		<GalleryReorderDialogContent
-			key={galleryId}
-			galleryId={galleryId}
-			onClose={onClose}
-		/>
-	);
+	return <GalleryReorderDialogContent key={galleryId} onClose={onClose} />;
 }

@@ -227,7 +227,8 @@
 // arrows, on admin-ui tokens in both appearances. The canvas draws a plain
 // textarea; see `CAPTION_TINYMCE_OPTIONS` for why it stays rich.
 // `!important` beats wp-admin's editor.css and TinyMCE's skin. Bulk edit's
-// caption cell uses the same skin.
+// caption cell (Pro's since paid-code-to-pro 62) draws Lite's caption editor
+// through the host and takes the same skin from here.
 .modula-gallery-item-edit-panel,
 .modula-bulk-edit__caption {
 	.modula-image-metadata-modal__wp-caption-editor {

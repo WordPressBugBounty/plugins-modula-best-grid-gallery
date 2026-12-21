@@ -1,7 +1,11 @@
 import { createContext, useContext, useState } from '@wordpress/element';
 import { UpsellPopover } from 'admin-ui';
 import { AdminUiScope } from 'editor-shell';
-import { liteUpsellPopoverText } from '../logic/liteUpsell';
+import { useModulaSettingsEditorConfig } from '../hooks/useModulaSettingsEditorConfig';
+import {
+	liteUpsellPopoverText,
+	resolvePremiumHoverUpsell,
+} from '../logic/liteUpsell';
 
 const LiteUpsellContext = createContext(null);
 
@@ -38,6 +42,7 @@ export function LiteUpsellProvider({ children }) {
 					open={opened !== null}
 					anchor={opened?.anchor ?? null}
 					title={text?.title ?? ''}
+					text={opened?.upsell.description ?? ''}
 					line={text?.line ?? ''}
 					ctaLabel={opened?.upsell.ctaLabel ?? ''}
 					ctaHref={opened?.upsell.href ?? ''}
@@ -53,4 +58,25 @@ export function LiteUpsellProvider({ children }) {
  */
 export function useOpenLiteUpsell() {
 	return useContext(LiteUpsellContext);
+}
+
+/**
+ * What a hover menu does with a premium preset Pro did not register
+ * (paid-code-to-pro 41): open its upsell next to the menu. The stored choice
+ * does not change.
+ *
+ * @return {((option: { label: string }, anchor: HTMLElement|null) => void)|undefined} Undefined outside the takeover or in Pro: the preset stays not choosable.
+ */
+export function useLockedHoverPresetUpsell() {
+	const openLiteUpsell = useOpenLiteUpsell();
+	const editor = useModulaSettingsEditorConfig();
+	if (!openLiteUpsell || editor.isPro) {
+		return undefined;
+	}
+	return (option, anchor) => {
+		const upsell = resolvePremiumHoverUpsell(option.label, editor);
+		if (upsell) {
+			openLiteUpsell(upsell, anchor);
+		}
+	};
 }

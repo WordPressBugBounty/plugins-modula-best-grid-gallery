@@ -6,6 +6,15 @@ use Modula\V2\Settings\Registry;
 use Modula\V2\Settings\Settings_Schema_Document;
 defined( 'ABSPATH' ) || exit;
 final class Settings_Contract {
+	/**
+	 * The shape of a setting nobody registered: its type is Pro's to define, so any JSON value is
+	 * recognized and answered with the refusal. Object and array members stay open for the same reason.
+	 */
+	private const ANY_VALUE = array(
+		'type'  => array( 'string', 'number', 'boolean', 'object', 'array' ),
+		'items' => array( 'type' => array( 'string', 'number', 'boolean', 'object' ) ),
+	);
+
 	/** @var array<string,array> */
 	private static $compiled = array();
 
@@ -18,17 +27,20 @@ final class Settings_Contract {
 			$fields = array();
 			foreach ( $definition['properties'] as $key => $shape ) {
 				$rule = $compiled['rules'][ $group . '.' . $key ] ?? array();
-				if ( ! empty( $rule['read_only'] ) ) {
+				if ( ! empty( $rule['read_only'] ) || ! empty( $rule['unregistered'] ) ) {
 					continue;
 				}
 				if ( ! empty( $rule['field'] ) && ! Field_Requirements::satisfied( $rule['field'] ) ) {
 					continue;
 				}
-				if ( isset( $shape['enum'] ) && ! empty( $rule['values'] ) ) {
+				if ( isset( $shape['enum'] ) && ( ! empty( $rule['values'] ) || ! empty( $rule['unregistered_values'] ) ) ) {
 					$shape['enum'] = array_values(
 						array_filter(
 							$shape['enum'],
 							static function ( $value ) use ( $rule ) {
+								if ( self::is_unregistered( $rule, $value ) ) {
+									return false;
+								}
 								return ! isset( $rule['values'][ $value ] ) || Field_Requirements::all_satisfied( $rule['values'][ $value ] );
 							}
 						)
@@ -139,6 +151,33 @@ final class Settings_Contract {
 	}
 
 	/**
+	 * A gallery patch without the settings and values nobody registered. The writer's strict check
+	 * knows only registered fields, so it reads this; blockers() refuses what was left out.
+	 *
+	 * @param array<string,mixed> $settings Requested settings patch.
+	 * @return array<string,mixed>
+	 */
+	public static function registered_patch( array $settings ): array {
+		$rules = self::compile( false )['rules'];
+		foreach ( $settings as $group => $fields ) {
+			if ( ! is_array( $fields ) ) {
+				continue;
+			}
+			$settings[ $group ] = array_filter(
+				$fields,
+				static function ( $value, $key ) use ( $rules, $group ) {
+					return ! self::is_unregistered( $rules[ $group . '.' . $key ] ?? array(), $value );
+				},
+				ARRAY_FILTER_USE_BOTH
+			);
+			if ( array() === $settings[ $group ] ) {
+				unset( $settings[ $group ] );
+			}
+		}
+		return $settings;
+	}
+
+	/**
 	 * Combine feature admission and a recognized setting's unavailable write service.
 	 *
 	 * @param array<string,mixed> $rule Compiled field, value and write-availability metadata.
@@ -146,6 +185,9 @@ final class Settings_Contract {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private static function setting_blockers( array $rule, string $path, $value ): array {
+		if ( self::is_unregistered( $rule, $value ) ) {
+			return Availability::for_unregistered( $path, $value );
+		}
 		$requirements = Field_Requirements::for_requested_value( $rule, $value );
 		$blockers     = self::requirement_blockers( $requirements, $path, $value );
 		if ( $blockers || empty( $rule['read_only'] ) ) {
@@ -185,12 +227,11 @@ final class Settings_Contract {
 		$raw     = $album ? \Modula_Pro\Extensions\Albums\V2\Settings_Schema_Document::get_settings_tree_raw() : Settings_Schema_Document::get_settings_tree_raw();
 		$authors = apply_filters( 'modula_ability_setting_authors', array() );
 		$authors = is_array( $authors ) ? $authors : array();
-		$groups  = array();
+		$by      = array();
 		$rules   = array();
 		$rows    = array();
 		foreach ( $read['properties'] as $group => $definition ) {
-			// Dedicated effects and credential configuration belong to their own operations.
-			if ( in_array( $group, array( 'proofing', 'instagram', 'exportImport' ), true ) ) {
+			if ( self::is_dedicated_group( $group ) ) {
 				continue;
 			}
 			$fields = array();
@@ -208,11 +249,13 @@ final class Settings_Contract {
 					$shape['readOnly'] = true;
 				}
 				$rules[ $path ] = array(
-					'field'     => $field_rule,
-					'values'    => $value_rules,
-					'read_only' => $read_only,
-					'author'    => is_callable( $author ) ? $author : null,
-					'authored'  => $authored,
+					'field'               => $field_rule,
+					'values'              => $value_rules,
+					'read_only'           => $read_only,
+					'author'              => is_callable( $author ) ? $author : null,
+					'authored'            => $authored,
+					'unregistered'        => false,
+					'unregistered_values' => array(),
 				);
 				if ( $field_rule || $value_rules || $read_only ) {
 					$row = array( 'path' => $path );
@@ -226,20 +269,86 @@ final class Settings_Contract {
 					if ( $value_rules ) {
 						$row['values'] = self::value_requirement_rows( $value_rules );
 					}
-					$rows[] = $row;
+					$rows[ $path ] = $row;
 				}
 				$fields[ $field ] = $shape;
 			}
-			if ( $fields ) {
-				$groups[ $group ] = Contract::object( $fields ) + array( 'minProperties' => 1 );
-			}
+			$by[ $group ] = $fields;
+		}
+		if ( ! $album ) {
+			self::present_unregistered( $by, $rules, $rows, Registry::registered()->unregistered() );
+		}
+		$groups = array();
+		foreach ( array_filter( $by ) as $group => $fields ) {
+			$groups[ $group ] = Contract::object( $fields ) + array( 'minProperties' => 1 );
 		}
 		self::$compiled[ $key ] = array(
 			'recognized'   => Contract::object( $groups ) + array( 'minProperties' => 1 ),
 			'rules'        => $rules,
-			'requirements' => $rows,
+			'requirements' => array_values( $rows ),
 		);
 		return self::$compiled[ $key ];
+	}
+
+	/** Dedicated effects and credential configuration belong to their own operations. */
+	private static function is_dedicated_group( string $group ): bool {
+		return in_array( $group, array( 'proofing', 'instagram', 'exportImport' ), true );
+	}
+
+	/**
+	 * Add the settings Lite presents for Pro and nobody registered (ADR 0062 part 1): they are
+	 * recognized, so a write naming them reaches its upgrade refusal instead of failing as
+	 * unknown, and never usable. Derived from the merged document, so a registration removes them.
+	 *
+	 * @param array<string,array<string,array>> $by           Recognized field shapes by group (extended).
+	 * @param array<string,array>               $rules        Compiled rules by path (extended).
+	 * @param array<string,array>               $rows         Requirement rows by path (extended).
+	 * @param array{fields:array<int,string>,values:array<string,array<int,string>>} $unregistered Registered_Settings::unregistered().
+	 */
+	private static function present_unregistered( array &$by, array &$rules, array &$rows, array $unregistered ): void {
+		foreach ( $unregistered['fields'] as $path ) {
+			list( $group, $field ) = explode( '.', $path, 2 );
+			if ( self::is_dedicated_group( $group ) || isset( $by[ $group ][ $field ] ) ) {
+				continue;
+			}
+			$by[ $group ][ $field ] = self::ANY_VALUE;
+			$rules[ $path ]         = array(
+				'field'               => null,
+				'values'              => array(),
+				'read_only'           => false,
+				'author'              => null,
+				'authored'            => false,
+				'unregistered'        => true,
+				'unregistered_values' => array(),
+			);
+			$rows[ $path ]          = array( 'path' => $path ) + Availability::UNREGISTERED;
+		}
+		foreach ( $unregistered['values'] as $path => $values ) {
+			list( $group, $field ) = explode( '.', $path, 2 );
+			if ( ! isset( $by[ $group ][ $field ]['enum'], $rules[ $path ] ) ) {
+				continue;
+			}
+			$by[ $group ][ $field ]['enum']        = array_values( array_unique( array_merge( $by[ $group ][ $field ]['enum'], $values ) ) );
+			$rules[ $path ]['unregistered_values'] = $values;
+			// A value Lite already states a requirement for (general.type's paid
+			// layouts) keeps that one row; the base Pro row is only for the rest.
+			$unstated = array_diff( $values, array_keys( $rules[ $path ]['values'] ) );
+			if ( array() === $unstated ) {
+				continue;
+			}
+			$rows[ $path ]           = ( $rows[ $path ] ?? array( 'path' => $path ) );
+			$rows[ $path ]['values'] = array_merge( $rows[ $path ]['values'] ?? array(), self::value_requirement_rows( array_fill_keys( $unstated, array( Availability::UNREGISTERED ) ) ) );
+		}
+	}
+
+	/**
+	 * Whether a requested value names a setting or value nobody registered.
+	 *
+	 * @param array<string,mixed> $rule  Compiled rule.
+	 * @param mixed               $value Requested value.
+	 */
+	private static function is_unregistered( array $rule, $value ): bool {
+		return ! empty( $rule['unregistered'] ) || ( is_string( $value ) && in_array( $value, $rule['unregistered_values'] ?? array(), true ) );
 	}
 
 	/**

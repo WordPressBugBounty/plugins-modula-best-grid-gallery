@@ -38,6 +38,11 @@ class Modula_Ajax_Migrator {
 
 		check_ajax_referer( 'modula-importer', 'nonce' );
 
+		// The nonce is handed out with the settings tabs, which ask for this capability; the nonce alone is not a permission.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( -1, 403 );
+		}
+
 		// Exit if no id
 		if ( ! isset( $_POST['id'] ) ) {
 			return false;
@@ -107,14 +112,8 @@ class Modula_Ajax_Migrator {
 
 		global $wpdb;
 
-		// Seems like in some scenarios the $sourche_path contains the ABSPATH also
-		if ( strpos( $source_path, ABSPATH ) !== false ) {
-			$source_file_path = $source_path . '/' . $source_file;
-		} else {
-			$source_file_path = ABSPATH . $source_path . '/' . $source_file;
-		}
-
-		if ( ! file_exists( $source_file_path ) ) {
+		$source_file_path = self::source_file_path( $source_path, $source_file );
+		if ( '' === $source_file_path ) {
 			return false;
 		}
 
@@ -126,6 +125,7 @@ class Modula_Ajax_Migrator {
 			'%/' . str_replace( '-scaled', '', $source_file )
 		);
 
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql comes from $wpdb->prepare() above.
 		$candidates = $wpdb->get_results( $sql );
 
 		foreach ( $candidates as $candidate ) {
@@ -167,6 +167,7 @@ class Modula_Ajax_Migrator {
 		// Set file permissions
 		$stat  = stat( $destination_file_path );
 		$perms = $stat['mode'] & 0000666;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- As core's _wp_handle_upload() does for a new upload; WP_Filesystem may ask for FTP credentials in an AJAX request.
 		chmod( $destination_file_path, $perms );
 
 		// Apply upload filters
@@ -208,6 +209,37 @@ class Modula_Ajax_Migrator {
 			'caption' => $description,
 		);
 
+	}
+
+	/**
+	 * The file add_image_to_library() imports, once it is known to be a file
+	 * inside the WordPress folder.
+	 *
+	 * The caller is the separate NextGEN migrator plugin, which passes NextGEN's
+	 * stored gallery folder. NextGEN defines that folder relative to the
+	 * WordPress folder (its document root, ABSPATH by default; for example
+	 * `/wp-content/gallery/name/`) and sometimes stores it absolute, so ABSPATH
+	 * is the base by NextGEN's contract, not a guess. The resolved file must
+	 * exist and stay inside ABSPATH, so a stored path cannot make the import
+	 * copy a file from elsewhere on the server into the media library.
+	 *
+	 * @param string $source_path NextGEN gallery folder.
+	 * @param string $source_file File name in that folder.
+	 * @return string Real path of the file, or '' when it is missing or outside.
+	 */
+	private static function source_file_path( $source_path, $source_file ) {
+		$source_path = (string) $source_path;
+		$source_file = (string) $source_file;
+		if ( '' === $source_file || wp_basename( $source_file ) !== $source_file ) {
+			return '';
+		}
+
+		$root   = realpath( ABSPATH );
+		$folder = ( 0 === strpos( $source_path, ABSPATH ) ) ? $source_path : ABSPATH . ltrim( $source_path, '/\\' );
+		$file   = realpath( rtrim( $folder, '/\\' ) . '/' . $source_file );
+
+		$is_inside_root = false !== $root && false !== $file && 0 === strpos( $file, rtrim( $root, '/\\' ) . DIRECTORY_SEPARATOR );
+		return ( $is_inside_root && is_file( $file ) ) ? $file : '';
 	}
 
 	/**

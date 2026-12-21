@@ -1,10 +1,19 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  *
  */
 class Modula_CPT_Fields_Helper {
 
+	/**
+	 * The Pro-owned gallery types Lite presents, read once from the contribution keys.
+	 *
+	 * @var array{values: array<int, string>, fallback: string}|null
+	 */
+	private static $pro_owned_gallery_types = null;
 
 	public static function get_tabs() {
 
@@ -196,15 +205,10 @@ class Modula_CPT_Fields_Helper {
 							'creative-gallery' => esc_html__( 'Tiles', 'modula-best-grid-gallery' ),
 							'custom-grid'      => esc_html__( 'Custom', 'modula-best-grid-gallery' ),
 							'grid'             => esc_html__( 'Masonry', 'modula-best-grid-gallery' ),
-							'parallax-masonry' => esc_html__( 'Parallax', 'modula-best-grid-gallery' ),
 						),
 						'disabled'  => array(
 							'title'  => esc_html__( 'Gallery types with Premium license', 'modula-best-grid-gallery' ),
-							'values' => array(
-								'slider' => esc_html__( 'Slider', 'modula-best-grid-gallery' ),
-								'video'  => esc_html__( 'Video', 'modula-best-grid-gallery' ),
-								'bnb'    => esc_html__( 'BnB', 'modula-best-grid-gallery' ),
-							),
+							'values' => self::classic_premium_gallery_types(),
 						),
 						'priority'  => 10,
 						'data_type' => 'text',
@@ -731,6 +735,59 @@ class Modula_CPT_Fields_Helper {
 		} else {
 			return array();
 		}
+	}
+
+	/**
+	 * The gallery type the classic editor and the legacy shortcode use for a stored type.
+	 *
+	 * A Pro-owned gallery type (ADR 0062) that nothing draws on the legacy path becomes the
+	 * Pro-owned types' fallback, Grid: one the classic Type field never offers, such as
+	 * Parallax (only the new editor and the v2 visitor draw it), and, without Pro, the
+	 * premium types the field lists (Slider, Video, BnB). With Pro active they keep theirs:
+	 * any Pro version draws them, so no version floor applies. Any other value is
+	 * returned unchanged.
+	 *
+	 * @param mixed $type Stored gallery type.
+	 * @return mixed The classic gallery type, or the value as given.
+	 */
+	public static function classic_gallery_type( $type ) {
+		$pro_owned = self::pro_owned_gallery_types();
+		if ( ! in_array( $type, $pro_owned['values'], true ) ) {
+			return $type;
+		}
+
+		$pro_draws_it_on_classic = defined( 'MODULA_PRO_VERSION' )
+			&& array_key_exists( $type, self::classic_premium_gallery_types() );
+
+		return $pro_draws_it_on_classic ? $type : $pro_owned['fallback'];
+	}
+
+	/**
+	 * The premium gallery types the classic Type field lists; Pro offers and draws them there.
+	 *
+	 * @return array<string, string> Type => label.
+	 */
+	private static function classic_premium_gallery_types() {
+		return array(
+			'slider' => esc_html__( 'Slider', 'modula-best-grid-gallery' ),
+			'video'  => esc_html__( 'Video', 'modula-best-grid-gallery' ),
+			'bnb'    => esc_html__( 'BnB', 'modula-best-grid-gallery' ),
+		);
+	}
+
+	/**
+	 * The gallery types Pro owns and the value sent in place of one nobody registered.
+	 * The classic save keeps them, so a Beta gallery of one of these types survives a `modulaSettings` write.
+	 *
+	 * @return array{values: array<int, string>, fallback: string}
+	 */
+	public static function pro_owned_gallery_types() {
+		if ( null === self::$pro_owned_gallery_types ) {
+			$contribution_keys             = require dirname( __DIR__, 2 ) . '/v2/settings/data/settings-v2-contribution-keys.php';
+			self::$pro_owned_gallery_types = $contribution_keys['values']['general.type'];
+		}
+
+		return self::$pro_owned_gallery_types;
 	}
 
 	public static function get_defaults() {

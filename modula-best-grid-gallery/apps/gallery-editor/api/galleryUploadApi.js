@@ -5,11 +5,12 @@ import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
 /**
- * @param {number}                  galleryId
- * @param {string}                  suffix    Route segment after …/upload/
- * @param {Record<string, unknown>} [data]
+ * @param {number}                               galleryId
+ * @param {string}                               suffix    Route segment after …/upload/
+ * @param {Record<string, unknown>}              [data]
+ * @param {{ headers?: Record<string, string> }} [options] Extra request headers (the editor save's saved-state marker).
  */
-export function galleryUploadPost(galleryId, suffix, data = {}) {
+export function galleryUploadPost(galleryId, suffix, data = {}, options = {}) {
 	const id = Number(galleryId);
 	if (!id) {
 		return Promise.reject(new Error('Invalid gallery ID'));
@@ -18,6 +19,7 @@ export function galleryUploadPost(galleryId, suffix, data = {}) {
 		path: `modula/v2/gallery/${id}/upload/${suffix}`,
 		method: 'POST',
 		data,
+		...(options.headers ? { headers: options.headers } : {}),
 	});
 }
 
@@ -124,23 +126,46 @@ export async function importFoldersToMediaLibrary(
 }
 
 /**
+ * @typedef {Object} SaveMergedItemsOptions
+ * @property {Record<string, string>} [headers]      Extra request headers (the editor save's saved-state marker).
+ * @property {Array<number|string>}   [knownItemIds] Item ids the saving canvas knew (bound gallery).
+ */
+
+/**
  * Full interleaved list (images + v2 embedded rows). Updates modula-images (images only) + modula_images_v2.
+ *
+ * On a bound gallery, `knownItemIds` names the items the saving canvas knew:
+ * only those it leaves out are hidden from the gallery. Without it the server
+ * hides nothing new.
  *
  * @param {number}                    galleryId
  * @param {Record<string, unknown>[]} items     Mixed rows in display order.
+ * @param {SaveMergedItemsOptions}    [options] Request headers and known item ids.
  * @return {Promise<{ ok?: boolean }>} Result from the save-merged-items endpoint.
  */
-export function saveMergedGalleryItems(galleryId, items) {
-	return galleryUploadPost(galleryId, 'save-merged-items', { items });
+export function saveMergedGalleryItems(galleryId, items, options = {}) {
+	const { knownItemIds, ...requestOptions } = options;
+	return galleryUploadPost(
+		galleryId,
+		'save-merged-items',
+		Array.isArray(knownItemIds) ? { items, knownItemIds } : { items },
+		requestOptions
+	);
 }
 
 /**
- * @param {number} galleryId
- * @param {string} sorting   Whitelisted `modulaSorting` key.
+ * @param {number}                               galleryId
+ * @param {string}                               sorting   Whitelisted `modulaSorting` key.
+ * @param {{ headers?: Record<string, string> }} [options] Extra request headers (the editor save's saved-state marker).
  */
-export function gallerySetSortingMode(galleryId, sorting) {
+export function gallerySetSortingMode(galleryId, sorting, options) {
 	return /** @type {Promise<{ ok?: boolean, sorting?: string }>} */ (
-		galleryUploadPost(galleryId, 'set-gallery-sorting', { sorting })
+		galleryUploadPost(
+			galleryId,
+			'set-gallery-sorting',
+			{ sorting },
+			options
+		)
 	);
 }
 

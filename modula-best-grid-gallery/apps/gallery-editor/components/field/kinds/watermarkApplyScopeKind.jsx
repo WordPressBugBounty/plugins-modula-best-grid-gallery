@@ -1,4 +1,4 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { Segmented } from 'admin-ui';
 import { useModulaSettingsEditorConfig } from '../../../hooks/useModulaSettingsEditorConfig';
 import { useGalleryBootstrapQuery } from '../../../query/useGalleryBootstrapQuery';
@@ -73,7 +73,12 @@ function WatermarkApplyScopeControl({
 		imageCount > 0
 			? sprintf(
 					// translators: %d: number of gallery images.
-					__('All %d images', 'modula-best-grid-gallery'),
+					_n(
+						'All %d image',
+						'All %d images',
+						imageCount,
+						'modula-best-grid-gallery'
+					),
 					imageCount
 				)
 			: labels.all || __('All images', 'modula-best-grid-gallery');
@@ -86,7 +91,12 @@ function WatermarkApplyScopeControl({
 		} else if (key === 'selected') {
 			label = sprintf(
 				// translators: %d: number of selected images.
-				__('Selected %d images', 'modula-best-grid-gallery'),
+				_n(
+					'Selected %d image',
+					'Selected %d images',
+					selectedCount,
+					'modula-best-grid-gallery'
+				),
 				selectedCount
 			);
 		} else {

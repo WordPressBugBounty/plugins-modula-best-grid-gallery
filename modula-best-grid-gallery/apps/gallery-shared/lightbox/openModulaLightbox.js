@@ -1,5 +1,5 @@
 /**
- * Vanilla Modula lightbox open pipeline (@fancyapps/ui v6, no jQuery).
+ * Vanilla Modula lightbox open pipeline (@modula-lightbox v6, no jQuery).
  *
  * Public callers should prefer `lightboxOpenFacade.js` (bind / open-at-root) or
  * `lightboxOpenFacade.session.js` (open / close / preview patch). This file is
@@ -7,12 +7,8 @@
  *
  * @package
  */
-import { Fancybox } from '@fancyapps/ui/dist/fancybox/fancybox.js';
-import { Hash } from '@fancyapps/ui/dist/fancybox/fancybox.hash.js';
-import {
-	clearDeeplinkHashAfterClose,
-	syncDeeplinkHashToSlide,
-} from './modulaDeeplinkHashSync';
+import { Lightbox } from '../../modula-lightbox/v1/lightbox/lightbox.js';
+import { Hash } from '../../modula-lightbox/v1/lightbox/plugins/hash.js';
 import {
 	dispatchModulaCarouselSelectSlide,
 	dispatchModulaFancyboxBeforeOpen,
@@ -27,9 +23,9 @@ import {
 	shouldSuppressGalleryMotionFromHost,
 } from '../utils/reducedMotion';
 import {
-	prepareModulaLightboxV6,
+	prepareModulaLightboxV1,
 	wireModulaLightboxShareToolbarClick,
-} from './prepareModulaLightboxV6';
+} from './prepareModulaLightboxV1';
 import { normalizeLightboxCaptionHtml } from '../utils/lightboxCaptionExtra';
 import { sanitizeCaptionHtml } from '../utils/sanitizeCaptionHtml';
 import { safeItemLink } from '../utils/safeItemLink';
@@ -38,26 +34,18 @@ import {
 	detachModulaLightboxCompactToolbar,
 } from './modulaLightboxCompactToolbar';
 import {
-	attachModulaNativeLightboxZoom,
-	detachModulaNativeLightboxZoom,
-	refreshModulaNativeLightboxZoom,
-} from './modulaNativeLightboxZoom';
-import {
-	attachModulaLightboxImageProtection,
-	detachModulaLightboxImageProtection,
-	refreshModulaLightboxImageProtection,
-} from './modulaLightboxImageProtection';
-import {
 	applyModulaLightboxSlideAlt,
 	withModulaLightboxSlideAlt,
 } from './modulaLightboxSlideAlt';
+import { createModulaLightboxCaptionHeight } from './modulaLightboxCaptionHeight';
 import { releaseModulaGalleryItemPointerFocusFromContext } from './releaseModulaGalleryItemPointerFocus';
 import { bypassUndersizedDecodedImage } from './bypassUndersizedDecodedImage';
-import { resolveModulaLightboxFancyboxOpts } from '../utils/lightboxSettingsToFancyboxOpts';
+import { resolveModulaLightboxOpts } from '../utils/lightboxSettingsToLightboxOpts';
 import { readModulaVideoSlideLoop } from '../video/videoGalleryModel';
+import { startLightboxSessions } from '../modules/galleryModuleHooks';
 
 export { applyModulaLightboxPreviewPatch } from './lightboxPreviewLivePatch';
-export { wireModulaLightboxShareToolbarClick } from './prepareModulaLightboxV6';
+export { wireModulaLightboxShareToolbarClick } from './prepareModulaLightboxV1';
 
 /** Allows programmatic teardown; user close stays blocked when editorPreview. */
 let programmaticCloseAllowed = false;
@@ -66,24 +54,26 @@ let programmaticCloseAllowed = false;
 let fancyboxHashSetupDone = false;
 
 /**
- * Register Fancybox Hash once so URL sync works when `Hash: { slug }` is set.
+ * Register Lightbox Hash once, for options that carry `Hash: { slug }`: a
+ * gallery module may set it (a photo's own link, Pro's since
+ * paid-code-to-pro 35), and its chunk compiles no Lightbox of its own.
  */
 function ensureFancyboxHashSetup() {
 	if (fancyboxHashSetupDone) {
 		return;
 	}
-	Hash.setup(Fancybox);
+	Hash.setup(Lightbox);
 	fancyboxHashSetupDone = true;
 }
 
-/** @type {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance|null} */
+/** @type {Object|null} */
 let editorPreviewInstance = null;
 
 /** @type {HTMLElement|null} Host element that opened the current visitor lightbox. */
 let activeGalleryHostEl = null;
 
 /**
- * @return {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance|null}
+ * @return {Object|null}
  */
 export function getModulaLightboxPreviewInstance() {
 	if (editorPreviewInstance?.getCarousel?.()) {
@@ -111,78 +101,10 @@ export function isModulaLightboxActiveForGalleryElement(galleryElement) {
 }
 
 /**
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
- */
-function cleanupPauseOnHover(fancybox) {
-	const listeners = fancybox.modulaPauseOnHover;
-	if (listeners?.hostEl && listeners.mouseover && listeners.mouseout) {
-		listeners.hostEl.removeEventListener('mouseover', listeners.mouseover);
-		listeners.hostEl.removeEventListener('mouseout', listeners.mouseout);
-	}
-	fancybox.modulaPauseOnHover = null;
-}
-
-/**
- * Resolve the current lightbox image surface (not the whole carousel chrome).
- *
- * Fancybox v6 Zoomable mounts Panzoom on the slide itself (`.f-zoomable`), so
- * that node fills the viewport and must not be used for pause-on-hover.
- * Prefer `.f-panzoom__wrapper` (image-sized). The wrapper keeps a
- * visibility:hidden clone; pointer events hit the viewport child inside it.
- *
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
- * @return {HTMLElement|null}
- */
-function resolvePauseOnHoverTarget(fancybox) {
-	const container = fancybox.getContainer?.();
-	const scope =
-		container instanceof HTMLElement
-			? container
-			: document.querySelector('.modula-fancybox-container');
-	if (!(scope instanceof HTMLElement)) {
-		return null;
-	}
-
-	const selectedSlide =
-		scope.querySelector('.fancybox__slide.is-selected') ||
-		scope.querySelector('.f-carousel__slide.is-selected') ||
-		scope.querySelector('.fancybox__slide') ||
-		null;
-
-	if (!(selectedSlide instanceof HTMLElement)) {
-		return null;
-	}
-
-	const imageSurface =
-		selectedSlide.querySelector('.f-panzoom__wrapper') ||
-		selectedSlide.querySelector('.f-panzoom__viewport') ||
-		selectedSlide.querySelector(
-			'.f-panzoom__viewport .f-panzoom__content'
-		) ||
-		selectedSlide.querySelector('.fancybox__content img') ||
-		selectedSlide.querySelector('img:not(.is-clone)');
-
-	return imageSurface instanceof HTMLElement ? imageSurface : null;
-}
-
-/**
- * @param {Node|null|undefined} node
- * @param {HTMLElement|null}    imageEl
- * @return {boolean}
- */
-function isNodeInsidePauseOnHoverTarget(node, imageEl) {
-	return (
-		imageEl instanceof HTMLElement &&
-		node instanceof Node &&
-		imageEl.contains(node)
-	);
-}
-
-/**
- * Apply loop / autoplay on HTML5 video in the current Fancybox slide.
+ * Apply loop / autoplay on HTML5 video in the current Lightbox slide.
  * Prefer unmuted playback (lightbox open is a user gesture); mute only if play() is rejected.
  *
- * @param {import('@fancyapps/ui').Fancybox} fancybox
+ * @param {Object} fancybox Lightbox instance.
  */
 function applyModulaVideoSlideAttrs(fancybox) {
 	try {
@@ -222,14 +144,14 @@ function applyModulaVideoSlideAttrs(fancybox) {
 	}
 }
 
-/** Fancybox's `CarouselState.Ready`; the const enum is not exported at runtime. */
+/** Lightbox's `CarouselState.Ready`; the const enum is not exported at runtime. */
 const CAROUSEL_STATE_READY = 1;
 
 /**
  * Whether a slide whose content just became ready is the one on show. Before
  * the carousel is ready, `Carousel.ready` sets up the opening slide itself.
  *
- * @param {Object} carousel Fancybox v6 Carousel instance.
+ * @param {Object} carousel Lightbox v6 Carousel instance.
  * @param {Object} slide    Carousel slide.
  * @return {boolean} True for the current slide of a ready carousel.
  */
@@ -241,144 +163,26 @@ function isCurrentSlideOfReadyCarousel(carousel, slide) {
 }
 
 /**
- * Re-apply zoom, image protection and video attributes to the current slide.
+ * The sessions of the gallery modules the options carry: started once the
+ * carousel is ready, told of each change of slide, stopped at close.
  *
- * @param {Object} fancybox
- * @param {Object} context
+ * @param {Object} fancybox Lightbox instance.
+ * @param {Object} v6Opts   Options the lightbox opened with.
  */
-function refreshModulaCurrentSlide(fancybox, context) {
-	if (!context.editorPreview) {
-		refreshModulaNativeLightboxZoom(fancybox);
-		refreshModulaLightboxImageProtection(fancybox);
+function startOrChangeModuleSessions(fancybox, v6Opts) {
+	if (fancybox.modulaModuleSessions) {
+		fancybox.modulaModuleSessions.change();
+		return;
 	}
-	applyModulaVideoSlideAttrs(fancybox);
+	fancybox.modulaModuleSessions = startLightboxSessions(v6Opts, fancybox);
 }
 
 /**
- * Pause autoplay only while the pointer is over the current image (legacy Modula).
- * Fancybox v6 built-in pauseOnHover is left off — it targets the full carousel.
- *
- * Delegates from the stable Fancybox container because Panzoom replaces the
- * image wrapper after Carousel.ready, which would detach direct listeners.
- *
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
+ * @param {Object} fancybox Lightbox instance.
  */
-function attachPauseOnHover(fancybox) {
-	const options = fancybox.getOptions();
-	const carousel = fancybox.getCarousel();
-	const autoplayPlugin = carousel?.getPlugins?.()?.Autoplay;
-	const pauseOnHover = Boolean(options?.modulaPauseOnHover);
-	const hostEl = fancybox.getContainer?.();
-
-	if (!pauseOnHover || !autoplayPlugin || !(hostEl instanceof HTMLElement)) {
-		return;
-	}
-
-	if (fancybox.modulaPauseOnHover?.hostEl === hostEl) {
-		syncPauseOnHoverState(fancybox);
-		return;
-	}
-
-	cleanupPauseOnHover(fancybox);
-
-	const listeners = {
-		hostEl,
-		paused: false,
-		mouseover: null,
-		mouseout: null,
-	};
-
-	const pauseAutoplay = () => {
-		const currentAutoplay = fancybox
-			.getCarousel()
-			?.getPlugins?.()?.Autoplay;
-		if (currentAutoplay?.isEnabled?.()) {
-			listeners.paused = true;
-			currentAutoplay.pause?.();
-			/*
-			 * Fancybox Autoplay.pause() clears the timer but leaves the CSS
-			 * progressbar animating — remove it so hover pause is visible.
-			 */
-			hostEl.querySelectorAll('.f-progressbar').forEach((el) => {
-				el.remove();
-			});
-		}
-	};
-
-	const resumeAutoplay = () => {
-		const currentAutoplay = fancybox
-			.getCarousel()
-			?.getPlugins?.()?.Autoplay;
-		if (currentAutoplay?.isEnabled?.() && listeners.paused) {
-			listeners.paused = false;
-			currentAutoplay.resume?.();
-		}
-	};
-
-	listeners.mouseover = (event) => {
-		const imageEl = resolvePauseOnHoverTarget(fancybox);
-		if (
-			!isNodeInsidePauseOnHoverTarget(event.relatedTarget, imageEl) &&
-			isNodeInsidePauseOnHoverTarget(event.target, imageEl)
-		) {
-			pauseAutoplay();
-		}
-	};
-
-	listeners.mouseout = (event) => {
-		const imageEl = resolvePauseOnHoverTarget(fancybox);
-		if (
-			isNodeInsidePauseOnHoverTarget(event.target, imageEl) &&
-			!isNodeInsidePauseOnHoverTarget(event.relatedTarget, imageEl)
-		) {
-			resumeAutoplay();
-		}
-	};
-
-	fancybox.modulaPauseOnHover = listeners;
-	hostEl.addEventListener('mouseover', listeners.mouseover);
-	hostEl.addEventListener('mouseout', listeners.mouseout);
-	syncPauseOnHoverState(fancybox);
-}
-
-/**
- * Sync pause/resume when the pointer is already over (or off) the image.
- *
- * @param {import('@fancyapps/ui/dist/fancybox/fancybox.js').FancyboxInstance} fancybox
- */
-function syncPauseOnHoverState(fancybox) {
-	const listeners = fancybox.modulaPauseOnHover;
-	if (!listeners) {
-		return;
-	}
-
-	const imageEl = resolvePauseOnHoverTarget(fancybox);
-	const overImage =
-		imageEl instanceof HTMLElement &&
-		typeof imageEl.matches === 'function' &&
-		imageEl.matches(':hover');
-
-	const currentAutoplay = fancybox.getCarousel()?.getPlugins?.()?.Autoplay;
-	if (!currentAutoplay?.isEnabled?.()) {
-		return;
-	}
-
-	if (overImage) {
-		listeners.paused = true;
-		currentAutoplay.pause?.();
-		const hostEl = fancybox.getContainer?.();
-		if (hostEl instanceof HTMLElement) {
-			hostEl.querySelectorAll('.f-progressbar').forEach((el) => {
-				el.remove();
-			});
-		}
-		return;
-	}
-
-	if (listeners.paused) {
-		listeners.paused = false;
-		currentAutoplay.resume?.();
-	}
+function stopModuleSessions(fancybox) {
+	fancybox.modulaModuleSessions?.stop();
+	fancybox.modulaModuleSessions = null;
 }
 
 /**
@@ -431,7 +235,7 @@ function sanitizeSlides(links) {
 					link.downloadSrc = url.href;
 				}
 			} catch {
-				// Other slide sources retain Fancybox's normal download behavior.
+				// Other slide sources retain Lightbox's normal download behavior.
 			}
 		}
 		return link;
@@ -446,6 +250,7 @@ function sanitizeSlides(links) {
  * @return {Object}
  */
 function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
+	const captionHeight = createModulaLightboxCaptionHeight();
 	return {
 		...userOn,
 		init: (fancybox) => {
@@ -468,7 +273,6 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
 			if (context.editorPreview) {
 				attachModulaLightboxPreviewDecorativeToolbar(container);
 			}
-			syncDeeplinkHashToSlide(fancybox);
 			dispatchModulaFancyboxEvent('ready', fancybox);
 			if (typeof userOn.ready === 'function') {
 				userOn.ready(fancybox);
@@ -487,16 +291,14 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
 			}
 		},
 		destroy: (fancybox) => {
-			cleanupPauseOnHover(fancybox);
-			detachModulaNativeLightboxZoom(fancybox);
-			detachModulaLightboxImageProtection(fancybox);
+			captionHeight.disconnect();
+			stopModuleSessions(fancybox);
 			detachModulaLightboxCompactToolbar(fancybox);
 			if (context.editorPreview) {
 				editorPreviewInstance = null;
 			}
 			activeGalleryHostEl = null;
 			releaseModulaGalleryItemPointerFocusFromContext(context);
-			clearDeeplinkHashAfterClose(fancybox);
 			dispatchModulaFancyboxEvent('close', fancybox);
 			dispatchModulaFancyboxEvent('destroy', fancybox);
 			if (typeof userOn.destroy === 'function') {
@@ -506,19 +308,28 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
 		// Zoomable gave the image the caption as alt (`modulaLightboxSlideAlt`).
 		'Carousel.attachSlideEl': (fancybox, carousel, slide) => {
 			applyModulaLightboxSlideAlt(slide);
+			captionHeight.attach(slide);
 			if (typeof userOn['Carousel.attachSlideEl'] === 'function') {
 				userOn['Carousel.attachSlideEl'](fancybox, carousel, slide);
 			}
 		},
+		'Carousel.detachSlideEl': (fancybox, carousel, slide) => {
+			captionHeight.detach(slide);
+			if (typeof userOn['Carousel.detachSlideEl'] === 'function') {
+				userOn['Carousel.detachSlideEl'](fancybox, carousel, slide);
+			}
+		},
 		/*
-		 * Fancybox v6 has no `reveal`; a slide's content (a lazily loaded image,
+		 * Lightbox v6 has no `reveal`; a slide's content (a lazily loaded image,
 		 * a video) is ready once per slide, current or preloaded. Only the slide
-		 * on show is refreshed, so a neighbour preloading leaves its zoom alone.
+		 * on show is refreshed, so a neighbour preloading leaves it alone.
 		 * The document event keeps v5's name for extension listeners.
 		 */
 		'Carousel.contentReady': (fancybox, carousel, slide) => {
+			// The image's size is known now; before, its column was empty.
+			captionHeight.refresh(slide);
 			if (isCurrentSlideOfReadyCarousel(carousel, slide)) {
-				refreshModulaCurrentSlide(fancybox, context);
+				applyModulaVideoSlideAttrs(fancybox);
 			}
 			dispatchModulaFancyboxEvent('Carousel_reveal', fancybox, slide);
 			if (typeof userOn['Carousel.contentReady'] === 'function') {
@@ -536,11 +347,7 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
 					fancybox.getContainer?.()
 				);
 			}
-			attachPauseOnHover(fancybox);
-			if (!context.editorPreview) {
-				attachModulaNativeLightboxZoom(fancybox);
-				attachModulaLightboxImageProtection(fancybox);
-			}
+			startOrChangeModuleSessions(fancybox, v6Opts);
 			applyModulaVideoSlideAttrs(fancybox);
 			dispatchModulaFancyboxEvent('Carousel_ready', fancybox);
 			const readyIndex = fancybox.getCarousel()?.getPageIndex?.() ?? 0;
@@ -550,9 +357,8 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
 			}
 		},
 		'Carousel.change': (fancybox) => {
-			attachPauseOnHover(fancybox);
-			refreshModulaCurrentSlide(fancybox, context);
-			syncDeeplinkHashToSlide(fancybox);
+			startOrChangeModuleSessions(fancybox, v6Opts);
+			applyModulaVideoSlideAttrs(fancybox);
 			const index = fancybox.getCarousel()?.getPageIndex?.() ?? 0;
 			dispatchModulaFancyboxEvent('Carousel_change', fancybox);
 			dispatchModulaCarouselSelectSlide(fancybox, index, v6Opts);
@@ -578,14 +384,14 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
 			}
 			if (
 				target.closest(
-					'.f-button, [data-fancybox-close], .fancybox__toolbar, .f-thumbs, .fancybox__thumbs, a, button, input, textarea, select'
+					'.modula-lightbox__button, [data-fancybox-close], .modula-carousel__toolbar, .modula-thumbs, .modula-lightbox__thumbs, a, button, input, textarea, select'
 				)
 			) {
 				return;
 			}
 			if (
 				!target.closest(
-					'.f-panzoom__content, .f-zoomable, .fancybox__slide, .f-panzoom'
+					'.modula-panzoom__content, .modula-zoomable, .modula-lightbox__slide, .modula-panzoom'
 				)
 			) {
 				return;
@@ -629,14 +435,17 @@ function buildEventHandlers(v6Opts, context, userOn = {}, modulaSlides = []) {
  * @param {boolean}                                                                  [context.isMobile]
  * @param {string}                                                                   [context.previewBackgroundColor]
  * @param {string}                                                                   [context.shareButtonsJson]
- * @param {boolean}                                                                  [context.openedViaKeyboard]      When false, skip Fancybox placeFocusBack (avoids stuck hover :focus-within).
+ * @param {boolean}                                                                  [context.openedViaKeyboard]      When false, skip Lightbox placeFocusBack (avoids stuck hover :focus-within).
  * @param {HTMLElement}                                                              [context.triggerEl]              Original activation target, retained across loading and retry.
  * @param {HTMLElement}                                                              [context.galleryHostEl]          Gallery host for hover-state refresh on close.
  * @param {HTMLElement}                                                              [context.clickedTileEl]          Tile that opened the lightbox.
  * @param {Object}                                                                   [context.settings]               Grouped settings — when set, remap wins over lightboxOpts.
  * @param {number}                                                                   [context.galleryId]
  * @param {Object}                                                                   [context.galleryComments]
+ * @param {Object}                                                                   [context.metadata]               The gallery payload's metadata, for its modules' hooks.
  * @param {'desktop'|'tablet'|'mobile'}                                              [context.previewViewport]
+ * @param {string}                                                                   [context.lightboxChrome]         Chrome id for this open. Not a gallery setting.
+ * @param {string}                                                                   [context.galleryName]            Gallery name for the framed top bar.
  * @return {unknown}
  */
 export function openModulaLightbox(links, lightboxOpts, index, context = {}) {
@@ -647,13 +456,16 @@ export function openModulaLightbox(links, lightboxOpts, index, context = {}) {
 			? context.galleryHostEl
 			: null;
 
-	const resolvedLightboxOpts = resolveModulaLightboxFancyboxOpts({
+	const resolvedLightboxOpts = resolveModulaLightboxOpts({
 		settings: context.settings,
 		lightboxOpts,
 		galleryId: context.galleryId,
 		editorPreview: context.editorPreview,
 		galleryComments: context.galleryComments,
+		metadata: context.metadata,
 		previewViewport: context.previewViewport,
+		lightboxChrome: context.lightboxChrome,
+		galleryName: context.galleryName,
 	});
 
 	const sanitized = sanitizeSlides(links);
@@ -662,13 +474,13 @@ export function openModulaLightbox(links, lightboxOpts, index, context = {}) {
 		? sanitized
 		: bypassUndersizedDecodedImage(sanitized, activeGalleryHostEl);
 	let { v6Opts, previewBackgroundColor, runtimeContext, userEventHandlers } =
-		prepareModulaLightboxV6(resolvedLightboxOpts, context, {
+		prepareModulaLightboxV1(resolvedLightboxOpts, context, {
 			startIndex: index,
 			slideCount: slides.length,
 		});
 
 	/*
-	 * Visitor frontend + Interaction “No animation…” + OS reduce: Fancybox mounts
+	 * Visitor frontend + Interaction “No animation…” + OS reduce: Lightbox mounts
 	 * outside the gallery root, so kill open/close / slide motion here (not only CSS).
 	 */
 	if (
@@ -702,7 +514,7 @@ export function openModulaLightbox(links, lightboxOpts, index, context = {}) {
 
 	dispatchModulaFancyboxBeforeOpen(slides, v6Opts, v6Opts.startIndex);
 
-	const instance = Fancybox.show(slides, v6Opts);
+	const instance = Lightbox.show(slides, v6Opts);
 	if (Boolean(context.editorPreview) && instance) {
 		editorPreviewInstance = instance;
 	}
@@ -718,14 +530,16 @@ export function closeModulaLightbox() {
 	activeGalleryHostEl = null;
 	programmaticCloseAllowed = true;
 	try {
-		Fancybox.close(true);
+		Lightbox.close(true);
 	} finally {
 		programmaticCloseAllowed = false;
 	}
 }
 
-export { Fancybox };
+export { Lightbox };
 
 if (typeof window !== 'undefined') {
-	window.ModulaFancybox = Fancybox;
+	window.ModulaLightbox = Lightbox;
+	// Backward compatibility for extensions that read the old global.
+	window.ModulaFancybox = Lightbox;
 }

@@ -17,6 +17,7 @@ import {
 } from '../../utils/previewItemsCommit';
 import {
 	replaceAttachmentsInPreviewCatalog,
+	unavailableFilesMessage,
 	workingTileLayout,
 } from '../../utils/galleryItemRowsCommit';
 import { applyGalleryItemHistoryOp } from '../../utils/galleryItemHistory';
@@ -203,7 +204,14 @@ export function usePreviewItemAdminActions({
 			}
 			const change = buildItemRemovalChange(
 				asGalleryItemList(itemsSnap),
-				storeIndexToCoreIndex(itemsSnap, storeIndex)
+				storeIndexToCoreIndex(itemsSnap, storeIndex),
+				{
+					// A bound gallery shows each file once: Undo after a Restore must not duplicate it.
+					oneTilePerFile:
+						getBoundGallerySummaryFromEditor(
+							getModulaSettingsEditorConfig()
+						) !== null,
+				}
 			);
 			if (!change) {
 				return;
@@ -348,6 +356,11 @@ export function usePreviewItemAdminActions({
 								})),
 								layout: workingTileLayout(form.state.values),
 								commitItemsStep,
+								onUnavailable: (count) =>
+									toast?.show({
+										message: unavailableFilesMessage(count),
+										tone: 'error',
+									}),
 							});
 						didReplace = replaced > 0;
 					} catch (e) {

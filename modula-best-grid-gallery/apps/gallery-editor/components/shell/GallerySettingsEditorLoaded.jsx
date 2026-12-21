@@ -9,7 +9,7 @@ import {
 import { useGallerySettingsForm } from '../../form/useGallerySettingsForm';
 import { TakeoverSidebarStackProvider } from '../../context/TakeoverSidebarStackContext';
 import { WatermarkPreviewSelectionProvider } from '../../context/WatermarkPreviewSelectionContext';
-import { GalleryPreviewTileSelectionProvider } from '../../context/GalleryPreviewTileSelectionContext';
+import { CanvasSelectionProvider } from '../canvas-selection/CanvasSelectionSlot';
 import { GalleryItemEditSidebarProvider } from '../../context/GalleryItemEditSidebarContext';
 import { useGalleryBootstrapQuery } from '../../query/useGalleryBootstrapQuery';
 import GalleryTakeoverMount from './GalleryTakeoverMount';
@@ -17,6 +17,7 @@ import { useGallerySettingsUndoRedoShortcuts } from '../../hooks/useGallerySetti
 import { useHoverDimOverlaySync } from '../../hooks/useHoverDimOverlaySync';
 import { useHoverColorOpacitySync } from '../../hooks/useHoverColorOpacitySync';
 import { useMotionHoverChoiceSync } from '../../hooks/useMotionHoverChoiceSync';
+import { usePaginationNavigationSync } from '../../hooks/usePaginationNavigationSync';
 import { ProofingModeProvider } from '../../context/ProofingModeContext';
 
 function GallerySettingsUndoRedoShortcutsMount() {
@@ -42,6 +43,12 @@ function MotionHoverChoiceSyncMount() {
 	return null;
 }
 
+function PaginationNavigationSyncMount() {
+	const { form } = useGallerySettingsFormBundle();
+	usePaginationNavigationSync(form);
+	return null;
+}
+
 export default function GallerySettingsEditorLoaded({
 	galleryId,
 	groupedPayload,
@@ -57,14 +64,15 @@ export default function GallerySettingsEditorLoaded({
 				<HoverDimOverlaySyncMount />
 				<HoverColorOpacitySyncMount />
 				<MotionHoverChoiceSyncMount />
+				<PaginationNavigationSyncMount />
 				<TakeoverSidebarStackProvider>
-					<GalleryPreviewTileSelectionProvider>
+					<CanvasSelectionProvider>
 						<GalleryItemEditSidebarProvider>
 							<WatermarkPreviewSelectionProvider>
 								<GalleryTakeoverMount />
 							</WatermarkPreviewSelectionProvider>
 						</GalleryItemEditSidebarProvider>
-					</GalleryPreviewTileSelectionProvider>
+					</CanvasSelectionProvider>
 				</TakeoverSidebarStackProvider>
 			</ProofingModeProvider>
 		</GallerySettingsFormProvider>

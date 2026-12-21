@@ -16,7 +16,6 @@ import {
 import { gateLockHint, resolveProGateLock } from '../logic/proGateLock';
 import { firstPresentDomSelector as firstPresent } from './firstPresentDomSelector';
 import { getModulaSettingsEditorConfig } from '../config/modulaSettingsEditorConfig';
-import { isAddNewProFeatureEntitled } from './addNewEntitlements';
 import {
 	addMenuContentBlockIcon,
 	addMenuContentGalleriesIcon,
@@ -115,7 +114,6 @@ export function getAddNewMenuDefinition() {
 			id: 'folder',
 			label: __('From Folder', 'modula-best-grid-gallery'),
 			icon: box,
-			requiresProOnly: true,
 			reactFlow: 'folder',
 			selectors: ['#modula-uploader-folder-browser'],
 		},
@@ -123,7 +121,6 @@ export function getAddNewMenuDefinition() {
 			id: 'zip',
 			label: __('From ZIP', 'modula-best-grid-gallery'),
 			icon: archive,
-			requiresProOnly: true,
 			reactFlow: 'zip',
 			selectors: ['#modula-upload-zip-browser'],
 		},
@@ -182,7 +179,6 @@ export function getTakeoverAddNewMenuDefinition() {
 			group: 'computer',
 			label: __('A ZIP archive', 'modula-best-grid-gallery'),
 			icon: addMenuZipArchiveIcon,
-			requiresProOnly: true,
 			reactFlow: 'zip',
 		},
 		{
@@ -196,7 +192,6 @@ export function getTakeoverAddNewMenuDefinition() {
 			group: 'site',
 			label: __('A folder on the server', 'modula-best-grid-gallery'),
 			icon: addMenuFolderIcon,
-			requiresProOnly: true,
 			reactFlow: 'folder',
 		},
 		{
@@ -251,12 +246,7 @@ export function getAddNewRowActionable(row, editor) {
 		return Number(editor.galleryId) > 0;
 	}
 	if (editor.takeover && row.reactFlow) {
-		if (
-			(row.reactFlow === 'folder' || row.reactFlow === 'zip') &&
-			!isAddNewProFeatureEntitled(row, editor)
-		) {
-			return false;
-		}
+		// Folder and ZIP import are free; the extension flows need Pro.
 		if (
 			row.reactFlow !== 'folder' &&
 			row.reactFlow !== 'zip' &&
@@ -325,12 +315,6 @@ export function getAddNewRowActionable(row, editor) {
 		...(row.selectors || []),
 		...(row.fallbackSelectors || []),
 	];
-	if (row.requiresProOnly) {
-		if (!isAddNewProFeatureEntitled(row, editor)) {
-			return false;
-		}
-		return firstPresent(row.selectors) !== null;
-	}
 	if (row.extensionSlug) {
 		const { allowed } = resolveProGateLock(
 			{ kind: 'requiresExtension', extensionSlug: row.extensionSlug },
@@ -392,23 +376,23 @@ export function getAddNewRowDisabledBadge(row, editor) {
 		}
 		return null;
 	}
-	const pro = Boolean(editor.isPro);
-	if (editor.takeover && row.reactFlow === 'folder' && pro) {
-		if (!editor.folderBrowseRoot) {
-			return {
-				text: __('Unavailable', 'modula-best-grid-gallery'),
-				variant: 'muted',
-				hint: __(
-					'The server uploads directory could not be resolved.',
-					'modula-best-grid-gallery'
-				),
-			};
-		}
+	if (
+		editor.takeover &&
+		row.reactFlow === 'folder' &&
+		!editor.folderBrowseRoot
+	) {
+		return {
+			text: __('Unavailable', 'modula-best-grid-gallery'),
+			variant: 'muted',
+			hint: __(
+				'The server uploads directory could not be resolved.',
+				'modula-best-grid-gallery'
+			),
+		};
 	}
 	if (
 		editor.takeover &&
 		row.reactFlow === 'zip' &&
-		pro &&
 		!(typeof window !== 'undefined' && window.wp?.Uploader && window.jQuery)
 	) {
 		return {
@@ -462,7 +446,7 @@ export function getAddNewRowDisabledBadge(row, editor) {
 				),
 			};
 		}
-		if (!pro) {
+		if (!editor.isPro) {
 			const d = addNewMenuBadgeDisplay('needs_pro');
 			return {
 				text: d.text,
@@ -485,25 +469,6 @@ export function getAddNewRowDisabledBadge(row, editor) {
 		};
 	}
 	if (editor.takeover) {
-		if (row.requiresProOnly && !isAddNewProFeatureEntitled(row, editor)) {
-			const d = addNewMenuBadgeDisplay('needs_pro');
-			return {
-				text: d.text,
-				variant: d.variant,
-				hint: gateLockHint('needs_pro'),
-			};
-		}
-		return null;
-	}
-	if (row.requiresProOnly && !isAddNewProFeatureEntitled(row, editor)) {
-		const d = addNewMenuBadgeDisplay('needs_pro');
-		return {
-			text: d.text,
-			variant: d.variant,
-			hint: gateLockHint('needs_pro'),
-		};
-	}
-	if (row.requiresProOnly && pro && !firstPresent(row.selectors)) {
 		return null;
 	}
 	if (row.extensionSlug) {
@@ -535,6 +500,36 @@ export function getAddNewRowDisabledBadge(row, editor) {
 }
 
 /**
+ * How the Add menu draws a row: whether it can be activated, and the badge
+ * that says why not. A bound gallery's add policy (`row.boundAccess`, set by
+ * `applyBoundGalleryAddPolicyToRows`) is asked first: a path it turned off
+ * stays off whatever the row's own requirements say, with the policy's reason.
+ *
+ * @param {Object}                  row    An Add menu row (`getTakeoverAddNewMenuDefinition()`), with `boundAccess` on a bound gallery.
+ * @param {Record<string, unknown>} editor
+ * @return {{ actionable: boolean, badge: { text: string, variant: 'pro'|'plan'|'extension'|'muted', hint: string, showHint?: boolean } | null }} The row's menu state.
+ */
+export function getAddNewRowMenuState(row, editor) {
+	const access = row.boundAccess;
+	if (access && access.state !== 'enabled') {
+		return {
+			actionable: false,
+			// The reason is shown, not only read out: the user has to know why.
+			badge: {
+				text: __('Unavailable', 'modula-best-grid-gallery'),
+				variant: 'muted',
+				hint: access.reason,
+				showHint: true,
+			},
+		};
+	}
+	return {
+		actionable: getAddNewRowActionable(row, editor),
+		badge: getAddNewRowDisabledBadge(row, editor),
+	};
+}
+
+/**
  * @param {ReturnType<typeof getAddNewMenuDefinition>[number]} row
  */
 export function triggerAddNewRow(row) {
@@ -544,12 +539,7 @@ export function triggerAddNewRow(row) {
 		...(row.fallbackSelectors || []),
 	];
 	let target = null;
-	if (row.requiresProOnly) {
-		if (!isAddNewProFeatureEntitled(row, editor)) {
-			return;
-		}
-		target = firstPresent(row.selectors);
-	} else if (row.extensionSlug) {
+	if (row.extensionSlug) {
 		const { allowed } = resolveProGateLock(
 			{ kind: 'requiresExtension', extensionSlug: row.extensionSlug },
 			editor

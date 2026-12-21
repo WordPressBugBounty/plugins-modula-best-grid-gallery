@@ -14,7 +14,7 @@ const { Button, PanelBody } = wp.components;
  */
 const Inspector = (props) => {
 	const { attributes, galleries, onIdChange } = props;
-	const { id, currentSelectize } = attributes;
+	const { id, currentSelectize = [] } = attributes;
 
 	return (
 		<Fragment>
@@ -44,7 +44,10 @@ const Inspector = (props) => {
 									}
 									isSecondary
 								>
-									{__('Edit gallery')}
+									{__(
+										'Edit gallery',
+										'modula-best-grid-gallery'
+									)}
 								</Button>
 							)}
 						</Fragment>

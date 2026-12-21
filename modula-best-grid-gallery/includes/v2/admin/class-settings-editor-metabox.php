@@ -446,6 +446,8 @@ class Settings_Editor_Metabox {
 			'litePaywall'                  => self::lite_paywall_for_editor(),
 			// Speed Up fields are disabled where the Settings page disables compression.
 			'compressionAvailable'         => \Modula_Settings::compression_available(),
+			// The editor asks for the AI settings, which checks the key with ai.wpchill.com, only while Modula AI is in use. Nested: wp_localize_script turns top-level scalars into strings.
+			'modulaAi'                     => \Modula\Ai\Ai_Helper::editor_boot_data(),
 			'extensionsAdminUrl'           => admin_url( 'edit.php?post_type=modula-gallery&page=modula-addons' ),
 			'gridImageSizes'               => $grid_image_labels,
 			'sliderImageSizes'             => $slider_image_size_labels,
@@ -485,10 +487,6 @@ class Settings_Editor_Metabox {
 			'imageProofingExtensionActive' => $image_proofing_extension_active,
 			'imageProofingRestNamespace'   => 'modula-image-proofing/v1',
 			'lightboxShareButtons'         => \Modula_Helper::render_lightbox_share_template(),
-			'addNewEntitlements'           => array(
-				'folderImport' => modula_is_compatible_pro(),
-				'zipImport'    => modula_is_compatible_pro(),
-			),
 			'galleryDefaults'              => array(
 				'restNamespace'  => '',
 				'presetCount'    => 0,
@@ -500,6 +498,8 @@ class Settings_Editor_Metabox {
 				'company' => isset( $licensing_global_raw['image_licensing_company'] ) ? (string) $licensing_global_raw['image_licensing_company'] : '',
 			),
 			'imageLicensingSettingsUrl'    => admin_url( 'edit.php?post_type=modula-gallery&page=modula&tab=image_licensing' ),
+			// Presentation only (the PRO pill where Pro's badge would be); Pro sets `boundGallery`.
+			'bindRecord'                   => \Modula\V2\Bind_Record::exists( $post_id ),
 		);
 
 		/**
@@ -509,6 +509,19 @@ class Settings_Editor_Metabox {
 		 * @param int                  $post_id       Current gallery post ID.
 		 */
 		$editor_config = apply_filters( 'modula_settings_editor_config', $editor_config, $post_id );
+		// Set after the filter: the client registries trust this number, so no filter may change it.
+		$editor_config['extensionContract'] = \Modula\V2\Extension_Contract::boot_data();
+		// The gallery types Lite lists by name; the canvasLayout editor slot refuses others.
+		$editor_config['presentedLayoutTypes'] = \Modula\V2\Settings\Settings_Schema_Document::presented_values(
+			\Modula\V2\Settings\Settings_Schema_Document::get_document(),
+			'general.type'
+		);
+		// What Pro registered into the settings document; the compiled form schema knows Lite's fields only.
+		$editor_config['settingsContributions'] = \Modula\V2\Settings\Settings_Schema_Exporter::editor_contributions(
+			\Modula\V2\Settings\Settings_Schema_Document::get_document()
+		);
+		// The hover presets Pro registered; the compiled animation catalog holds Lite's own.
+		$editor_config['hoverPresets'] = \Modula\V2\Motion\Animation_Catalog::registered_hover_presets();
 
 		wp_localize_script(
 			'modula-gallery-settings-editor',

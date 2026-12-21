@@ -1,4 +1,9 @@
-<div class="<?php echo esc_attr( implode( ' ', $data->item_classes ) ); ?>" <?php echo Modula_Helper::generate_attributes( $data->item_attributes ); ?>>
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
+<div class="<?php echo esc_attr( implode( ' ', $data->item_classes ) ); ?>" <?php echo Modula_Helper::generate_attributes( $data->item_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value, esc_url() on href. ?>>
 	<div class="modula-item-overlay"></div>
 
 	<div class="modula-item-content">
@@ -7,7 +12,7 @@
 		do_action( 'modula_item_before_link', $data );
 		if ( modula_item_object_renders_link_overlay( $data ) ) :
 			?>
-		<a<?php echo Modula_Helper::generate_attributes( $data->link_attributes ); ?> class="<?php echo esc_attr( implode( ' ', $data->link_classes ) ); ?>"></a>
+		<a<?php echo Modula_Helper::generate_attributes( $data->link_attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value, esc_url() on href. ?> class="<?php echo esc_attr( implode( ' ', $data->link_classes ) ); ?>"></a>
 			<?php
 endif;
 																																																							do_action( 'modula_item_after_link', $data );
@@ -26,26 +31,26 @@ endif;
 					<?php if ( ! $data->hide_socials && ! $data->socialDesktopCollapsed ) : ?>
 						<div class="modula-social jtg-social">
 							<?php if ( $data->enableTwitter ) : ?>
-								<a class="modula-icon-twitter" aria-label="<?php echo esc_html__( 'Share on X', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'twitter' ); ?></a>
+								<a class="modula-icon-twitter" aria-label="<?php echo esc_html__( 'Share on X', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'twitter' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value; get_icon() returns a static SVG for this name. ?></a>
 							<?php endif ?>
 							<?php if ( $data->enableFacebook ) : ?>
-								<a class="modula-icon-facebook" aria-label="<?php echo esc_html__( 'Share on Facebook', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-									href="#"><?php echo Modula_Helper::get_icon( 'facebook' ); ?></a>
+								<a class="modula-icon-facebook" aria-label="<?php echo esc_html__( 'Share on Facebook', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+									href="#"><?php echo Modula_Helper::get_icon( 'facebook' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 							<?php endif ?>
 							<?php if ( $data->enableWhatsapp ) : ?>
-								<a class="modula-icon-whatsapp" aria-label="<?php echo esc_html__( 'Share on Whatsapp', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-									href="#"><?php echo Modula_Helper::get_icon( 'whatsapp' ); ?></a>
+								<a class="modula-icon-whatsapp" aria-label="<?php echo esc_html__( 'Share on Whatsapp', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+									href="#"><?php echo Modula_Helper::get_icon( 'whatsapp' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 							<?php endif ?>
 							<?php if ( $data->enablePinterest ) : ?>
-								<a class="modula-icon-pinterest" aria-label="<?php echo esc_html__( 'Share on Pinterest', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-									href="#"><?php echo Modula_Helper::get_icon( 'pinterest' ); ?></a>
+								<a class="modula-icon-pinterest" aria-label="<?php echo esc_html__( 'Share on Pinterest', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+									href="#"><?php echo Modula_Helper::get_icon( 'pinterest' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 							<?php endif ?>
 							<?php if ( $data->enableLinkedin ) : ?>
-								<a class="modula-icon-linkedin" aria-label="<?php echo esc_html__( 'Share on LinkedIn', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-									href="#"><?php echo Modula_Helper::get_icon( 'linkedin' ); ?></a>
+								<a class="modula-icon-linkedin" aria-label="<?php echo esc_html__( 'Share on LinkedIn', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+									href="#"><?php echo Modula_Helper::get_icon( 'linkedin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 							<?php endif ?>
 							<?php if ( $data->enableEmail ) : ?>
-								<a class="modula-icon-email" aria-label="<?php echo esc_html__( 'Share by Email', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'email' ); ?></a>
+								<a class="modula-icon-email" aria-label="<?php echo esc_html__( 'Share by Email', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'email' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value; get_icon() returns a static SVG for this name. ?></a>
 							<?php endif ?>
 							<?php do_action( 'modula_extra_socials', $data ); ?>
 						</div>

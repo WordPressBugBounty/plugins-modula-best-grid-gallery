@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Handles all AJAX modal upgrade requests
  *
@@ -188,6 +192,14 @@ class Modula_Modal_Handler extends Modula_Upsell_Base {
 		}
 
 		$template_file = MODULA_PATH . '/includes/admin/templates/modal/' . $this->modal_templates[ $modal_key ];
+
+		// Every template reads $settings; a template may define its own. The default
+		// is not dismissible, the markup the templates without one always rendered.
+		$settings = array(
+			'classes'     => '',
+			'dismissible' => false,
+			'id'          => 'modula-modal-' . $modal_key . '-upgrade',
+		);
 
 		if ( file_exists( $template_file ) ) {
 			require $template_file;

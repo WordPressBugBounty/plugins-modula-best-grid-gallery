@@ -14,7 +14,7 @@ export function useTakeoverZipImportSession({
 }) {
 	const [zipStatus, setZipStatus] = useState('');
 	const [zipError, setZipError] = useState('');
-	const [zipDeleteAfter, setZipDeleteAfter] = useState(true);
+	const [zipDeleteAfter, setZipDeleteAfter] = useState(false);
 	const zipImporterRef = useRef(null);
 
 	const prepareOpen = useCallback(() => {

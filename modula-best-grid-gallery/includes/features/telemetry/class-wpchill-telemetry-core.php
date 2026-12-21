@@ -209,7 +209,12 @@ class WPChill_Telemetry_Core {
 			<button type="button" class="notice-dismiss wpchill-telemetry-dismiss" aria-label="<?php esc_attr_e( 'Dismiss', 'modula-best-grid-gallery' ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Dismiss', 'modula-best-grid-gallery' ); ?></span></button>
 			<p>
 			<strong><?php esc_html_e( 'Help us improve Modula!', 'modula-best-grid-gallery' ); ?></strong>
-		<?php esc_html_e( 'We\'d like to collect anonymous usage data to improve our plugins. This helps us understand how you use our products and make them better.', 'modula-best-grid-gallery' ); ?>
+		<?php
+		// Lists what registration, the state snapshot, the settings send and the events carry; keep it in step with them.
+		esc_html_e( 'If you enable telemetry, Modula sends the following to WPChill at telemetry.wpchill.com: your site URL, a random install ID, your WordPress, PHP and Modula versions, the installed themes, the active plugins (names and versions), Modula\'s settings including each published gallery\'s settings, and when a Modula plugin is activated or deactivated.', 'modula-best-grid-gallery' );
+		echo ' ';
+		esc_html_e( 'Settings whose names mark them as passwords, email addresses, usernames, license keys or tokens are left out, and no images or image details are sent. Nothing is sent unless you choose Enable Telemetry.', 'modula-best-grid-gallery' );
+		?>
 		<button type="button" class="button button-primary wpchill-telemetry-opt-in" style="margin-left: 10px;"><?php esc_html_e( 'Enable Telemetry', 'modula-best-grid-gallery' ); ?></button>
 		<button type="button" class="button button-secondary wpchill-telemetry-opt-out" style="margin-left: 5px;"><?php esc_html_e( 'Disable Telemetry', 'modula-best-grid-gallery' ); ?></button>
 			</p>
@@ -387,21 +392,92 @@ class WPChill_Telemetry_Core {
 			$settings = $filtered;
 		}
 
-		$sensitive_patterns = array( '/(license|key|token|secret|password|email)/i' );
-		foreach ( $sensitive_patterns as $pattern ) {
-			foreach ( $settings as $key => $value ) {
-				if ( preg_match( $pattern, $key ) ) {
-					unset( $settings[ $key ] );
-				}
+		$settings = $this->remove_sensitive_keys( $settings );
+
+		return $this->fit_payload_size( $settings );
+	}
+
+	/**
+	 * Drop sensitive keys at every depth.
+	 *
+	 * Settings arrive nested (for example `{ global: {...}, galleries: { id: {...} } }`),
+	 * so a gallery's password or notification email sits two levels down. Objects
+	 * (stored meta may hold them) are walked as arrays of their public properties.
+	 * Only key names are matched: a free-text value is sent as typed.
+	 *
+	 * @param array|object $settings Settings.
+	 * @return array
+	 */
+	private function remove_sensitive_keys( $settings ) {
+		if ( is_object( $settings ) ) {
+			$settings = get_object_vars( $settings );
+		}
+		foreach ( $settings as $key => $value ) {
+			if ( is_string( $key ) && preg_match( '/(license|key|token|secret|password|email|username|user_name)/i', $key ) ) {
+				unset( $settings[ $key ] );
+				continue;
+			}
+			if ( is_array( $value ) || is_object( $value ) ) {
+				$settings[ $key ] = $this->remove_sensitive_keys( $value );
 			}
 		}
+		return $settings;
+	}
 
-		$json_size = strlen( wp_json_encode( $settings ) );
-		if ( $json_size > self::MAX_PAYLOAD_SIZE ) {
-			$settings = array_slice( $settings, 0, (int) ( count( $settings ) / 2 ), true );
+	/**
+	 * Keep the settings under MAX_PAYLOAD_SIZE.
+	 *
+	 * The last top-level entry is the collection that grows with the site (galleries),
+	 * so its trailing entries are dropped first, whole; when even an empty collection
+	 * does not fit, that entry goes and the next one is trimmed the same way.
+	 *
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	private function fit_payload_size( $settings ) {
+		if ( strlen( (string) wp_json_encode( $settings ) ) <= self::MAX_PAYLOAD_SIZE ) {
+			return $settings;
+		}
+		end( $settings );
+		$last_key = key( $settings );
+		if ( null === $last_key ) {
+			return $settings;
 		}
 
+		$collection            = $settings[ $last_key ];
+		$settings[ $last_key ] = array();
+		$base_size             = strlen( (string) wp_json_encode( $settings ) );
+		if ( ! is_array( $collection ) || $base_size > self::MAX_PAYLOAD_SIZE ) {
+			unset( $settings[ $last_key ] );
+			return $this->fit_payload_size( $settings );
+		}
+
+		$settings[ $last_key ] = $this->leading_entries_within( $collection, self::MAX_PAYLOAD_SIZE - $base_size );
 		return $settings;
+	}
+
+	/**
+	 * Leading entries of a collection whose JSON fits a byte budget.
+	 *
+	 * Each entry is encoded once; its size is counted with its key, colon and comma,
+	 * which over-estimates a list slightly and so stays within the budget.
+	 *
+	 * @param array $collection Collection.
+	 * @param int   $budget     Bytes available.
+	 * @return array
+	 */
+	private function leading_entries_within( $collection, $budget ) {
+		$kept = array();
+		$used = 0;
+		foreach ( $collection as $key => $value ) {
+			$size = strlen( (string) wp_json_encode( (string) $key ) ) + strlen( (string) wp_json_encode( $value ) ) + 2;
+			if ( $used + $size > $budget ) {
+				break;
+			}
+			$kept[ $key ] = $value;
+			$used        += $size;
+		}
+		return $kept;
 	}
 
 	/**
@@ -545,6 +621,25 @@ class WPChill_Telemetry_Core {
 	}
 
 	/**
+	 * Payload of a queued item, with a settings payload scrubbed again.
+	 *
+	 * Items queued by an earlier version were scrubbed at the top level only;
+	 * scrubbing is idempotent, so current items are unchanged.
+	 *
+	 * @param array $item Queue item.
+	 * @return array
+	 */
+	private function rescrub_queued_payload( $item ) {
+		$payload = $item['payload'];
+		if ( '/settings' !== $item['endpoint'] || ! isset( $payload['settings'] ) || ! is_array( $payload['settings'] ) ) {
+			return $payload;
+		}
+		$product_slug        = isset( $payload['productSlug'] ) ? (string) $payload['productSlug'] : '';
+		$payload['settings'] = $this->scrub_settings( $product_slug, $payload['settings'] );
+		return $payload;
+	}
+
+	/**
 	 * Process retry queue
 	 */
 	public function process_queue() {
@@ -561,7 +656,7 @@ class WPChill_Telemetry_Core {
 				continue;
 			}
 
-			$result = $this->post( $item['endpoint'], $item['payload'], true );
+			$result = $this->post( $item['endpoint'], $this->rescrub_queued_payload( $item ), true );
 			if ( ! is_wp_error( $result ) ) {
 				unset( $this->queue[ $key ] );
 			} else {
@@ -713,7 +808,7 @@ class WPChill_Telemetry_Core {
 				
 				$.post(ajaxurl, {
 					action: 'wpchill_telemetry_opt_in',
-					nonce: '<?php echo wp_create_nonce( 'wpchill_telemetry_nonce' ); ?>'
+					nonce: '<?php echo esc_js( wp_create_nonce( 'wpchill_telemetry_nonce' ) ); ?>'
 				}, function(response) {
 					if (response.success) {
 						location.reload();
@@ -728,7 +823,7 @@ class WPChill_Telemetry_Core {
 				
 				$.post(ajaxurl, {
 					action: 'wpchill_telemetry_opt_out',
-					nonce: '<?php echo wp_create_nonce( 'wpchill_telemetry_nonce' ); ?>'
+					nonce: '<?php echo esc_js( wp_create_nonce( 'wpchill_telemetry_nonce' ) ); ?>'
 				}, function(response) {
 					if (response.success) {
 						button.closest('.wpchill-telemetry-consent').slideUp(function() { $(this).remove(); });
@@ -741,7 +836,7 @@ class WPChill_Telemetry_Core {
 				var notice = $(this).closest('.wpchill-telemetry-consent');
 				$.post(ajaxurl, {
 					action: 'wpchill_telemetry_dismiss_consent',
-					nonce: '<?php echo wp_create_nonce( 'wpchill_telemetry_nonce' ); ?>'
+					nonce: '<?php echo esc_js( wp_create_nonce( 'wpchill_telemetry_nonce' ) ); ?>'
 				}, function(response) {
 					if (response.success) {
 						notice.slideUp(function() { $(this).remove(); });

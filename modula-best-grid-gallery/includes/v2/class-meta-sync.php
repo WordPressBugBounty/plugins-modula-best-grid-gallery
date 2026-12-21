@@ -131,7 +131,7 @@ class Meta_Sync {
 		if ( $upgraded === $stored ) {
 			return;
 		}
-		$json = wp_json_encode( Settings\Sanitizer::sanitize_grouped( $upgraded ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		$json = wp_json_encode( Settings\Registry::registered()->keep_unregistered( $stored, array(), Settings\Sanitizer::sanitize_grouped( $upgraded ) ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		// Unencodable settings stay as stored: the gallery opens with the hover it had.
 		if ( false === $json ) {
 			return;
@@ -199,7 +199,7 @@ class Meta_Sync {
 		}
 		$v2['pagination']['themeInheritControls'] = true;
 
-		$sanitized = Settings\Sanitizer::sanitize_grouped( $v2 );
+		$sanitized = Settings\Registry::registered()->keep_unregistered( $v2, array(), Settings\Sanitizer::sanitize_grouped( $v2 ) );
 		$json      = wp_json_encode( $sanitized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		self::update_json_post_meta( $post_id, self::SETTINGS_V2_META_KEY, false !== $json ? $json : '{}' );
 	}
@@ -455,17 +455,25 @@ class Meta_Sync {
 			$current = self::get_settings_v2( $post_id, false );
 			$flat['freeform_placements'] = $current['freeform']['placements'] ?? get_post_meta( $post_id, Freeform_Catalog::PLACEMENTS_META_KEY, true );
 		}
-		if ( ! empty( $flat['freeform_placements'] ) ) {
-			update_post_meta( $post_id, Freeform_Catalog::PLACEMENTS_META_KEY, wp_slash( $flat['freeform_placements'] ) );
-		} else {
-			delete_post_meta( $post_id, Freeform_Catalog::PLACEMENTS_META_KEY );
-		}
 
-		$grouped   = Settings\Adapter::to_grouped( $flat, $options );
-		$sanitized = Settings\Sanitizer::sanitize_grouped( $grouped );
+		$grouped = Settings\Adapter::to_grouped( $flat, $options );
+		/*
+		 * The flat settings are the patch: a stored unregistered value they repeat is kept, one
+		 * they change is not. A gallery with no usable v2 settings yet (created or imported
+		 * through the flat meta) has no other store, so its flat settings are what is stored:
+		 * a paid type Pro did not register stays as it is (paid-code-to-pro 30).
+		 */
+		$current   = self::get_settings_v2( $post_id, false );
+		$sanitized = Settings\Registry::registered()->keep_unregistered(
+			self::settings_v2_is_usable( $current ) ? $current : $grouped,
+			$grouped,
+			Settings\Sanitizer::sanitize_grouped( $grouped )
+		);
 		if ( ! empty( $options['legacy_import'] ) ) {
 			Settings\Sanitizer::hydrate_legacy_social_enable( $sanitized['social'] );
 		}
+		$sanitized = self::with_carried_freeform_placements( $post_id, $sanitized );
+		self::mirror_freeform_placements_carrier( $post_id, $sanitized );
 
 		/*
 		 * Schema sanitize maps empty filter arrays to default `['']`. Preserve an
@@ -481,6 +489,60 @@ class Meta_Sync {
 
 		$json = wp_json_encode( $sanitized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		self::update_json_post_meta( $post_id, self::SETTINGS_V2_META_KEY, false !== $json ? $json : '{}' );
+	}
+
+	/**
+	 * Keep the composition carrier equal to the grouped placements a save stores. The flat
+	 * settings are not the source: without Pro, `freeform.placements` is a field nobody
+	 * registered, so the save keeps the stored value whatever the flat settings say, and
+	 * the carrier must keep it too (paid-code-to-pro 43). Only an empty list stored while
+	 * the field is registered removes the carrier; a save that stores no placements, or a
+	 * value that is not a composition, leaves it alone.
+	 *
+	 * @param int                  $post_id   Gallery post ID.
+	 * @param array<string, mixed> $sanitized Grouped settings about to be stored.
+	 */
+	private static function mirror_freeform_placements_carrier( $post_id, array $sanitized ) {
+		if ( ! isset( $sanitized['freeform']['placements'] ) || ! Freeform_Catalog::is_composition( $sanitized['freeform']['placements'] ) ) {
+			return;
+		}
+		$placements = $sanitized['freeform']['placements'];
+		if ( array() !== $placements ) {
+			update_post_meta( $post_id, Freeform_Catalog::PLACEMENTS_META_KEY, wp_slash( $placements ) );
+			return;
+		}
+		if ( ! self::freeform_placements_unregistered() ) {
+			delete_post_meta( $post_id, Freeform_Catalog::PLACEMENTS_META_KEY );
+		}
+	}
+
+	/**
+	 * Settings about to be stored, with the carrier's composition in place of the grouped
+	 * placements while nobody registered the field: Lite does not author Pro's field, so a
+	 * flat save to a gallery with no usable grouped settings (whose flat placements are
+	 * then all the save has) cannot replace or clear the stored composition.
+	 *
+	 * @param int                  $post_id   Gallery ID.
+	 * @param array<string, mixed> $sanitized Settings to store.
+	 * @return array<string, mixed>
+	 */
+	private static function with_carried_freeform_placements( $post_id, array $sanitized ) {
+		if ( ! self::freeform_placements_unregistered() ) {
+			return $sanitized;
+		}
+		$carried = get_post_meta( $post_id, Freeform_Catalog::PLACEMENTS_META_KEY, true );
+		if ( ! $carried || ! Freeform_Catalog::is_composition( $carried ) ) {
+			return $sanitized;
+		}
+		$sanitized['freeform']['placements'] = $carried;
+		return $sanitized;
+	}
+
+	/**
+	 * @return bool Whether `freeform.placements` is presented for Pro and nobody registered it.
+	 */
+	private static function freeform_placements_unregistered() {
+		return Settings\Registry::registered()->is_unregistered_field( 'freeform', 'placements' );
 	}
 
 	/**
@@ -506,27 +568,35 @@ class Meta_Sync {
 	 * The caller authorizes the gallery write. Attachment text is a separate shared
 	 * effect; existing editor callers retain it by default and may opt out explicitly.
 	 *
+	 * Once the rows are stored, `modula_gallery_item_rows_written` runs with the
+	 * catalog before the write (Shortcode\Gallery_Pipeline::rows_written()):
+	 * Pro's bound gallery hides there a bind-target file the write left out.
+	 * A writer that built $items from the catalog in this request knew the
+	 * whole of it (`known_item_ids` null). The editor passes the row ids its
+	 * canvas knew, so a file that reached the bind target after it loaded is
+	 * never hidden by its save, and a hidden file it knew and keeps is shown
+	 * again.
+	 *
 	 * @param int                              $post_id              Gallery post ID.
 	 * @param array<int, array<string, mixed>> $items                Mixed rows (order = display order).
 	 * @param bool                             $sync_attachment_text Write shared attachment text (editor default).
-	 * @return true|\WP_Error
+	 * @param array|null                       $write                `{ writer, known_item_ids, undo_state? }` (rows_written()'s context);
+	 *                                                               null is the editor knowing the whole catalog. A list
+	 *                                                               (the known item ids this argument took before) is read as
+	 *                                                               the editor's `known_item_ids`.
+	 * @return true|\WP_Error A WP_Error from the hook leaves the rows stored; the same write again completes it.
 	 */
-	public static function persist_merged_gallery_items( $post_id, array $items, $sync_attachment_text = true ) {
+	public static function persist_merged_gallery_items( $post_id, array $items, $sync_attachment_text = true, $write = null ) {
 		$post_id = absint( $post_id );
 		if ( ! $post_id || 'modula-gallery' !== get_post_type( $post_id ) ) {
 			return new \WP_Error( 'modula_invalid_gallery', __( 'Invalid gallery.', 'modula-best-grid-gallery' ), array( 'status' => 400 ) );
 		}
+		$write = self::write_context( $write );
 
-		if ( class_exists( '\Modula\Bound_Gallery\Bound_Gallery', false ) ) {
-			$previous = get_post_meta( $post_id, 'modula-images', true );
-			if ( ! is_array( $previous ) ) {
-				$previous = array();
-			}
-			// Compare against the derived catalog so newly appended bind-target
-			// tiles (not yet in stored modula-images) still get exclusions when omitted.
-			$previous = \Modula\Bound_Gallery\Bound_Gallery::apply_derived_catalog( $post_id, $previous );
-			\Modula\Bound_Gallery\Bound_Gallery::exclude_omitted_source_attachments( $post_id, $previous, $items );
-		}
+		// Read before this write, handed to the hook only once its rows are stored:
+		// a write that fails hides nothing, and one that succeeds has hidden what it left out.
+		$before_rows = Shortcode\Gallery_Pipeline::item_rows( get_post_meta( $post_id, 'modula-images', true ), $post_id, array( 'reader' => 'save' ) );
+		$after_rows  = $items;
 
 		if ( $sync_attachment_text ) {
 			$items = self::sync_merged_items_attachment_text_fields( $items, $post_id );
@@ -536,7 +606,38 @@ class Meta_Sync {
 		}
 
 		$normalized = Images\Adapter::normalize_mixed_items_for_v2_storage( $items );
-		return self::persist_prepared_gallery_items( $post_id, $normalized );
+		$persisted  = self::persist_prepared_gallery_items( $post_id, $normalized );
+		if ( is_wp_error( $persisted ) ) {
+			return $persisted;
+		}
+		return Shortcode\Gallery_Pipeline::rows_written( $post_id, $before_rows, $after_rows, $write );
+	}
+
+	/** Writers of a gallery's rows that `modula_gallery_item_rows_written` names. */
+	private const WRITERS = array( 'editor', 'upload', 'media_library', 'move', 'undo' );
+
+	/**
+	 * persist_merged_gallery_items()'s write context, normalised once.
+	 *
+	 * @param mixed $write `{ writer, known_item_ids, undo_state? }`, null, or a list of known item ids.
+	 * @return array{writer: string, known_item_ids: array|null, undo_state?: array}
+	 */
+	private static function write_context( $write ) {
+		if ( ! is_array( $write ) || ! array_key_exists( 'writer', $write ) ) {
+			return array(
+				'writer'         => 'editor',
+				'known_item_ids' => is_array( $write ) ? array_values( $write ) : null,
+			);
+		}
+
+		$context = array(
+			'writer'         => in_array( $write['writer'], self::WRITERS, true ) ? $write['writer'] : 'editor',
+			'known_item_ids' => isset( $write['known_item_ids'] ) && is_array( $write['known_item_ids'] ) ? array_values( $write['known_item_ids'] ) : null,
+		);
+		if ( isset( $write['undo_state'] ) && is_array( $write['undo_state'] ) ) {
+			$context['undo_state'] = $write['undo_state'];
+		}
+		return $context;
 	}
 
 	/** Persist an already prepared full catalog, preserving untouched rows and attachment text. */
@@ -698,10 +799,7 @@ class Meta_Sync {
 	 * @return true|\WP_Error Catalog persistence outcome.
 	 */
 	public static function pin_freeform_catalog( int $post_id ) {
-		$rows = self::get_images_v2( $post_id );
-		if ( class_exists( '\Modula\Bound_Gallery\Bound_Gallery' ) ) {
-			$rows = \Modula\Bound_Gallery\Bound_Gallery::apply_derived_catalog( $post_id, $rows );
-		}
+		$rows = Shortcode\Gallery_Pipeline::item_rows( self::get_images_v2( $post_id ), $post_id, array( 'reader' => 'save' ) );
 		return self::persist_prepared_gallery_items( $post_id, $rows );
 	}
 
@@ -715,8 +813,7 @@ class Meta_Sync {
 	 * @return array Catalog as the write will store it.
 	 */
 	public static function identify_freeform_catalog( int $post_id, array $rows ): array {
-		$settings = self::get_settings_v2( $post_id, false );
-		$saved    = $settings['freeform']['placements'] ?? array();
+		$saved = Freeform_Catalog::stored_composition( self::get_settings_v2( $post_id, false ) );
 		if ( ! $saved ) {
 			return $rows;
 		}
@@ -732,7 +829,7 @@ class Meta_Sync {
 	 */
 	private static function reconcile_freeform_catalog( int $post_id, array $rows ) {
 		$settings = self::get_settings_v2( $post_id, false );
-		$saved = $settings['freeform']['placements'] ?? array();
+		$saved    = Freeform_Catalog::stored_composition( $settings );
 		if ( ! $saved ) {
 			return $rows;
 		}
@@ -741,6 +838,44 @@ class Meta_Sync {
 		if ( $placements === $saved ) {
 			return $rows;
 		}
+		$stored = self::store_freeform_placements( $post_id, $settings, $placements );
+		return is_wp_error( $stored ) ? $stored : $rows;
+	}
+
+	/**
+	 * Put back a gallery's Freeform placements after an Undo wrote its rows
+	 * back (the write dropped the places of the tiles that had left, and
+	 * gave them default ones on their return). Reconciled against the
+	 * stored rows, so a placement of a tile no longer there is not kept.
+	 *
+	 * @param int   $post_id    Gallery ID.
+	 * @param array $placements Placements the gallery had before the change.
+	 * @return true|\WP_Error
+	 */
+	public static function restore_freeform_placements( $post_id, array $placements ) {
+		$post_id  = absint( $post_id );
+		$settings = self::get_settings_v2( $post_id, false );
+		$stored   = Freeform_Catalog::stored_composition( $settings );
+		if ( ! $post_id || array() === $placements || ! $stored || ! Freeform_Catalog::is_composition( $placements ) ) {
+			return true;
+		}
+		$rows       = self::identify_freeform_catalog( $post_id, self::get_images_v2( $post_id ) );
+		$reconciled = Freeform_Catalog::reconcile( $rows, $placements );
+		if ( $reconciled === $stored ) {
+			return true;
+		}
+		return self::store_freeform_placements( $post_id, $settings, $reconciled );
+	}
+
+	/**
+	 * Store placements in both settings stores and check they landed.
+	 *
+	 * @param int   $post_id    Gallery ID.
+	 * @param array $settings   The gallery's v2 settings.
+	 * @param array $placements Placements to store.
+	 * @return true|\WP_Error
+	 */
+	private static function store_freeform_placements( int $post_id, array $settings, array $placements ) {
 		$settings['freeform']['placements'] = $placements;
 		$json = wp_json_encode( $settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		if ( false === $json ) {
@@ -758,7 +893,7 @@ class Meta_Sync {
 		if ( ! $persisted ) {
 			return new \WP_Error( 'modula_freeform_save_failed', __( 'Could not persist the gallery composition. Reload the gallery before retrying.', 'modula-best-grid-gallery' ) );
 		}
-		return $rows;
+		return true;
 	}
 
 	/**

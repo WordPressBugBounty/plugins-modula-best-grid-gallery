@@ -23,7 +23,7 @@ import ItemEditTipToggleRow from '../gallery-item-edit-panel/ItemEditTipToggleRo
 import { useFocusPointMutations } from '../../hooks/useFocusPointMutations';
 import { FOCUS_MATCH_LAYOUT_SESSION_KEY } from '../../utils/getFocusModalCropHints';
 import { getCustomGridItemFocusAspect } from '../../utils/getCustomGridItemFocusAspect';
-import { getFreeformItemFocusAspect } from '../../utils/getFreeformItemFocusAspect';
+import { useCanvasLayoutEntry } from '../../hooks/useCanvasLayoutEntry';
 import FocusPointLetterboxPreview from './FocusPointLetterboxPreview';
 import FocusPointLetterboxApplyConfirmModal from './FocusPointLetterboxApplyConfirmModal';
 import { countOtherLetterboxEligibleImages } from '../../utils/applyLetterboxFitToGalleryImages';
@@ -84,6 +84,8 @@ export default function FocusPointModal({
 	const attachmentId = item?.id ? String(item.id) : '';
 
 	const galleryType = useSelector((s) => s.gallery.config?.type);
+	// A type Pro draws gives its tile aspect through its canvas entry (Freeform).
+	const focusAspect = useCanvasLayoutEntry(galleryType)?.focusAspect;
 
 	const {
 		suggestedAspect,
@@ -98,13 +100,6 @@ export default function FocusPointModal({
 				case 'custom-grid':
 					tile = getCustomGridItemFocusAspect(item);
 					break;
-				case 'freeform':
-					tile = getFreeformItemFocusAspect({
-						items: reduxItems,
-						storeIndex,
-						placements: galleryConfig?.freeformPlacements,
-					});
-					break;
 				case 'creative-gallery':
 					tile = getCreativeGalleryItemFocusAspect({
 						item,
@@ -115,6 +110,14 @@ export default function FocusPointModal({
 						metadata: galleryMetadata,
 					});
 					break;
+				default:
+					tile =
+						focusAspect?.({
+							item,
+							index: storeIndex,
+							items: reduxItems,
+							config: galleryConfig,
+						}) ?? null;
 			}
 		}
 		if (!tile) {
@@ -132,6 +135,7 @@ export default function FocusPointModal({
 		};
 	}, [
 		galleryType,
+		focusAspect,
 		item,
 		storeIndex,
 		focusCropHints,

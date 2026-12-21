@@ -1,7 +1,13 @@
 <?php
 
-// If uninstall not called from WordPress, exit
-if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+/**
+ * Telemetry's part of Modula's uninstall form: Modula_Uninstall::modula_uninstall_plugin() includes it.
+ *
+ * That is an AJAX request, where core does not define WP_UNINSTALL_PLUGIN. A check for that constant
+ * here ended the request, so nothing below ran and the form never reached deactivate_plugins().
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 

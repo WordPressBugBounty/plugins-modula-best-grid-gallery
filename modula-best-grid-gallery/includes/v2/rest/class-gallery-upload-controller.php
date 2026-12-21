@@ -21,6 +21,12 @@ class Gallery_Upload_Controller {
 	const MAX_ITEM_ROW_IDS = 50;
 
 	/**
+	 * Attachment MIME types the unzip route opens. Core stores a .zip upload as
+	 * application/zip; the other two are what some clients and filters use.
+	 */
+	const ZIP_MIME_TYPES = array( 'application/zip', 'application/x-zip-compressed', 'application/x-zip' );
+
+	/**
 	 * Register REST routes.
 	 */
 	public static function init() {
@@ -393,11 +399,47 @@ class Gallery_Upload_Controller {
 	}
 
 	/**
-	 * @param int $attachment_id Attachment ID.
-	 * @return bool Whether the current user may put this attachment in a gallery.
+	 * Whether the id is an attachment the current user may use: read_post to put
+	 * it in a gallery, edit_post for an operation that consumes it (unzip
+	 * deletes the archive).
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $capability    Meta capability checked on the attachment.
+	 * @return bool
 	 */
-	private static function can_use_attachment( $attachment_id ) {
-		return 'attachment' === get_post_type( $attachment_id ) && current_user_can( 'read_post', $attachment_id );
+	private static function can_use_attachment( $attachment_id, $capability = 'read_post' ) {
+		return 'attachment' === get_post_type( $attachment_id ) && current_user_can( $capability, $attachment_id );
+	}
+
+	/**
+	 * Why the unzip route may not open this archive, or null when it may.
+	 *
+	 * @param int $file_id Attachment ID from the request.
+	 * @return \WP_Error|null
+	 */
+	private static function unzip_archive_refusal( $file_id ) {
+		if ( ! $file_id ) {
+			return new \WP_Error(
+				'modula_no_file',
+				__( 'No file was provided.', 'modula-best-grid-gallery' ),
+				array( 'status' => 400 )
+			);
+		}
+		if ( ! self::can_use_attachment( $file_id, 'edit_post' ) ) {
+			return new \WP_Error(
+				'modula_attachment_unavailable',
+				__( 'The selected file is not available.', 'modula-best-grid-gallery' ),
+				array( 'status' => 403 )
+			);
+		}
+		if ( ! in_array( get_post_mime_type( $file_id ), self::ZIP_MIME_TYPES, true ) ) {
+			return new \WP_Error(
+				'modula_not_zip',
+				__( 'The selected file is not a ZIP archive.', 'modula-best-grid-gallery' ),
+				array( 'status' => 400 )
+			);
+		}
+		return null;
 	}
 
 	/**
@@ -423,24 +465,29 @@ class Gallery_Upload_Controller {
 	 * Build the gallery rows for attachments without storing anything (ADR 0059:
 	 * an added or replacing image is an unsaved change until the editor save).
 	 *
-	 * Responds `{ images: { row, item }[] }` in request order: `row` is what
-	 * add-images and replace-image-by-index store for the attachment, `item` is
-	 * that row as the editor bootstrap shows it. Writes nothing to the gallery
-	 * and posts no notification; `modula_image_properties` callbacks run as on
-	 * add-images (Pro EXIF may store the lens in the attachment metadata).
+	 * Responds `{ images: { row, item }[], unavailable: int[] }` in request
+	 * order: `row` is what add-images and replace-image-by-index store for the
+	 * attachment, `item` is that row as the editor bootstrap shows it.
+	 * `unavailable` lists the attachments that cannot be shown in the gallery
+	 * (no file URL, or no row could be built); they get no entry in `images`,
+	 * and the rest are answered. Writes nothing to the gallery and posts no
+	 * notification; `modula_image_properties` callbacks run as on add-images
+	 * (Pro EXIF may store the lens in the attachment metadata).
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response|\WP_Error
+	 * @return \WP_REST_Response
 	 */
 	public static function build_item_rows( $request ) {
-		$gallery_id = (int) $request['id'];
-		$layout     = self::requested_tile_layout( $request, $gallery_id );
-		$upload     = \Modula_Gallery_Upload::get_instance();
-		$rows       = array();
+		$gallery_id  = (int) $request['id'];
+		$layout      = self::requested_tile_layout( $request, $gallery_id );
+		$upload      = \Modula_Gallery_Upload::get_instance();
+		$rows        = array();
+		$unavailable = array();
 		foreach ( self::requested_attachment_ids( $request ) as $attachment_id ) {
 			$row = $upload->build_attachment_image_row_for_layout( $gallery_id, $attachment_id, $layout );
 			if ( is_wp_error( $row ) ) {
-				return $row;
+				$unavailable[] = $attachment_id;
+				continue;
 			}
 			// Storing sanitizes the list once more (empty flags become 0); answer with the stored form.
 			$rows[] = $upload->sanitize_modula_image_row( $row );
@@ -450,15 +497,9 @@ class Gallery_Upload_Controller {
 		$items     = $shortcode->build_settings_editor_items( $gallery_id, $rows, $layout['type'] );
 		$images    = array();
 		foreach ( $rows as $index => $row ) {
-			if ( empty( $items[ $index ] ) ) {
-				return new \WP_Error(
-					'modula_attachment_unavailable',
-					__( 'One of the selected files cannot be shown in the gallery.', 'modula-best-grid-gallery' ),
-					array(
-						'status' => 400,
-						'id'     => (int) $row['id'],
-					)
-				);
+			if ( ! self::is_shown_item( $items[ $index ] ?? null ) ) {
+				$unavailable[] = (int) $row['id'];
+				continue;
 			}
 			$images[] = array(
 				'row'  => $row,
@@ -466,7 +507,21 @@ class Gallery_Upload_Controller {
 			);
 		}
 
-		return new \WP_REST_Response( array( 'images' => $images ), 200 );
+		return new \WP_REST_Response(
+			array(
+				'images'      => $images,
+				'unavailable' => $unavailable,
+			),
+			200
+		);
+	}
+
+	/**
+	 * @param mixed $item An editor item from Shortcode::build_settings_editor_items().
+	 * @return bool Whether the editor can show it (not missing, not flagged `unavailable`).
+	 */
+	private static function is_shown_item( $item ) {
+		return is_array( $item ) && array() !== $item && empty( $item['unavailable'] );
 	}
 
 	/**
@@ -589,8 +644,8 @@ class Gallery_Upload_Controller {
 
 	/**
 	 * Import one server file into the Media Library for the gallery editor's
-	 * folder and ZIP import. Shares the import (rights, path under uploads,
-	 * the attachment authorization of ADR 0031) with `import-file`, and touches
+	 * folder and ZIP import. Shares the import (rights, source root, the
+	 * attachment authorization of ADR 0031) with `import-file`, and touches
 	 * no gallery: no promotion of a never-saved gallery, no gallery meta, no
 	 * upload-error meta. A failure is the response.
 	 *
@@ -620,6 +675,11 @@ class Gallery_Upload_Controller {
 				__( 'You do not have the rights to upload files.', 'modula-best-grid-gallery' ),
 				array( 'status' => 403 )
 			);
+		}
+		// A bound gallery refuses here (Pro's policy answer); Pro's own route files the add into its bind target.
+		$refused = \Modula\V2\Gallery_Change_Policy::add_refusal( (int) $request['id'] );
+		if ( null !== $refused ) {
+			return $refused;
 		}
 		$prepared = self::prepare_gallery_write( $request );
 		if ( is_wp_error( $prepared ) ) {
@@ -712,12 +772,8 @@ class Gallery_Upload_Controller {
 	 * @return array<int, array<string, mixed>>
 	 */
 	private static function get_modula_images_list( $gallery_id ) {
-		if ( class_exists( '\Modula\Bound_Gallery\Bound_Gallery', false ) ) {
-			$rows = \Modula\Bound_Gallery\Bound_Gallery::get_image_rows( $gallery_id );
-			return \Modula\V2\Freeform_Catalog::project_identities( (int) $gallery_id, $rows );
-		}
-		$raw = get_post_meta( $gallery_id, 'modula-images', true );
-		return \Modula\V2\Freeform_Catalog::project_identities( (int) $gallery_id, is_array( $raw ) ? $raw : array() );
+		$rows = \Modula\V2\Shortcode\Gallery_Pipeline::item_rows( get_post_meta( $gallery_id, 'modula-images', true ), $gallery_id, array( 'reader' => 'upload' ) );
+		return \Modula\V2\Freeform_Catalog::project_identities( (int) $gallery_id, $rows );
 	}
 
 	/**
@@ -782,13 +838,22 @@ class Gallery_Upload_Controller {
 				array( 'status' => 400 )
 			);
 		}
-		$removed       = isset( $images[ $index ] ) && is_array( $images[ $index ] ) ? $images[ $index ] : array();
-		$attachment_id = isset( $removed['id'] ) ? absint( $removed['id'] ) : 0;
-		if ( $attachment_id && class_exists( '\Modula\Bound_Gallery\Bound_Gallery', false ) ) {
-			\Modula\Bound_Gallery\Bound_Gallery::exclude_attachment( $gallery_id, $attachment_id );
-		}
+		$before = $images;
 		array_splice( $images, $index, 1 );
 		self::persist_modula_images_list( $gallery_id, $images );
+		// The rows read above are the catalog this write started from (reader `upload`, a full read as `save`).
+		$written = \Modula\V2\Shortcode\Gallery_Pipeline::rows_written(
+			$gallery_id,
+			$before,
+			$images,
+			array(
+				'writer'         => 'upload',
+				'known_item_ids' => null,
+			)
+		);
+		if ( is_wp_error( $written ) ) {
+			return $written;
+		}
 		return self::write_response( $gallery_id, array( 'ok' => true ) );
 	}
 
@@ -1063,6 +1128,26 @@ class Gallery_Upload_Controller {
 	}
 
 	/**
+	 * The sort mode a request asks to store.
+	 *
+	 * @param \WP_REST_Request $request Request with a JSON `sorting`.
+	 * @return string|\WP_Error The mode; an error for an unknown mode (400).
+	 */
+	private static function requested_sorting_mode( $request ) {
+		$params  = $request->get_json_params();
+		$sorting = isset( $params['sorting'] ) ? sanitize_text_field( (string) $params['sorting'] ) : '';
+		if ( ! in_array( $sorting, \Modula\V2\Gallery_Sorting::modes(), true ) ) {
+			return new \WP_Error(
+				'modula_bad_sorting',
+				__( 'Invalid gallery sorting mode.', 'modula-best-grid-gallery' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		return $sorting;
+	}
+
+	/**
 	 * Atomically persist `modulaSorting` and, when applicable, `modula-images` row order in one request.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -1083,13 +1168,9 @@ class Gallery_Upload_Controller {
 		}
 		$gallery_id = $prepared;
 		$params     = $request->get_json_params();
-		$sorting    = isset( $params['sorting'] ) ? sanitize_text_field( (string) $params['sorting'] ) : '';
-		if ( ! in_array( $sorting, \Modula\V2\Gallery_Sorting::modes(), true ) ) {
-			return new \WP_Error(
-				'modula_bad_sorting',
-				__( 'Invalid gallery sorting mode.', 'modula-best-grid-gallery' ),
-				array( 'status' => 400 )
-			);
+		$sorting    = self::requested_sorting_mode( $request );
+		if ( is_wp_error( $sorting ) ) {
+			return $sorting;
 		}
 
 		if ( 'manual' === $sorting ) {
@@ -1156,14 +1237,9 @@ class Gallery_Upload_Controller {
 			return $prepared;
 		}
 		$gallery_id = $prepared;
-		$params     = $request->get_json_params();
-		$sorting    = isset( $params['sorting'] ) ? sanitize_text_field( (string) $params['sorting'] ) : '';
-		if ( ! in_array( $sorting, \Modula\V2\Gallery_Sorting::modes(), true ) ) {
-			return new \WP_Error(
-				'modula_bad_sorting',
-				__( 'Invalid gallery sorting mode.', 'modula-best-grid-gallery' ),
-				array( 'status' => 400 )
-			);
+		$sorting    = self::requested_sorting_mode( $request );
+		if ( is_wp_error( $sorting ) ) {
+			return $sorting;
 		}
 		update_post_meta( $gallery_id, 'modulaSorting', $sorting );
 		self::move_row_only_captions( $gallery_id, self::get_modula_images_list( $gallery_id ) );
@@ -1215,10 +1291,37 @@ class Gallery_Upload_Controller {
 	}
 
 	/**
+	 * The row ids a save's canvas knew (`knownItemIds`): on a bound gallery only
+	 * those files can be hidden by the save. An editor from before this field
+	 * sends none; its save then hides nothing new, since it cannot tell a file
+	 * the user removed from one that reached the bind target after it loaded.
+	 *
+	 * @param array $params Request JSON.
+	 * @return array<int, int|string>|null The ids (empty when absent); null when malformed.
+	 */
+	private static function known_item_ids( array $params ) {
+		if ( ! array_key_exists( 'knownItemIds', $params ) ) {
+			return array();
+		}
+		$ids = $params['knownItemIds'];
+		if ( ! is_array( $ids ) || array_values( $ids ) !== $ids ) {
+			return null;
+		}
+		foreach ( $ids as $id ) {
+			if ( ! is_int( $id ) && ! is_string( $id ) ) {
+				return null;
+			}
+		}
+		return $ids;
+	}
+
+	/**
 	 * Persist full merged catalog (attachment rows + v2 embedded items). Updates modula-images (images only)
 	 * and modula_images_v2 (canonical interleaved order).
 	 *
-	 * @param \WP_REST_Request $request Request JSON: { items: Array<row> } (raw rows, camelCase allowed for read-only echo).
+	 * @param \WP_REST_Request $request Request JSON: { items: Array<row>, knownItemIds?: Array<int|string> }
+	 *                                  (raw rows, camelCase allowed for read-only echo; knownItemIds: the row ids
+	 *                                  the saving canvas knew, see known_item_ids()).
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function save_merged_items( $request ) {
@@ -1267,7 +1370,31 @@ class Gallery_Upload_Controller {
 				array( 'status' => 400 )
 			);
 		}
-		$result = \Modula\V2\Meta_Sync::persist_merged_gallery_items( $gallery_id, $params['items'], true );
+		$known_item_ids = self::known_item_ids( $params );
+		if ( null === $known_item_ids ) {
+			\Modula_Debug_Log::log_failure(
+				\Modula_Debug_Log::CHANNEL_GALLERY_PERSIST,
+				'gallery items merge save rejected: invalid knownItemIds',
+				array(
+					'gallery_id' => (int) $gallery_id,
+					'error_code' => 'modula_bad_request',
+				)
+			);
+			return new \WP_Error(
+				'modula_bad_request',
+				__( 'Invalid items payload.', 'modula-best-grid-gallery' ),
+				array( 'status' => 400 )
+			);
+		}
+		$result = \Modula\V2\Meta_Sync::persist_merged_gallery_items(
+			$gallery_id,
+			$params['items'],
+			true,
+			array(
+				'writer'         => 'editor',
+				'known_item_ids' => $known_item_ids,
+			)
+		);
 		if ( is_wp_error( $result ) ) {
 			\Modula_Debug_Log::log_failure(
 				\Modula_Debug_Log::CHANNEL_GALLERY_PERSIST,
@@ -1298,7 +1425,11 @@ class Gallery_Upload_Controller {
 		}
 		$params  = $request->get_json_params();
 		$file_id = isset( $params['file_id'] ) ? absint( $params['file_id'] ) : 0;
-		$result  = $upload->rest_unzip_to_paths( $file_id );
+		$refusal = self::unzip_archive_refusal( $file_id );
+		if ( null !== $refusal ) {
+			return $refusal;
+		}
+		$result = $upload->rest_unzip_to_paths( $file_id );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

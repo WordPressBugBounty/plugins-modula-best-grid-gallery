@@ -207,7 +207,7 @@ final class Agent_Access {
 
 	/**
 	 * Primitive capabilities of the Modula post types and attachments, plus upload_files and the
-	 * Modula settings and extension capabilities (ADR 0045).
+	 * Modula settings capability (ADR 0045).
 	 * Post types are registered on init, before any REST dispatch, so one list serves the request.
 	 *
 	 * @return string[]

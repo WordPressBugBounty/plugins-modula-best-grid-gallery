@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Handles upsells for gallery editor tab content
  *
@@ -347,8 +351,8 @@ class Modula_Tab_Content_Handler extends Modula_Upsell_Base {
 			return $tab_content;
 		}
 
-		$upsell_title       = esc_html__( 'Trying to add image licenses to your gallery?', 'modula-best-grid-gallery' );
-		$upsell_description = esc_html__( 'Streamline licensing, protect your work, and monetize effortlessly with our extension.', 'modula-best-grid-gallery' );
+		$upsell_title       = esc_html__( 'Trying to add per-gallery and per-image licenses?', 'modula-best-grid-gallery' );
+		$upsell_description = esc_html__( 'Add per-gallery and per-image licenses, protect your work, and monetize effortlessly with our extension.', 'modula-best-grid-gallery' );
 		$features           = array(
 			array(
 				'feature' => 'You simplify your image licensing process, saving time and effort, perfect for your regular licensing needs.',

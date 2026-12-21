@@ -1,7 +1,8 @@
 /**
  * Takeover header on `admin-ui`. Its grid lines up with the rail, the
  * settings panel and the canvas: back link; save state, history, undo and
- * redo; then the title, status menu, "add new" link and Embed popover.
+ * redo; then the title, status menu, the editor's document badge, "add new"
+ * link and Embed popover.
  */
 import { Icon } from '@wordpress/icons';
 import { AdminUiRoot } from 'admin-ui';
@@ -16,11 +17,12 @@ import { backIcon, plusIcon } from './topBarIcons';
  * Publication status menu inputs.
  *
  * @typedef {Object} DocumentStatusInput
- * @property {string}                                    status   Current post status.
- * @property {string}                                    [label]  Label for a status outside the choices.
- * @property {Array<{ value?: string, label?: string }>} choices  Allowed statuses with human labels.
- * @property {(status: string, label: string) => void}   onChange Called with the chosen status.
- * @property {boolean}                                   [busy]   Disables the menu while a change saves.
+ * @property {string}                                    status       Current post status; for a never-saved document, what its first save stores.
+ * @property {string}                                    [label]      Label for a status outside the choices.
+ * @property {Array<{ value?: string, label?: string }>} choices      Allowed statuses with human labels.
+ * @property {(status: string, label: string) => void}   onChange     Called with the chosen status.
+ * @property {boolean}                                   [neverSaved] Before the first save: the badge reads "Not saved yet".
+ * @property {boolean}                                   [busy]       Disables the menu while a change saves.
  */
 
 /**
@@ -65,6 +67,7 @@ import { backIcon, plusIcon } from './topBarIcons';
  * @param {import('../history/editorHistory').HistoryLabels} [props.historyLabels]  History scope wording; required with `history`.
  * @param {EmbedInput|null}                                  [props.embed]          Omitted before the document exists.
  * @param {DocumentStatusInput|null}                         [props.documentStatus] Omitted when the user cannot change status.
+ * @param {import('react').ReactNode}                        [props.documentBadge]  A fact about the document, after the status menu (the gallery editor's bound gallery badge). The editor owns its content and styles; it must not grow (`flex: none` or a capped width), so the title keeps its room.
  * @param {AddNewInput|null}                                 [props.addNew]         Omitted when the user cannot create the post type.
  */
 export default function TakeoverTopBar({
@@ -80,6 +83,7 @@ export default function TakeoverTopBar({
 	historyLabels = null,
 	embed = null,
 	documentStatus = null,
+	documentBadge = null,
 	addNew = null,
 }) {
 	const { appearance } = useSettingsEditorAppearance();
@@ -126,9 +130,11 @@ export default function TakeoverTopBar({
 								statusLabel={documentStatus.label}
 								statusChoices={documentStatus.choices}
 								onStatusChange={documentStatus.onChange}
+								neverSaved={documentStatus.neverSaved}
 								busy={documentStatus.busy}
 							/>
 						) : null}
+						{documentBadge}
 						{addNew ? (
 							<>
 								<span

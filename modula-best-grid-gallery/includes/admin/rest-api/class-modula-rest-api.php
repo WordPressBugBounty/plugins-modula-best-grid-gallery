@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once MODULA_PATH . 'includes/admin/rest-api/class-modula-extensions-base.php';
 require_once MODULA_PATH . 'includes/admin/rest-api/class-modula-extension-states.php';
 require_once MODULA_PATH . 'includes/admin/rest-api/class-modula-password-protected-posts.php';

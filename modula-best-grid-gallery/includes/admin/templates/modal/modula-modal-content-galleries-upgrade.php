@@ -1,8 +1,13 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
 <div class='modula-modal__overlay content-galleries'>
 	<div class="modula-modal__frame <?php
 	echo esc_attr( $settings['classes'] ); ?>" <?php
 	     if ( $settings['dismissible'] ) : ?>data-modula-modal-dismissible data-modula-modal-id="<?php
-	echo esc_attr( $id ); ?>"<?php
+	echo esc_attr( $settings['id'] ); ?>"<?php
 	endif; ?>>
 		<div class="modula-modal__header">
 			<button class="modula-modal__dismiss">

@@ -10,12 +10,13 @@ import {
 } from './config/modulaSettingsEditorConfig';
 import { resolveGalleryAdminPostId } from './utils/resolveGalleryAdminPostId';
 import { syncGalleryAdminEditUrl } from './utils/syncGalleryAdminEditUrl';
+import { exposeEditorSlotsPlatform } from './platform/exposeEditorSlotsPlatform';
+import { connectEditorGalleryModules } from './platform/editorGalleryModules';
 import { exposeExtensionImportPlatform } from './platform/exposeExtensionImportPlatform';
 import { exposeGalleryDefaultsPlatform } from './platform/exposeGalleryDefaultsPlatform';
 import { exposeImageProofingPlatform } from './platform/exposeImageProofingPlatform';
 import { exposeInstagramPlatform } from './platform/exposeInstagramPlatform';
 import { exposePaginationPlatform } from './platform/exposePaginationPlatform';
-import { exposeProCorePlatform } from './platform/exposeProCorePlatform';
 import { exposeSettingsEditorHost } from './platform/exposeSettingsEditorHost';
 import { exposeVideoPlatform } from './platform/exposeVideoPlatform';
 import { exposeWatermarkPlatform } from './platform/exposeWatermarkPlatform';
@@ -23,6 +24,8 @@ import { queryClient } from './query/client';
 import SettingsEditorApp from './SettingsEditorApp';
 import './styles/core.scss';
 
+exposeEditorSlotsPlatform();
+connectEditorGalleryModules();
 exposeExtensionImportPlatform();
 exposeGalleryDefaultsPlatform();
 exposeInstagramPlatform();
@@ -31,7 +34,6 @@ exposeImageProofingPlatform();
 exposePaginationPlatform();
 exposeVideoPlatform();
 exposeWatermarkPlatform();
-exposeProCorePlatform();
 
 const localized = getModulaSettingsEditorConfig();
 const bootstrapGalleryId = resolveGalleryAdminPostId(localized);

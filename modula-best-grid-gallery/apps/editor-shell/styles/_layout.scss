@@ -32,15 +32,16 @@
 	}
 
 	/*
-	 * The canvas's stage: dark in both appearances, the gallery renders on it.
+	 * The canvas's stage, the gallery renders on it: cream with dark ink in the
+	 * Light appearance, dark with light ink in Dark (`_appearance-vars.scss`).
 	 * No text colour here, so the frontend render keeps its own; chrome drawn
 	 * on the stage, and a gallery's default text outside the image
 	 * (`resolveBelowImagePreviewTextColor`), read the stage inks.
 	 */
 	.modula-takeover__redesign-stage {
-		--modula-takeover-stage-bg: #{$mod-takeover-stage-bg};
-		--modula-takeover-stage-ink: #{$mod-takeover-stage-ink};
-		--modula-takeover-stage-ink-muted: #{$mod-takeover-stage-ink-muted};
+		--modula-takeover-stage-bg: var(--mod-se-canvas-stage, #{$mod-takeover-stage-bg});
+		--modula-takeover-stage-ink: var(--mod-se-canvas-stage-ink, #{$mod-takeover-stage-ink});
+		--modula-takeover-stage-ink-muted: var(--mod-se-canvas-stage-ink-muted, #{$mod-takeover-stage-ink-muted});
 		flex: 1;
 		min-height: 0;
 		min-width: 0;

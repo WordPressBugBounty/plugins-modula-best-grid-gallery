@@ -1,5 +1,5 @@
 /**
- * Takeover Lightbox category: auto-open Fancybox preview scoped to the preview column.
+ * Takeover Lightbox category: auto-open Lightbox preview scoped to the preview column.
  * The gallery editor feeds it the gallery's items and settings; the Pro albums
  * editor feeds it member covers and its lightbox settings in the gallery's
  * grouped shape. Code-split: each editor loads it lazily.
@@ -8,16 +8,19 @@ import { useEffect, useMemo, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { buildLightboxPreviewSlides } from '../utils/buildLightboxPreviewSlides';
 import { collectGalleryImageRowsForLightboxPreview } from '../utils/collectGalleryImageRowsForLightboxPreview';
+import { listRowsShownBySettings } from './lightboxItemPositions';
 import {
 	isLightboxOpenAllowedOnPreviewViewport,
 	lightboxCaptionPositionCssVars,
 	lightboxPreviewBackgroundColor,
 	lightboxPreviewDynamicStyles,
 	lightboxPreviewShowNavigation,
-	lightboxSettingsToFancyboxOpts,
-} from '../utils/lightboxSettingsToFancyboxOpts';
+	lightboxSettingsToLightboxOpts,
+} from '../utils/lightboxSettingsToLightboxOpts';
 import {
 	getLightboxCarouselToolbarSignature,
+	getLightboxPreviewCaptionSignature,
+	getLightboxPreviewOptionsSignature,
 	getLightboxPreviewStructuralSignature,
 } from './lightboxPreviewLivePatch';
 import {
@@ -38,8 +41,8 @@ const REOPEN_DEBOUNCE_MS = 120;
  *   galleryId: number,
  *   previewViewport: 'desktop'|'tablet'|'mobile',
  *   shareButtons?: Record<string, string>,
- *   exifCaption?: import('../utils/exifCaption').ExifCaptionConfig,
- * }} props `shareButtons`: network → share button HTML, from `Modula_Helper::render_lightbox_share_template()` (the gallery editor config's `lightboxShareButtons`). `exifCaption`: the EXIF line's icon and month names, from Pro (the gallery editor config's `exifCaption`); without it the captions show no EXIF.
+ *   galleryTitle?: string,
+ * }} props `shareButtons`: network → share button HTML, from `Modula_Helper::render_lightbox_share_template()` (the gallery editor config's `lightboxShareButtons`). The EXIF line is Pro's module (paid-code-to-pro 34). `galleryTitle` is the gallery name in the framed top bar.
  */
 export default function LightboxPreviewPanel({
 	items,
@@ -47,7 +50,7 @@ export default function LightboxPreviewPanel({
 	galleryId,
 	previewViewport,
 	shareButtons,
-	exifCaption,
+	galleryTitle = '',
 }) {
 	const hostRef = useRef(null);
 	const slidesRef = useRef([]);
@@ -56,25 +59,27 @@ export default function LightboxPreviewPanel({
 	const lastStructuralSignatureRef = useRef('');
 	const lastSoftSignatureRef = useRef('');
 	const openRequestIdRef = useRef(0);
+	// Like the visitor's lightbox: a Template's photos beyond its slots stay out.
 	const imageRows = useMemo(
-		() => collectGalleryImageRowsForLightboxPreview(items),
-		[items]
+		() =>
+			collectGalleryImageRowsForLightboxPreview(
+				listRowsShownBySettings(items, groupedSettings)
+			),
+		[items, groupedSettings]
 	);
 	const slides = useMemo(
-		() =>
-			buildLightboxPreviewSlides(imageRows, groupedSettings, {
-				exifCaption,
-			}),
-		[imageRows, groupedSettings, exifCaption]
+		() => buildLightboxPreviewSlides(imageRows, groupedSettings),
+		[imageRows, groupedSettings]
 	);
 	const lightboxOpts = useMemo(
 		() =>
-			lightboxSettingsToFancyboxOpts(groupedSettings, {
+			lightboxSettingsToLightboxOpts(groupedSettings, {
 				galleryId,
 				previewViewport,
 				editorPreview: true,
+				galleryTitle,
 			}),
-		[groupedSettings, galleryId, previewViewport]
+		[groupedSettings, galleryId, previewViewport, galleryTitle]
 	);
 
 	const previewBackgroundColor = useMemo(
@@ -101,12 +106,16 @@ export default function LightboxPreviewPanel({
 		const toolbar = getLightboxCarouselToolbarSignature(
 			lightboxOpts?.Carousel
 		);
-		return `${base}\n${toolbar}`;
-	}, [slides, groupedSettings, previewViewport, lightboxOpts]);
+		const captions = getLightboxPreviewCaptionSignature(
+			slides,
+			lightboxOpts?.Carousel
+		);
+		return `${base}\n${toolbar}\n${captions}\n${galleryTitle}`;
+	}, [slides, groupedSettings, previewViewport, lightboxOpts, galleryTitle]);
 	const softSignature = useMemo(
 		() =>
 			JSON.stringify({
-				lightbox: softSignatureFromOpts(lightboxOpts),
+				lightbox: getLightboxPreviewOptionsSignature(lightboxOpts),
 				previewBackgroundColor,
 			}),
 		[lightboxOpts, previewBackgroundColor]
@@ -257,18 +266,6 @@ export default function LightboxPreviewPanel({
 				data-gallery-id={galleryId}
 			/>
 		</div>
-	);
-}
-
-/**
- * JSON-safe lightbox opts for change detection (strip functions).
- *
- * @param {Object} opts
- * @return {string}
- */
-function softSignatureFromOpts(opts) {
-	return JSON.stringify(opts, (_key, value) =>
-		typeof value === 'function' ? undefined : value
 	);
 }
 

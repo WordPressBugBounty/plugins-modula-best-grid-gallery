@@ -189,7 +189,8 @@ class Modula_Importer {
 		// Assume they are none
 		$wp_core = false;
 
-		$sql     = 'SELECT COUNT(ID) FROM ' . $wpdb->prefix . "posts WHERE `post_content` LIKE '%[galler%' AND `post_status` = 'publish'";
+		$sql = 'SELECT COUNT(ID) FROM ' . $wpdb->prefix . "posts WHERE `post_content` LIKE '%[galler%' AND `post_status` = 'publish'";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the literal above: $wpdb's prefix and no value.
 		$wp_core = $wpdb->get_results( $sql );
 
 		// Need to get this so we can handle the object to check if mysql returned 0
@@ -238,6 +239,7 @@ class Modula_Importer {
 		if ( ! isset( $galleries['valid_galleries'] ) && isset( $galleries['empty_galleries'] ) && count( $galleries['empty_galleries'] ) > 0 ) {
 			return array(
 				'success' => false,
+				/* translators: %s: number of galleries found without images */
 				'error'   => sprintf( esc_html__( 'While we\'ve found %s gallery(ies) we could import , we were unable to find any images associated with it(them). There\'s no content for us to import .', 'modula-best-grid-gallery' ), count( $galleries['empty_galleries'] ) ),
 			);
 		}

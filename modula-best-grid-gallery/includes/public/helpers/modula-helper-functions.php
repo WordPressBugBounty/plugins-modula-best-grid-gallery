@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 function modula_generate_image_links( $item_data, $item, $settings ) {
 	// Beta's item processor already selected the current attachment file and crop.
@@ -70,7 +73,10 @@ function modula_generate_image_links( $item_data, $item, $settings ) {
 		}
 	}
 
-	$resized    = $resizer->resize_image( $sizes['url'], $sizes['width'], $sizes['height'], $crop );
+	// An image on storage is served at an existing size, never resized.
+	$resized    = empty( $sizes['on_storage'] )
+		? $resizer->resize_image( $sizes['url'], $sizes['width'], $sizes['height'], $crop )
+		: $sizes['thumb_url'];
 	$image_info = false;
 
 	// If we couldn't resize the image we will return the full image.
@@ -95,7 +101,7 @@ function modula_generate_image_links( $item_data, $item, $settings ) {
 	$item_data['img_attributes']['data-src'] = $original_image ? $original_image : ( ( isset( $sizes['thumb_url'] ) ) ? $sizes['thumb_url'] : $image_url );
 	$item_data['image_info']                 = $image_info;
 
-	return $item_data;
+	return Modula_Storage_Image::without_unknown_dimensions( $item_data, $sizes );
 }
 
 /**
@@ -187,8 +193,8 @@ function modula_item_redirect_url( $item ) {
  * Apply a per-item Redirect URL as a simple tile link (no lightbox).
  *
  * Used for gallery “no link” (when a URL is set) and for hybrid Image click
- * (`lightbox-prefer-url`) when the item has a Custom URL. Classic Fancybox +
- * Custom URL also uses this path; Beta Fancybox stays lightbox-first.
+ * (`lightbox-prefer-url`) when the item has a Custom URL. Classic Lightbox +
+ * Custom URL also uses this path; Beta Lightbox stays lightbox-first.
  *
  * @param array<string, mixed> $item_data Item data.
  * @param array<string, mixed> $item      Image row.
@@ -239,7 +245,7 @@ function modula_apply_per_image_link_for_no_link_mode( $item_data, $item ) {
 
 /**
  * Coerce retired lightbox click modes to their replacements.
- * Legacy `direct` (Direct link to image file) becomes Fancybox.
+ * Legacy `direct` (Direct link to image file) becomes Lightbox.
  *
  * @param mixed $mode Raw click mode.
  * @return string
@@ -319,7 +325,7 @@ function modula_check_lightboxes_and_links( $item_data, $item, $settings ) {
 		'lightbox-prefer-url' === $lightbox
 		&& '' !== modula_item_redirect_url( $item )
 	) {
-		// Hybrid: Custom URL → tile redirect; items without URL keep Fancybox below.
+		// Hybrid: Custom URL → tile redirect; items without URL keep Lightbox below.
 		$item_data = modula_apply_per_item_redirect_link( $item_data, $item );
 	} elseif (
 		'fancybox' === $lightbox
@@ -327,8 +333,8 @@ function modula_check_lightboxes_and_links( $item_data, $item, $settings ) {
 		&& ! modula_settings_is_beta_gallery( $settings )
 	) {
 		/*
-		 * Classic habit: Fancybox + Custom URL is still a tile redirect.
-		 * Beta Fancybox stays lightbox-first (Pro adds data-modula-item-url);
+		 * Classic habit: Lightbox + Custom URL is still a tile redirect.
+		 * Beta Lightbox stays lightbox-first (Pro adds data-modula-item-url);
 		 * use hybrid Image click for mixed-gallery tile redirects.
 		 */
 		$item_data = modula_apply_per_item_redirect_link( $item_data, $item );
@@ -478,26 +484,43 @@ function modula_add_align_classes( $template_data ) {
 	return $template_data;
 }
 
+/**
+ * Print the gallery's schema.org ImageGallery block, once per gallery per page.
+ *
+ * Only a current post has a page of its own to describe: a gallery on a 404,
+ * search or archive page (typically in a widget) prints nothing.
+ *
+ * @param array<string, mixed> $settings Gallery settings; `gallery_id` is `jtg-<id>`.
+ * @return void
+ */
 function modula_show_schemaorg( $settings = array() ) {
-	global $wp;
 	global $post;
 
 	static $rendered_schema_ids = array();
+
+	// Before the filter: with no post there is nothing to print, so callbacks
+	// always receive a WP_Post.
+	if ( empty( $post ) || is_wp_error( $post ) ) {
+		return;
+	}
 
 	$should_output = apply_filters( 'modula_enable_schemaorg', true, $post );
 	if ( ! $should_output ) {
 		return;
 	}
 
-	$page_url = is_wp_error( $post ) || empty( $post )
-		? home_url( add_query_arg( array(), $wp->request ) )
-		: get_the_permalink( $post->ID );
+	// get_the_permalink() returns false for a post it cannot link; esc_url_raw() returns '' for a rejected URL.
+	$permalink = esc_url_raw( (string) get_the_permalink( $post->ID ) );
+	if ( '' === $permalink ) {
+		return;
+	}
 
-	$schema_id = trailingslashit( $page_url );
+	$page_url  = trailingslashit( $permalink );
+	$schema_id = $page_url;
 	if ( isset( $settings['gallery_id'] ) && is_string( $settings['gallery_id'] ) ) {
 		$gallery_id = absint( preg_replace( '/[^0-9]/', '', $settings['gallery_id'] ) );
 		if ( $gallery_id > 0 ) {
-			$schema_id = trailingslashit( $page_url ) . '#modula-gallery-' . $gallery_id;
+			$schema_id = $page_url . '#modula-gallery-' . $gallery_id;
 		}
 	}
 
@@ -505,19 +528,42 @@ function modula_show_schemaorg( $settings = array() ) {
 		return;
 	}
 
+	$schema_json = modula_schemaorg_json(
+		array(
+			'@context' => 'https://schema.org',
+			'@type'    => 'ImageGallery',
+			'id'       => $schema_id,
+			'url'      => $page_url,
+		)
+	);
+	if ( '' === $schema_json ) {
+		return;
+	}
+
 	$rendered_schema_ids[ $schema_id ] = true;
-	?>
 
-	<script type="application/ld+json">
-		{
-			"@context": "https://schema.org",
-			"@type": "ImageGallery",
-			"id": "<?php echo esc_url( $schema_id ); ?>",
-			"url": "<?php echo esc_url( trailingslashit( $page_url ) ); ?>"
-		}
-	</script>
+	echo '<script type="application/ld+json">' . $schema_json . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON from modula_schemaorg_json(), safe inside a script element.
+}
 
-	<?php
+/**
+ * Encode a schema.org object for a `<script type="application/ld+json">` element.
+ *
+ * `<`, `>` and `&` are escaped so the element cannot be closed early. `[` and
+ * `]` are escaped too, because the gallery's output may later pass through
+ * do_shortcode() (block widgets do) and must never carry shortcode syntax.
+ * That replacement is valid only while the object holds no JSON arrays: every
+ * bracket is then inside a string, where its unicode escape decodes to the same text.
+ *
+ * @param array<string, string> $schema Flat schema.org object (no list values).
+ * @return string Encoded JSON, or '' when encoding fails.
+ */
+function modula_schemaorg_json( array $schema ) {
+	$json = wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP );
+	if ( false === $json ) {
+		return '';
+	}
+
+	return str_replace( array( '[', ']' ), array( '\\u005B', '\\u005D' ), $json );
 }
 
 /**
@@ -1004,7 +1050,7 @@ function modula_sources_and_sizes( $data ) {
 	$disable_srcset   = isset( $troubleshoot_opt['disable_srcset'] ) ? boolval( $troubleshoot_opt['disable_srcset'] ) : false;
 
 	if ( true === apply_filters( 'modula_troubleshooting_disable_srcset', $disable_srcset ) ) {
-		echo $image;
+		echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 		return;
 	}
 
@@ -1013,7 +1059,7 @@ function modula_sources_and_sizes( $data ) {
 		( isset( $data->gallery_type ) && 'slider' === $data->gallery_type && isset( $data->img_attributes['crop'] ) && $data->img_attributes['crop'] )
 		|| ( ! empty( $data->custom_grid ) && ! empty( $data->crop ) )
 	) {
-		echo $image;
+		echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 		return;
 	}
 
@@ -1042,7 +1088,7 @@ function modula_sources_and_sizes( $data ) {
 	}
 	// Ensure the image meta exists.
 	if ( empty( $image_meta['sizes'] ) ) {
-		echo $image;
+		echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 		return;
 	}
 
@@ -1053,7 +1099,7 @@ function modula_sources_and_sizes( $data ) {
 
 	// Return early if we couldn't get the image source.
 	if ( ! $image_src ) {
-		echo $image;
+		echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 
 		return;
 	}
@@ -1063,7 +1109,7 @@ function modula_sources_and_sizes( $data ) {
 		preg_match( '/-e[0-9]{13}/', $image_meta['file'], $img_edit_hash ) &&
 		strpos( wp_basename( $image_src ), $img_edit_hash[0] ) === false
 	) {
-		echo $image;
+		echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 
 		return;
 	}
@@ -1076,7 +1122,7 @@ function modula_sources_and_sizes( $data ) {
 	} else {
 		$size_array = wp_image_src_get_dimensions( $image_src, $image_meta, $attachment_id );
 		if ( ! $size_array ) {
-			echo $image;
+			echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes. // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 
 			return;
 		}
@@ -1130,12 +1176,12 @@ function modula_sources_and_sizes( $data ) {
 		}
 
 		// Add the srcset and sizes attributes to the image markup.
-		echo preg_replace( '/<img ([^>]+?)[\/ ]*>/', '<img $1' . $attr . ' />', $image );
+		echo preg_replace( '/<img ([^>]+?)[\/ ]*>/', '<img $1' . $attr . ' />', $image ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image as above; $attr is esc_attr() values in literal attributes.
 
 		return;
 	}
 
-	echo $image;
+	echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $image is built at the top: esc_attr() classes, generate_attributes() attributes.
 }
 
 /**
@@ -1173,30 +1219,30 @@ function modula_mobile_share( $data ) {
 
 	?>
 	<div class="modula-social-expandable <?php echo $data->socialDesktopCollapsed ? esc_attr( 'modula-social-desktop-collapsed' ) : ''; ?>">
-		<a class="modula-icon-share" aria-label="<?php echo esc_html__( 'Click to share', 'modula-best-grid-gallery' ); ?>" href="#"><?php echo Modula_Helper::get_icon( 'share' ); ?></a>
+		<a class="modula-icon-share" aria-label="<?php echo esc_html__( 'Click to share', 'modula-best-grid-gallery' ); ?>" href="#"><?php echo Modula_Helper::get_icon( 'share' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 	</div>
 	<div class="modula-social-expandable-icons <?php echo $data->socialDesktopCollapsed ? esc_attr( 'modula-social-desktop-collapsed' ) : ''; ?>">
 		<?php if ( $data->enableTwitter ) : ?>
-			<a class="modula-icon-twitter" aria-label="<?php echo esc_html__( 'Share on X', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'twitter' ); ?></a>
+			<a class="modula-icon-twitter" aria-label="<?php echo esc_html__( 'Share on X', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'twitter' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value; get_icon() returns a static SVG for this name. ?></a>
 		<?php endif ?>
 		<?php if ( $data->enableFacebook ) : ?>
-			<a class="modula-icon-facebook" aria-label="<?php echo esc_html__( 'Share on Facebook', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-				href="#"><?php echo Modula_Helper::get_icon( 'facebook' ); ?></a>
+			<a class="modula-icon-facebook" aria-label="<?php echo esc_html__( 'Share on Facebook', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+				href="#"><?php echo Modula_Helper::get_icon( 'facebook' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 		<?php endif ?>
 		<?php if ( $data->enableWhatsapp ) : ?>
-			<a class="modula-icon-whatsapp" aria-label="<?php echo esc_html__( 'Share on Whatsapp', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-				href="#"><?php echo Modula_Helper::get_icon( 'whatsapp' ); ?></a>
+			<a class="modula-icon-whatsapp" aria-label="<?php echo esc_html__( 'Share on Whatsapp', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+				href="#"><?php echo Modula_Helper::get_icon( 'whatsapp' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 		<?php endif ?>
 		<?php if ( $data->enablePinterest ) : ?>
-			<a class="modula-icon-pinterest" aria-label="<?php echo esc_html__( 'Share on Pinterest', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-				href="#"><?php echo Modula_Helper::get_icon( 'pinterest' ); ?></a>
+			<a class="modula-icon-pinterest" aria-label="<?php echo esc_html__( 'Share on Pinterest', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+				href="#"><?php echo Modula_Helper::get_icon( 'pinterest' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 		<?php endif ?>
 		<?php if ( $data->enableLinkedin ) : ?>
-			<a class="modula-icon-linkedin" aria-label="<?php echo esc_html__( 'Share on LinkedIn', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?>
-				href="#"><?php echo Modula_Helper::get_icon( 'linkedin' ); ?></a>
+			<a class="modula-icon-linkedin" aria-label="<?php echo esc_html__( 'Share on LinkedIn', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value. ?>
+				href="#"><?php echo Modula_Helper::get_icon( 'linkedin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_icon() returns a static SVG for this name. ?></a>
 		<?php endif ?>
 		<?php if ( $data->enableEmail ) : ?>
-			<a class="modula-icon-email" aria-label="<?php echo esc_html__( 'Share by Email', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'email' ); ?></a>
+			<a class="modula-icon-email" aria-label="<?php echo esc_html__( 'Share by Email', 'modula-best-grid-gallery' ); ?>" <?php echo ( ! empty( $data->social_attributes ) ) ? Modula_Helper::generate_attributes( $data->social_attributes ) : ''; ?> href="#"><?php echo Modula_Helper::get_icon( 'email' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- generate_attributes() runs esc_attr() on each name and value; get_icon() returns a static SVG for this name. ?></a>
 		<?php endif ?>
 		<?php do_action( 'modula_extra_socials', $data ); ?>
 	</div>

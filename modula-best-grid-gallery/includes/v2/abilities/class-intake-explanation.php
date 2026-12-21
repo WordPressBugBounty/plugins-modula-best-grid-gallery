@@ -1,46 +1,22 @@
 <?php
-/** Callable ZIP and server-folder explanations owned by Lite. No file, upload, or source effect. */
+/**
+ * The refusal of a ZIP or server-folder intake operation that Availability
+ * blocks. No file, upload, or source effect.
+ *
+ * Until paid-code-to-pro 07 this class also offered explanatory stubs for the
+ * three operations without Pro; they are Lite's own now (`Intake_Executor`).
+ * `rejected()` stays: Lite's executors use it, and so do Pro up to 3.0.25's
+ * `Intake_Executor`, `Intake_Server` and `Intake_Provider::gate()` (unreachable
+ * on this Lite, whose own executors win; Pro 3.0.26 contributes none here).
+ *
+ * @package Modula
+ */
+
 namespace Modula\V2\Abilities;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Intake_Explanation {
-	public const PROVIDER = 'modula-lite-intake-explanation';
-
-	public static function boot(): void {
-		foreach ( self::names() as $name ) {
-			if ( ! Contract::is_mutation( $name ) ) {
-				continue;
-			}
-			Outcomes::register_recovery( $name, array( Intake::class, 'can_recover' ) );
-		}
-		add_filter( 'modula_ability_provider_contributions', array( self::class, 'contribute' ), 100 );
-	}
-
-	/** @return array<int,string> */
-	public static function names(): array {
-		return Intake::premium();
-	}
-
-	/**
-	 * @param array<int,string> $names
-	 * @return array<string,callable>
-	 */
-	public static function callbacks_for( array $names ): array {
-		$out = array();
-		foreach ( $names as $name ) {
-			$out[ $name ] = self::handler( $name );
-		}
-		return $out;
-	}
-
-	public static function handler( string $name ): callable {
-		return static function ( $input ) use ( $name ) {
-			$input = is_array( $input ) ? $input : array();
-			return self::rejected( $name, $input, Availability::blockers( $name ) );
-		};
-	}
-
 	/**
 	 * @param array<string,mixed>            $input
 	 * @param array<int,array<string,mixed>> $blockers
@@ -62,10 +38,5 @@ final class Intake_Explanation {
 			return $claimed;
 		}
 		return Requests::finish( $request, $out );
-	}
-
-	/** Offer explanations independently of unvalidated executor contributions. */
-	public static function contribute( array $contributions ): array {
-		return Providers::explanations( $contributions, self::PROVIDER, self::names(), array( self::class, 'handler' ) );
 	}
 }

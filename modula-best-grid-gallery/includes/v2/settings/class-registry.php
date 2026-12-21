@@ -23,6 +23,13 @@ class Registry {
 	private static $schema = null;
 
 	/**
+	 * Registration answers over the final document.
+	 *
+	 * @var Registered_Settings|null
+	 */
+	private static $registered = null;
+
+	/**
 	 * Path to generated schema JSON (tooling / React / docs — not the PHP runtime source).
 	 * Created by `npm run generate:settings-schemas`; not tracked in git.
 	 *
@@ -52,8 +59,12 @@ class Registry {
 		 *
 		 * @param array $schema Associative array: group => [ key => [ 'type' => 'string'|'integer'|'boolean'|'array'|'object', 'default' => ..., 'enum' => [...] ] ]
 		 */
-		self::$schema = apply_filters( 'modula_v2_settings_schema', $raw );
-		return self::$schema;
+		$schema = apply_filters( 'modula_v2_settings_schema', $raw );
+		// A schema built before Pro's contributions could be read is not kept for the request.
+		if ( Settings_Schema_Document::is_final() ) {
+			self::$schema = $schema;
+		}
+		return $schema;
 	}
 
 	/**
@@ -89,10 +100,59 @@ class Registry {
 	}
 
 	/**
+	 * What the settings document registers, for "kept and ignored" (ADR 0062, part 1).
+	 *
+	 * @return Registered_Settings
+	 */
+	public static function registered() {
+		if ( null !== self::$registered ) {
+			return self::$registered;
+		}
+		$registered = new Registered_Settings( Settings_Schema_Document::get_document() );
+		if ( Settings_Schema_Document::is_final() ) {
+			self::$registered = $registered;
+		}
+		return $registered;
+	}
+
+	/**
+	 * The reducer: grouped settings with the fields nobody registered removed and unregistered
+	 * values replaced by their fallback. Settings Lite does not present for Pro are untouched.
+	 * Runs where settings leave the server: the visitor payload and the public settings reads.
+	 *
+	 * @param array<string, mixed> $grouped Grouped settings.
+	 * @return array<string, mixed>
+	 */
+	public static function registered_only( array $grouped ) {
+		return self::registered()->reduce( $grouped );
+	}
+
+	/**
+	 * The reducer for flat `modula-settings`, through the field registry's mapping.
+	 *
+	 * @param array<string, mixed> $flat Flat settings.
+	 * @return array<string, mixed>
+	 */
+	public static function registered_only_flat( array $flat ) {
+		return self::registered()->reduce_flat( $flat, Field_Registry::get_flat_to_grouped_mapping() );
+	}
+
+	/**
+	 * The reducer for one stored image row.
+	 *
+	 * @param array<string, mixed> $row Image row.
+	 * @return array<string, mixed>
+	 */
+	public static function registered_item( array $row ) {
+		return self::registered()->reduce_item( $row );
+	}
+
+	/**
 	 * Reset cached schema (e.g. after tests or when extensions load late).
 	 */
 	public static function reset() {
-		self::$schema = null;
+		self::$schema     = null;
+		self::$registered = null;
 		Settings_Schema_Document::reset();
 	}
 }

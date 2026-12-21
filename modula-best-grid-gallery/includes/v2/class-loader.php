@@ -45,6 +45,9 @@ class Loader {
 		// Core REST writes of a gallery return its saved-state marker (editor recovery copy).
 		Gallery_Post::init();
 
+		// The editor's Save does not overwrite a gallery that changed since it loaded it (ADR 0059).
+		Gallery_Save_Precondition::init();
+
 		// Per-image hover effect and CSS class join the item whitelist.
 		Images\Item_Fields::init();
 

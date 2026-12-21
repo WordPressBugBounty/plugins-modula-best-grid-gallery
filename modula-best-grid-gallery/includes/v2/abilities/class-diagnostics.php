@@ -1,25 +1,29 @@
 <?php
-/** Bounded, secret-safe access to the existing Diagnostics service. */
+/**
+ * Bounded, secret-safe reads of the existing Diagnostics service.
+ *
+ * Turning the Modula Debug Log on or off and clearing it happen in wp-admin → Diagnostics, which
+ * calls the Debug Log REST routes, not these abilities (wporg-guideline-notice 08).
+ */
 namespace Modula\V2\Abilities;
 defined( 'ABSPATH' ) || exit;
 final class Diagnostics {
-	public const READ    = 'modula/read-diagnostics';
-	public const LOG     = 'modula/read-debug-log';
+	public const READ = 'modula/read-diagnostics';
+	public const LOG  = 'modula/read-debug-log';
+
+	/** Retired log writes. Kept so outcomes retained before they left the catalog stay recoverable. */
 	public const ENABLE  = 'modula/enable-debug-log';
 	public const DISABLE = 'modula/disable-debug-log';
 	public const CLEAR   = 'modula/clear-debug-log';
-	/** Outcome results the log writes set. */
-	private const RESULTS = array( 'diagnostics' );
-	public static function mutations(): array {
+
+	/** @return array<int,string> Writes no longer in the catalog whose retained outcomes stay recoverable. */
+	public static function retired(): array {
 		return array( self::ENABLE, self::DISABLE, self::CLEAR );
 	}
 	public static function callbacks(): array {
 		return array(
-			self::READ    => array( self::class, 'read' ),
-			self::LOG     => array( self::class, 'entries' ),
-			self::ENABLE  => array( self::class, 'enable' ),
-			self::DISABLE => array( self::class, 'disable' ),
-			self::CLEAR   => array( self::class, 'clear' ),
+			self::READ => array( self::class, 'read' ),
+			self::LOG  => array( self::class, 'entries' ),
 		);
 	}
 	public static function abilities(): array {
@@ -28,9 +32,6 @@ final class Diagnostics {
 			array(
 				'permission' => array( self::class, 'can_manage' ),
 				'available'  => array( self::class, 'can_manage' ),
-			),
-			array(
-				self::CLEAR => array( 'destructive' => true ),
 			)
 		);
 	}
@@ -51,14 +52,7 @@ final class Diagnostics {
 		);
 	}
 	public static function definitions(): array {
-		$input       = Contract::object(
-			array(
-				'request_id' => Contract::request_id_schema(),
-				'revision'   => Contract::revision_schema(),
-			),
-			array( 'request_id', 'revision' )
-		);
-		$entry       = Contract::object(
+		$entry = Contract::object(
 			array(
 				'timestamp' => array( 'type' => 'string' ),
 				'level'     => array( 'type' => 'string' ),
@@ -68,7 +62,7 @@ final class Diagnostics {
 			),
 			array( 'timestamp', 'level', 'channel', 'message', 'redacted' )
 		);
-		$definitions = array(
+		return array(
 			self::READ => array(
 				'label'         => 'Read Diagnostics status',
 				'description'   => 'manage_options required. Read only the existing Modula Debug Log enablement, expiry, size, presence and revision. No provider refresh, storage creation or settings repair. This is not WordPress debug.log.',
@@ -115,19 +109,6 @@ final class Diagnostics {
 				),
 			),
 		);
-		foreach ( array(
-			self::ENABLE  => 'Enable collection for the existing seven-day window and create protected log storage.',
-			self::DISABLE => 'Disable collection while preserving the log file.',
-			self::CLEAR   => 'Permanently clear the existing Modula Debug Log file without changing collection state.',
-		) as $name => $effect ) {
-			$definitions[ $name ] = array(
-				'label'         => str_replace( array( 'modula/', '-' ), array( '', ' ' ), $name ),
-				'description'   => $effect . ' Explicit manage_options action against the current Diagnostics revision; serialized with existing admin and log writers. Same request recovers its 30-day outcome without repeating the effect. No WordPress debug.log changes.',
-				'input_schema'  => $input,
-				'output_schema' => Contract::outcome( $name, self::RESULTS ),
-			);
-		}
-		return $definitions;
 	}
 	/** The bounded snapshot is read while all service writers are excluded. */
 	private static function snapshot(): array {
@@ -195,43 +176,5 @@ final class Diagnostics {
 			);
 		} catch ( \Throwable $error ) {
 			return new \WP_Error( 'diagnostics_unavailable', 'The log could not be inspected within its limits.' ); }
-	}
-	public static function enable( array $input ): array {
-		return self::command( $input, self::ENABLE, 'enable' ); }
-	public static function disable( array $input ): array {
-		return self::command( $input, self::DISABLE, 'disable' ); }
-	public static function clear( array $input ): array {
-		return self::command( $input, self::CLEAR, 'clear' ); }
-	private static function command( array $input, string $operation, string $action ): array {
-		$out      = static function ( $status, $code = '', $message = '' ) use ( $input, $operation ) {
-			return Requests::outcome( $input['request_id'], $status, $code, $message, $operation );
-		};
-		$existing = Requests::existing( $input, $operation );
-		if ( null !== $existing ) {
-			return $existing; }
-		if ( ! self::can_manage() ) {
-			return $out( 'forbidden', 'current_permission_denied', 'Current Diagnostics permissions are required.' ); }
-		$existing = Requests::claim( $input, $operation );
-		if ( null !== $existing ) {
-			return $existing; }
-		try {
-			return \Modula_Debug_Log::get_instance()->with_lock(
-				static function () use ( $input, $action, $out ) {
-					if ( ! self::can_manage() ) {
-						return Requests::finish( $input['request_id'], $out( 'forbidden', 'current_permission_denied', 'Current Diagnostics permissions are required.' ) ); }
-					if ( ! hash_equals( self::snapshot()[0]['revision'], $input['revision'] ) ) {
-						return Requests::finish( $input['request_id'], $out( 'conflict', 'stale_revision', 'Diagnostics changed; read and reconcile before a new action.' ) ); }
-					if ( ! \Modula_Debug_Log::get_instance()->$action() ) {
-						throw new \RuntimeException( 'Diagnostics command unavailable.' ); }
-					$status = self::snapshot()[0];
-					if ( 'enable' === $action && ! $status['active'] || 'disable' === $action && $status['enabled'] || 'clear' === $action && $status['size'] > 0 ) {
-						throw new \RuntimeException( 'Effect not confirmed.' ); }
-					$result                = $out( 'succeeded' );
-					$result['diagnostics'] = $status;
-					return Requests::finish( $input['request_id'], $result );
-				}
-			);
-		} catch ( \Throwable $error ) {
-			return Requests::finish( $input['request_id'], $out( 'uncertain', 'diagnostics_unconfirmed', 'Diagnostics could not be confirmed. Recover and inspect before a new action.' ) ); }
 	}
 }

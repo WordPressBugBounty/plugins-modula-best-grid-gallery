@@ -1,5 +1,5 @@
 /**
- * Copy for Lightbox click modes that are not Fancybox (URL / no-link).
+ * Copy for Lightbox click modes that are not Lightbox (URL / no-link).
  * Shown under Image click behavior in the sidebar — not in the live preview.
  */
 import { __ } from '@wordpress/i18n';

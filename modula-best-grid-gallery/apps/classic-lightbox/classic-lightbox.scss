@@ -1,0 +1,143 @@
+/*
+ * The classic lightbox only. `open.js` gives its container the class.
+ *
+ * Lightbox 5 centred the caption's box and started its text at the left. The
+ * shared lightbox stylesheet reads both from these two properties. A gallery
+ * with a Caption position setting moves the box with `align-self`, as it did
+ * in 3.0.22 (class-modula-backward-compatibility.php); an album writes
+ * `text-align` (Modula Pro).
+ */
+.modula-classic-lightbox {
+	--modula-lightbox-caption-align: center;
+	--modula-lightbox-caption-text-align: left;
+}
+
+/* stylelint-disable selector-class-pattern -- Lightbox's class names. */
+
+/*
+ * The look of 3.0.22's lightbox (Lightbox 5), in the properties generation 6
+ * reads. The container's own class is repeated in the selector so these win
+ * over the library's and the shared stylesheet's values for the same element,
+ * whatever the order of the stylesheets.
+ *
+ * `--modula-lightbox-bg` is Lightbox 5's backdrop property: Modula Pro writes a
+ * gallery's "Lightbox background color" in it.
+ */
+.modula-classic-lightbox.modula-lightbox__container {
+	--modula-lightbox-backdrop-bg: var(--modula-lightbox-bg, rgba(24, 24, 27, 0.98));
+	--modula-lightbox-carousel-slide-padding: 4px;
+	--modula-lightbox-progressbar-color: #0091ff;
+	--modula-lightbox-toolbar-padding: 0;
+	--modula-lightbox-toolbar-color: var(--modula-lightbox-color, #dbdbdb);
+	--modula-lightbox-toolbar-font-size: 17px;
+	--modula-lightbox-toolbar-font-weight: inherit;
+	--modula-lightbox-counter-padding: 0 5px;
+	--modula-lightbox-button-svg-stroke-width: 1.5;
+	// The buttons' hover rule reads Lightbox 5's hover property, which
+	// generation 6 does not define: without it they have no background.
+	--modula-lightbox-button-bg: rgba(24, 24, 27, 0.65);
+	--modula-lightbox-button-hover-bg: rgba(70, 70, 73, 0.65);
+	--modula-lightbox-arrow-pos: 1rem;
+	--modula-lightbox-arrow-bg: transparent;
+	--modula-lightbox-arrow-color: var(--modula-lightbox-color, #dbdbdb);
+	--modula-lightbox-thumb-width: 96px;
+	--modula-lightbox-thumb-height: 72px;
+	--modula-lightbox-thumbs-gap: 4px;
+	--modula-lightbox-thumbs-padding-y: 10px;
+
+	// Lines as long as the caption is wide, not balanced.
+	.modula-lightbox__caption {
+		line-height: 1.375;
+		text-wrap: wrap;
+	}
+}
+
+/*
+ * Modula Pro's comments column was 225px wide in 3.0.22. The shared
+ * stylesheet gives the new lightbox `min(400px, 38vw)` with three classes;
+ * the toolbar ends at the column through the same property.
+ */
+.modula-classic-lightbox.modula-lightbox__container.has-modula-comments.modula-lightbox-instance {
+	--sidebar-width: 225px;
+
+	// The bottom strip ended at the column too.
+	> .modula-lightbox__thumbs.is-horizontal {
+		width: calc(100% - var(--sidebar-container-width, 0px));
+	}
+}
+
+/*
+ * An image with its caption, from 768px up. The shared stylesheet's rules
+ * for that slide carry eight classes, so the class is doubled here to
+ * outweigh them whatever the order of the stylesheets. Lightbox 5 kept 4px
+ * around the image, not room for the arrows, and gave the caption 14px above
+ * and 4px below its text.
+ */
+@container modula-lightbox (min-width: 768px) {
+
+	.modula-classic-lightbox.modula-classic-lightbox.modula-lightbox__container .modula-lightbox__slide.modula-zoomable.has-caption > .modula-panzoom__wrapper > .modula-panzoom__content {
+		max-width: calc(100cqw - 8px);
+	}
+
+	.modula-classic-lightbox.modula-classic-lightbox.modula-lightbox__container .modula-lightbox__slide.modula-zoomable.has-caption > .modula-lightbox__caption.modula-lightbox__caption {
+		padding: 14px 0 4px;
+	}
+}
+
+/*
+ * Lightbox 5's compact lightbox: a window up to 578px wide or high. It drew
+ * one caption for the lightbox, across its width above the thumbnails, and
+ * smaller thumbnails. Each slide's caption is put there: at the foot of its
+ * slide, which ends where the thumbnail strip starts. The second selector
+ * outweighs the rules above and the shared ones for an image with a caption
+ * (a wide window that is not high).
+ *
+ * The slide keeps the caption's height free below its image or video (the
+ * height the adapter measures on the slide), so the caption never covers
+ * them. The shared rule for an image with a caption takes that height off
+ * the image as well; here the slide's padding already did.
+ */
+@media (max-width: 578px), (max-height: 578px) {
+
+	.modula-classic-lightbox.modula-lightbox__container {
+		--modula-lightbox-thumb-width: 64px;
+		--modula-lightbox-thumb-clip-width: 32px;
+		--modula-lightbox-thumb-height: 48px;
+		--modula-lightbox-thumb-extra-gap: 10px;
+	}
+
+	.modula-classic-lightbox.modula-lightbox__container .modula-lightbox__slide.has-caption {
+		padding-bottom: calc(var(--modula-lightbox-carousel-slide-padding) + var(--modula-lightbox-caption-height, 0px));
+	}
+
+	.modula-classic-lightbox.modula-classic-lightbox.modula-classic-lightbox.modula-lightbox__container .modula-lightbox__slide.modula-zoomable.has-caption > .modula-panzoom__wrapper > .modula-panzoom__content {
+		max-height: 100cqh;
+	}
+
+	.modula-classic-lightbox.modula-lightbox__container .modula-lightbox__slide > .modula-lightbox__caption,
+	.modula-classic-lightbox.modula-classic-lightbox.modula-classic-lightbox.modula-lightbox__container .modula-lightbox__slide.modula-zoomable.has-caption > .modula-lightbox__caption.modula-lightbox__caption {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: auto;
+		max-width: none;
+		margin: 0;
+		padding: 12px;
+	}
+}
+
+/*
+ * Modula Pro's video template (`Html.videoTpl`) keeps Lightbox 5's class.
+ * Generation 6 sizes the video by its own class, `modula-lightbox__html5video`: the same
+ * rule, so the video fills the box the carousel measured for it.
+ */
+.modula-classic-lightbox .modula-lightbox__html5video {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	background: transparent;
+}
+
+/* stylelint-enable selector-class-pattern */

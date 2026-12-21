@@ -17,6 +17,7 @@ import {
 	isVideoTemplateRow,
 } from './videoTemplateItems';
 import { patchBootstrapQueryItems } from './patchBootstrapQueryItems';
+import { imageEditSectionFieldKeys } from './imageEditSectionFields';
 
 export { commitPreviewCatalog };
 
@@ -431,6 +432,22 @@ function mergeRowFieldIfPresent(row, prevItem, key) {
 		: prevItem[key];
 }
 
+/**
+ * The fields of the image panel's Pro sections (`imageEditSection` `fields`,
+ * such as EXIF's): the row's value, else the item's.
+ *
+ * @param {Object} row
+ * @param {Object} prevItem
+ * @return {Object} Those fields.
+ */
+function sectionFieldsOfRow(row, prevItem) {
+	const fields = {};
+	for (const key of imageEditSectionFieldKeys()) {
+		fields[key] = row[key] ?? prevItem[key];
+	}
+	return fields;
+}
+
 /** data-* keys that duplicate focal_* on the img; must stay in sync after PATCH clears focus. */
 const FOCAL_IMG_DATA_ATTR_KEYS = [
 	'data-focal-x',
@@ -624,14 +641,7 @@ export function mergeModulaRowIntoPreviewItem(prevItem, row) {
 			row.autoplay_thumbnail ?? prevItem.autoplay_thumbnail,
 		autoplay_lightbox: row.autoplay_lightbox ?? prevItem.autoplay_lightbox,
 		loop_video: row.loop_video ?? prevItem.loop_video,
-		exif_camera: row.exif_camera ?? prevItem.exif_camera,
-		exif_lens: row.exif_lens ?? prevItem.exif_lens,
-		exif_focal_length: row.exif_focal_length ?? prevItem.exif_focal_length,
-		exif_shutter_speed:
-			row.exif_shutter_speed ?? prevItem.exif_shutter_speed,
-		exif_aperture: row.exif_aperture ?? prevItem.exif_aperture,
-		exif_iso: row.exif_iso ?? prevItem.exif_iso,
-		exif_date: row.exif_date ?? prevItem.exif_date,
+		...sectionFieldsOfRow(row, prevItem),
 		focal_x: mergeRowFieldIfPresent(row, prevItem, 'focal_x'),
 		focal_y: mergeRowFieldIfPresent(row, prevItem, 'focal_y'),
 		focal_crop_x: mergeRowFieldIfPresent(row, prevItem, 'focal_crop_x'),

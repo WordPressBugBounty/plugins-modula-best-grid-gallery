@@ -4,6 +4,11 @@
 
 import { CONTENT_SECTION_ALL, LIST_SECTIONS } from './contentSections';
 import {
+	FOLDER_VIEW_ALL,
+	albumIdOfView,
+	galleryIdOfView,
+} from './listingFolderView';
+import {
 	LISTING_SEGMENT_DEFAULT,
 	getListingColumnFilters,
 	getListingSegment,
@@ -18,6 +23,8 @@ import {
  * @property {string}                                     [segment]       Status segment: all, publish, draft or trash.
  * @property {{ type?: string[], status?: string[] }}     [columnFilters] Type keys and statuses checked in the column filters.
  * @property {string}                                     [section]       Content section listed (all, galleries, albums, proofing).
+ * @property {boolean}                                    [foldersOpen]   Whether the gallery folders sidebar is open.
+ * @property {import('./listingFolderView').FolderView}   [folderView]    The view chosen in it: all, uncategorized, a folder id or an album.
  */
 
 /**
@@ -33,6 +40,8 @@ export const DEFAULT_LISTING_VIEW = {
 	segment: LISTING_SEGMENT_DEFAULT,
 	columnFilters: { type: [], status: [] },
 	section: CONTENT_SECTION_ALL,
+	foldersOpen: false,
+	folderView: FOLDER_VIEW_ALL,
 };
 
 /**
@@ -69,10 +78,11 @@ function statusArg(view) {
 /**
  * Map a listing view to listing REST query args.
  *
- * @param {ListingView} view
+ * @param {ListingView}                              view              The listing view.
+ * @param {import('./listingFolderView').FolderView} [shownFolderView] The folder view the table shows (`getShownFolderView`).
  * @return {Record<string, string|number>} GET /listing query args.
  */
-export function viewToListingQuery(view) {
+export function viewToListingQuery(view, shownFolderView = FOLDER_VIEW_ALL) {
 	const page = Number(view.page) > 0 ? Number(view.page) : 1;
 	const perPage = Number(view.perPage) > 0 ? Number(view.perPage) : 20;
 	const sort = view.sort || DEFAULT_LISTING_VIEW.sort;
@@ -102,6 +112,16 @@ export function viewToListingQuery(view) {
 	if (type.length > 0) {
 		// The route's array param also takes a comma list.
 		query.productType = type.join(',');
+	}
+
+	const albumId = albumIdOfView(shownFolderView);
+	// A gallery's photos replace the table: the listing is asked unfiltered,
+	// for the section tabs' counts.
+	const isGalleryShown = null !== galleryIdOfView(shownFolderView);
+	if (null !== albumId) {
+		query.album = String(albumId);
+	} else if (shownFolderView !== FOLDER_VIEW_ALL && !isGalleryShown) {
+		query.folder = String(shownFolderView);
 	}
 
 	return query;

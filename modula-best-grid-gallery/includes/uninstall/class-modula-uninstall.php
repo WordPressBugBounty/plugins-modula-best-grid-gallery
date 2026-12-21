@@ -1,4 +1,7 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 class Modula_Uninstall {
 	/**
@@ -97,7 +100,7 @@ class Modula_Uninstall {
 						$after_input  = '</strong>';
 					}
 
-					echo ' <p><input type="checkbox" name="' . esc_attr( $key ) . ' " id="' . esc_attr( $key ) . '" value="' . esc_attr( $key ) . '"> <label for="' . esc_attr( $key ) . '">' . $before_input . esc_attr( $option['label'] ) . $after_input . '</label><p class="description">' . esc_html( $option['description'] ) . '</p><br>';
+					echo ' <p><input type="checkbox" name="' . esc_attr( $key ) . ' " id="' . esc_attr( $key ) . '" value="' . esc_attr( $key ) . '"> <label for="' . esc_attr( $key ) . '">' . wp_kses_post( $before_input ) . esc_attr( $option['label'] ) . wp_kses_post( $after_input ) . '</label><p class="description">' . esc_html( $option['description'] ) . '</p><br>';
 				}
 				?>
 			</div><!-- .modula-uninstall-options -->
@@ -163,6 +166,11 @@ class Modula_Uninstall {
 		global $wpdb;
 		check_ajax_referer( 'modula_uninstall_plugin', 'security' );
 
+		// The form is on the Plugins screen, which asks for this capability; the nonce alone is not a permission.
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			wp_die( -1, 403 );
+		}
+
 		$uninstall_option = isset( $_POST['options'] ) ? $_POST['options'] : false;
 
 		// Delete options
@@ -172,6 +180,11 @@ class Modula_Uninstall {
 
 			foreach ( $options_array as $db_option ) {
 				delete_option( $db_option );
+			}
+
+			// The log's file name comes from its token option, so the files go with the options.
+			if ( class_exists( 'Modula_Debug_Log' ) ) {
+				Modula_Debug_Log::delete_storage();
 			}
 		}
 
@@ -199,14 +212,18 @@ class Modula_Uninstall {
 			);
 
 			if ( is_array( $galleries ) && ! empty( $galleries ) ) {
-				$id_in = implode( ',', $galleries );
+				$ids          = array_map( 'absint', $galleries );
+				$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 
-				$sql      = $wpdb->prepare( "DELETE FROM  $wpdb->posts WHERE ID IN ( $id_in )" );
-				$sql_meta = $wpdb->prepare( "DELETE FROM  $wpdb->postmeta WHERE post_id IN ( $id_in )" );
-				$wpdb->query( $sql );
-				$wpdb->query( $sql_meta );
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders is one %d per id, built above, where the sniff cannot see them.
+				$wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->posts WHERE ID IN ( $placeholders )", $ids ) );
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- As above.
+				$wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->postmeta WHERE post_id IN ( $placeholders )", $ids ) );
 			}
 		}
+
+		// What earlier versions' remote upsells and notices scheduled and stored; none of it is the user's data.
+		Modula_Upgrade::remove_remote_upsells();
 
 		do_action( 'modula_uninstall' );
 

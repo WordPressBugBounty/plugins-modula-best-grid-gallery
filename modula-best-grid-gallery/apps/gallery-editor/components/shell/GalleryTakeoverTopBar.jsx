@@ -1,15 +1,17 @@
 /**
- * Gallery editor top bar: gallery copy, settings history, embed rows and save
- * state for the shared takeover top bar.
+ * Gallery editor top bar: gallery copy, settings history, embed rows, save
+ * state and the `topBarItem` slot (the bound gallery badge) for the shared
+ * takeover top bar.
  */
 import { __ } from '@wordpress/i18n';
 import { TakeoverTopBar, useEditorSaveStatus } from 'editor-shell';
 import { getModulaSettingsEditorConfig } from '../../config/modulaSettingsEditorConfig';
 import { buildGalleryEmbedRows } from '../../utils/galleryEmbedRows';
+import TopBarItemSlot from './TopBarItemSlot';
 
 const LABELS = {
 	back: __('Back', 'modula-best-grid-gallery'),
-	backAriaLabel: __('Back to Galleries', 'modula-best-grid-gallery'),
+	backAriaLabel: __('Back to Content', 'modula-best-grid-gallery'),
 	titlePlaceholder: __('Untitled gallery', 'modula-best-grid-gallery'),
 	titleAriaLabel: __('Gallery title', 'modula-best-grid-gallery'),
 	editTitleLabel: __('Rename gallery', 'modula-best-grid-gallery'),
@@ -56,6 +58,7 @@ function getGalleryEmbed(galleryId) {
  * @param {string}                                    [props.documentStatusLabel]
  * @param {Array<{ value?: string, label?: string }>} [props.documentStatusChoices]
  * @param {(status: string, label: string) => void}   [props.onDocumentStatusChange]
+ * @param {boolean}                                   [props.documentNeverSaved]     Before the first save: the status badge reads "Not saved yet".
  * @param {boolean}                                   [props.documentStatusBusy]
  * @param {boolean}                                   [props.canEditDocumentStatus]
  */
@@ -72,6 +75,7 @@ export default function GalleryTakeoverTopBar({
 	documentStatusLabel = '',
 	documentStatusChoices = [],
 	onDocumentStatusChange,
+	documentNeverSaved = false,
 	documentStatusBusy = false,
 	canEditDocumentStatus = false,
 }) {
@@ -93,6 +97,7 @@ export default function GalleryTakeoverTopBar({
 			history={history}
 			historyLabels={history ? HISTORY_LABELS : null}
 			embed={getGalleryEmbed(galleryId)}
+			documentBadge={<TopBarItemSlot galleryId={galleryId} />}
 			documentStatus={
 				showDocumentStatus
 					? {
@@ -100,6 +105,7 @@ export default function GalleryTakeoverTopBar({
 							label: documentStatusLabel,
 							choices: documentStatusChoices,
 							onChange: onDocumentStatusChange,
+							neverSaved: documentNeverSaved,
 							busy: documentStatusBusy,
 						}
 					: null

@@ -104,6 +104,54 @@ export function isCompactCaptionTileSize(widthPx, heightPx, options = {}) {
 }
 
 /**
+ * A tile's bubble-mode decision, with what the exit slack depends on.
+ *
+ * @typedef {Object} CompactCaptionTileState
+ * @property {boolean} compact Bubble mode: title and caption move into the popover.
+ * @property {number}  width   Image-area width (whole px) the decision was made at.
+ * @property {number}  minSize "When smaller than" size the decision was made with.
+ */
+
+/** @type {CompactCaptionTileState} */
+export const OPEN_COMPACT_CAPTION_TILE_STATE = Object.freeze({
+	compact: false,
+	width: 0,
+	minSize: COMPACT_CAPTION_MIN_SIDE_PX,
+});
+
+/**
+ * Next bubble-mode decision for a tile whose image area now measures `size`.
+ *
+ * The exit slack only answers the tile's own caption: hiding a below-image
+ * caption gives its room to the image area's height, never its width. So a
+ * tile keeps the slack while its width and threshold stay put, and decides
+ * afresh when either changes (columns, placement, a resize, the setting).
+ * Without that, a tile that stayed mounted through a columns change kept its
+ * old bubble while a remounted one of the same size did not.
+ *
+ * @param {CompactCaptionTileState}           previous
+ * @param {{ width: number, height: number }} size
+ * @param {{ minSize?: number }}              [options]
+ * @return {CompactCaptionTileState} `previous` itself when nothing changed.
+ */
+export function nextCompactCaptionTileState(previous, size, options = {}) {
+	const width = Math.floor(Number(size?.width) || 0);
+	const minSize = resolveCompactCaptionMinSize(
+		options.minSize ?? COMPACT_CAPTION_MIN_SIDE_PX
+	);
+	// Measured at the same width with the same threshold as last time.
+	const sameBasis = previous.width === width && previous.minSize === minSize;
+	const compact = isCompactCaptionTileSize(width, size?.height, {
+		stickyCompact: previous.compact && sameBasis,
+		minSize,
+	});
+	if (sameBasis && previous.compact === compact) {
+		return previous;
+	}
+	return { compact, width, minSize };
+}
+
+/**
  * @param {unknown}                                            title
  * @param {unknown}                                            description
  * @param {{ hideTitle?: boolean, hideDescription?: boolean }} [flags]

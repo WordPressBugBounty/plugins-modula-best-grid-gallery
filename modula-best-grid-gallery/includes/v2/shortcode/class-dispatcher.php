@@ -88,14 +88,18 @@ class Dispatcher {
 	 * @return string
 	 */
 	public function render( $atts ) {
-		$atts = shortcode_atts(
+		$given_atts = is_array( $atts ) ? $atts : array();
+		$routing    = shortcode_atts(
 			array(
 				'id'    => 0,
 				'align' => '',
 			),
-			(array) $atts,
+			$given_atts,
 			'modula'
 		);
+		// Only id and align are normalised here: each renderer reads its own
+		// attributes, such as default_active_filter and the classic overrides.
+		$atts = array_merge( $given_atts, $routing );
 
 		$gallery_id = absint( $atts['id'] );
 		if ( $gallery_id && \Modula\V2\Beta_Settings::is_beta_gallery( $gallery_id ) ) {

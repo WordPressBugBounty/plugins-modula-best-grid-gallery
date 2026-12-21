@@ -3,6 +3,7 @@
 @use '../../editor-shell/styles/layout';
 @use 'takeover/shell';
 @use '../../editor-shell/styles/topbar';
+@use 'takeover/bound-badge';
 @use '../../editor-shell/styles/workspace';
 @use 'takeover/workspace-sidebar';
 @use '../../editor-shell/styles/sidebar';
@@ -10,6 +11,9 @@
 @use '../../editor-shell/styles/setting-search';
 @use '../../editor-shell/styles/settings-panel-chrome';
 @use '../../editor-shell/styles/item-edit-panel';
+// An item's filter chips: Modula Pro draws them (paid-code-to-pro 36), the
+// styles stay the editors'.
+@use '../../editor-shell/styles/filter-chips-editor';
 @use 'takeover/gallery-item-edit-panel';
 @use 'takeover/preview-critical';
 @use '../../editor-shell/styles/desktop-only';

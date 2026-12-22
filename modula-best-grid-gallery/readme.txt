@@ -4,7 +4,7 @@ Tags: gallery plugin, image gallery, video gallery, responsive gallery, WordPres
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.0.23
+Stable tag: 3.0.25
 
 License: GNU General Public License v3.0 or later  
 
@@ -175,7 +175,7 @@ To rebuild, you need Node.js 22.13 or later with npm, and PHP on the command lin
 * **Admin notices** (`includes/admin/wpchill/scripts/notification-system/`): source in `includes/admin/wpchill/apps/notification-system/`. `npm run build:notification-system`, with `webpack.config.notification-system.js`.
 * **Block editor block** (`assets/js/admin/wp-modula-gutenberg.js`): source in `assets/src/js/`. `npx wp-scripts build`, with `webpack.config.js`. Its stylesheet, `assets/css/admin/modula-gutenberg.css`, is compiled with Sass from `assets/src/scss/modula-gutenberg.scss`.
 * **Lightbox library** (`assets/js/front/modula-lightbox.min.js` and `assets/css/front/modula-lightbox.min.css`): source in `apps/classic-lightbox/`, `apps/modula-lightbox/v1/` and `apps/gallery-shared/lightbox/`. `npm run build:classic-lightbox`, with `webpack.config.classic-lightbox.js`.
-* **Minified files** (`*.min.js` and `*.min.css` under `assets/`): each has its readable version next to it, with the same name without `.min`, except for `modula-lightbox.min.js` and `modula-lightbox.min.css` listed above. `assets/css/front.css` is a copy of `modula.min.css`. `npm run min:js` and `npm run min:css`.
+* **Minified files** (`*.min.js` and `*.min.css` under `assets/`): each has its readable version next to it, with the same name without `.min`, except for `modula-lightbox.min.js` and `modula-lightbox.min.css` listed above. `assets/css/front.css` joins `modula-lightbox.min.css` and `modula.min.css`. `npm run min:js` and `npm run min:css`.
 * **Media folders** (`wpchill-folders/build/`): source in `wpchill-folders/src/`, which the content page also compiles. `npm run build:wpchill-folders`, with `webpack.config.wpchill-folders.js`. The folders library has its own text domain, `wpchill-folders`, in its development source; this package carries its source with Modula's domain, rewritten by `npm run i18n:wpchill-folders-domain` (`scripts/wpchill-folders-text-domain.js`), and the build applies the same rewrite, so running it again here changes nothing and the bundles come out the same.
 * **Divi module** (`scripts/` and `styles/` in `includes/features/third-party-builders/divi-extension/`): source in that folder's `includes/`. It has its own `package.json`: run `npm ci` and `npm run build` in that folder. Its locked build tools need Node.js 14.
 
@@ -281,6 +281,12 @@ To install it by hand, go to Plugins > Add New > Upload Plugin and choose the pl
 23. PRO: video galleries with self-hosted videos or links from YouTube and Vimeo.
 
 == Changelog ==
+
+= 3.0.25 - 22.12.2026 =
+Fixed: Security hardening in the social sharing tags that shared gallery images add to the page.
+
+= 3.0.24 - 22.12.2026 =
+Fixed: The lightbox of galleries made in the classic editor opens with its styles again.
 
 = 3.0.23 - 21.12.2026 =
 Security: The Modula Gallery block no longer saves the gallery's password and username in the page. If you use password-protected galleries in the block, change their passwords after updating.

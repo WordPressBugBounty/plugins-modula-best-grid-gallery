@@ -840,9 +840,10 @@ html body div.modula-powered svg.modula-logo {
 	display: none;
 }
 
+/* The lightbox defines its own names for these; without them the arrows turn black. */
 .modula-best-grid-gallery .f-button:not([disabled]) {
-	color: var(--f-button-hover-color);
-	background-color: var(--f-button-hover-bg);
+	color: var(--f-button-hover-color, var(--modula-lightbox-button-hover-color));
+	background-color: var(--f-button-hover-bg, var(--modula-lightbox-button-hover-bg));
 }
 
 html body .modula-items .modula-item .modula-social-expandable {

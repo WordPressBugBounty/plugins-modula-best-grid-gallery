@@ -71,6 +71,11 @@ class Modula_Meta {
 			return;
 		}
 
+		// A gallery the page replaces (password form, proofing notice) must not show its images here.
+		if ( \Modula\V2\Rest\Settings_Controller::is_withheld_on_page( $gallery ) ) {
+			return;
+		}
+
 		$gallery_images        = get_post_meta( $gallery_id, 'modula-images', true );
 		$current_gallery_image = false;
 
@@ -92,6 +97,10 @@ class Modula_Meta {
 		}
 		global $post;
 		$meta_post = $post;
+
+		if ( ! empty( $meta_post ) && ! $this->is_visitor_readable_post( $meta_post ) ) {
+			return;
+		}
 
 		$author_name    = '';
 		$date_published = '';
@@ -134,13 +143,10 @@ class Modula_Meta {
 		);
 		$title = wp_strip_all_tags( $title );
 
-		// Set description
-		$description = ! empty( $current_gallery_image['description'] ) ? $current_gallery_image['description'] : $meta_post->post_excerpt;
-		// Clean Up description.
-		$description = str_replace( '"', '&quot;', $description );
-		// Description might be empty, so we need to add a space to keep the meta tag.
-		if ( empty( $description ) ) {
-			$description = '&nbsp;';
+		// The image's own description, or the excerpt of the post when there is one.
+		$description = ! empty( $meta_post ) ? $meta_post->post_excerpt : '';
+		if ( ! empty( $current_gallery_image['description'] ) ) {
+			$description = $current_gallery_image['description'];
 		}
 
 		// Get image sizes
@@ -152,7 +158,7 @@ class Modula_Meta {
 			array(
 				'type'           => 'article',
 				'title'          => $title,
-				'description'    => ! empty( $current_gallery_image['description'] ) ? $current_gallery_image['description'] : $meta_post->post_excerpt,
+				'description'    => $description,
 				'image'          => wp_get_original_image_url( $current_gallery_image['id'] ),
 				'url'            => $social_url,
 				'author'         => $author_name,
@@ -162,6 +168,21 @@ class Modula_Meta {
 			)
 		);
 		include __DIR__ . '/social_meta.php';
+	}
+
+	/**
+	 * Whether the visitor may read the post whose excerpt, author and date the tags print.
+	 *
+	 * The password is asked for even when the user can read_post, as core does for the excerpt.
+	 *
+	 * @param WP_Post $post Queried post.
+	 * @return bool
+	 */
+	private function is_visitor_readable_post( $post ) {
+		if ( post_password_required( $post ) ) {
+			return false;
+		}
+		return is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
 	}
 
 	/**

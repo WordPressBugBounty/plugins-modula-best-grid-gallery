@@ -32,10 +32,28 @@ const TOOLBAR_NAMES_V6 = new Map([
 ]);
 
 /**
+ * On the lightbox's container, for the shared lightbox styles
+ * (_modula-lightbox-v1.scss). Lite's classic shortcode and Pro's albums and
+ * link shortcode give only the older `modula-fancybox-container`.
+ */
+const LIGHTBOX_INSTANCE_CLASS = 'modula-lightbox-instance';
+
+/**
  * On the lightbox's container, for the styles that only the classic lightbox
  * has (classic-lightbox.scss).
  */
 const CLASSIC_LIGHTBOX_CLASS = 'modula-classic-lightbox';
+
+/**
+ * @param {string|undefined} mainClass The page's classes for the container.
+ * @return {string} With the classes the styles need, each once.
+ */
+function classicMainClass(mainClass = '') {
+	const names = mainClass.split(/\s+/).filter(Boolean);
+	return [
+		...new Set([...names, LIGHTBOX_INSTANCE_CLASS, CLASSIC_LIGHTBOX_CLASS]),
+	].join(' ');
+}
 
 /**
  * Generation-6 events that Lightbox 5 reported as `Carousel.selectSlide`.
@@ -508,9 +526,7 @@ export function classicOptsToV6(opts, index) {
 	return finalizeLightboxV1Runtime(
 		{
 			...source,
-			mainClass: [source.mainClass, CLASSIC_LIGHTBOX_CLASS]
-				.filter(Boolean)
-				.join(' '),
+			mainClass: classicMainClass(source.mainClass),
 			on: classicEventHandlers(source.on || {}, pausesOnContentHover),
 			startIndex: source.startIndex ?? index ?? 0,
 			Carousel: carousel,

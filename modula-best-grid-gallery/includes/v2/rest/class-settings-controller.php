@@ -222,12 +222,12 @@ class Settings_Controller {
 
 	/**
 	 * Whether the gallery's page shows something else in its place: the shortcode's pre-output
-	 * check, asked the way the shortcode asks it.
+	 * check, asked the way the shortcode asks it. The social share tags ask it too.
 	 *
 	 * @param \WP_Post $gallery Gallery post.
 	 * @return bool
 	 */
-	private static function is_withheld_on_page( $gallery ) {
+	public static function is_withheld_on_page( $gallery ) {
 		$settings = get_post_meta( $gallery->ID, 'modula-settings', true );
 		$settings = is_array( $settings ) ? $settings : array();
 		return false !== apply_filters( 'modula_pre_output_filter_check', false, $settings, $gallery );

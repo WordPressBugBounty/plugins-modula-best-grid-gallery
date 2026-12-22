@@ -20,11 +20,11 @@
  * over the library's and the shared stylesheet's values for the same element,
  * whatever the order of the stylesheets.
  *
- * `--modula-lightbox-bg` is Lightbox 5's backdrop property: Modula Pro writes a
+ * `--fancybox-bg` is Lightbox 5's backdrop property: Modula Pro writes a
  * gallery's "Lightbox background color" in it.
  */
 .modula-classic-lightbox.modula-lightbox__container {
-	--modula-lightbox-backdrop-bg: var(--modula-lightbox-bg, rgba(24, 24, 27, 0.98));
+	--modula-lightbox-backdrop-bg: var(--modula-lightbox-bg, var(--fancybox-bg, rgba(24, 24, 27, 0.98)));
 	--modula-lightbox-carousel-slide-padding: 4px;
 	--modula-lightbox-progressbar-color: #0091ff;
 	--modula-lightbox-toolbar-padding: 0;

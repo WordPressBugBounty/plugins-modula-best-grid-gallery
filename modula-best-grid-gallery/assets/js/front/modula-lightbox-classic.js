@@ -300,7 +300,7 @@ function ModulaOpenShare() {
 			: current.src;
 	var l10n = options.l10n || {};
 	var tpl =
-		"<div class='modula-fancybox-share'><h1>" +
+		"<div class='modula-lightbox-share modula-fancybox-share'><h1>" +
 		(l10n.SHARE || '') +
 		'</h1><p>';
 	var shareButtonsJson =
@@ -348,7 +348,7 @@ function ModulaOpenShare() {
 	});
 
 	tpl +=
-		"</p><p><input class='modula-fancybox-share__input' type='text' value='" +
+		"</p><p><input class='modula-lightbox-share__input modula-fancybox-share__input' type='text' value='" +
 		escapeHtml(url) +
 		"' /></p></div>";
 
@@ -363,7 +363,8 @@ function ModulaOpenShare() {
 			},
 		],
 		{
-			mainClass: 'modula-fancybox-container modula-fancybox-share-dialog',
+			mainClass:
+				'modula-lightbox-instance modula-fancybox-container modula-fancybox-share-dialog',
 			Carousel: {
 				Toolbar: {
 					display: { left: [], middle: [], right: ['close'] },

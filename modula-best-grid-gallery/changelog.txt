@@ -1,3 +1,9 @@
+= 3.0.25 - 22.12.2026 =
+Fixed: Security hardening in the social sharing tags that shared gallery images add to the page.
+
+= 3.0.24 - 22.12.2026 =
+Fixed: The lightbox of galleries made in the classic editor opens with its styles again.
+
 = 3.0.23 - 21.12.2026 =
 Security: The Modula Gallery block no longer saves the gallery's password and username in the page. If you use password-protected galleries in the block, change their passwords after updating.
 Changed: Modula's icon in the WordPress admin menu is the Modula logo drawn as a vector, sharp on every screen and in the colour of the other menu icons, instead of a small grey picture. It takes the menu's colours when you point at it and while Modula is open.

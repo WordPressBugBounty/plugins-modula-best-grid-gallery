@@ -45,6 +45,11 @@ class Modula_Settings_Sections {
 			'order'   => 30,
 			'owner'   => 'lite',
 		),
+		'media_library'   => array(
+			'section' => 'galleries',
+			'order'   => 35,
+			'owner'   => 'lite',
+		),
 		'new_galleries'   => array(
 			'section' => 'galleries',
 			'order'   => 40,

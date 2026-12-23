@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/media-library/class-folders-setting.php';
+
 /**
  * Host config for the portable media-folder library.
  *
@@ -27,6 +29,8 @@ function modula_wpchill_folders_host_config() {
 		'asset_url'          => MODULA_URL . 'wpchill-folders/build/',
 		'asset_path'         => MODULA_PATH . 'wpchill-folders/build/',
 		'folders_upsell_url' => 'https://wp-modula.com/pricing/?utm_source=modula-lite&utm_medium=folders&utm_campaign=folders-entitlement',
+		// Media folders only: the Content page's gallery folders are their own scope and stay on.
+		'media_ui'           => \Modula\Media_Library\Folders_Setting::enabled(),
 	);
 }
 

@@ -191,10 +191,22 @@ final class Plugin {
 		// Storage, collections and discovery are a host's (paid-code-to-pro 27, 29): it registers them
 		// through the seams of ADR 0062 part 6; the free organizer reads only the seams.
 		$this->register_kept_storage();
-		Admin\Folders_Workspace::register_hooks();
-		Admin\Media_Library::register_hooks();
-		Admin\Other_Folder_Sidebar_Notice::register_hooks();
+		Admin\Media_Library::register_query_hooks();
 		Admin\Upload_Into_Folder::register_hooks();
+		if ( $this->config->media_ui() ) {
+			$this->register_media_ui();
+		}
+	}
+
+	/**
+	 * Everything the media scope draws in wp-admin.
+	 *
+	 * @return void
+	 */
+	private function register_media_ui() {
+		Admin\Folders_Workspace::register_hooks();
+		Admin\Media_Library::register_ui_hooks();
+		Admin\Other_Folder_Sidebar_Notice::register_hooks();
 		Admin\Attachment_Location::register_hooks();
 	}
 

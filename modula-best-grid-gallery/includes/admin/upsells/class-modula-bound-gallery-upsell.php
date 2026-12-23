@@ -91,6 +91,11 @@ class Modula_Bound_Gallery_Upsell {
 	 * @return void
 	 */
 	private function enqueue() {
+		// With the media folders off there are no folder rows to answer for.
+		if ( ! \Modula\Media_Library\Folders_Setting::enabled() ) {
+			return;
+		}
+
 		if ( ! current_user_can( 'upload_files' ) || wp_script_is( self::HANDLE, 'enqueued' ) ) {
 			return;
 		}

@@ -66,6 +66,11 @@ final class Config {
 	private $host_name;
 
 	/**
+	 * @var bool
+	 */
+	private $media_ui;
+
+	/**
 	 * @param array $config Raw host config.
 	 */
 	private function __construct( array $config ) {
@@ -80,6 +85,7 @@ final class Config {
 		$upsell_url               = isset( $config['folders_upsell_url'] ) ? trim( (string) $config['folders_upsell_url'] ) : '';
 		$this->folders_upsell_url = function_exists( 'esc_url_raw' ) ? (string) esc_url_raw( $upsell_url ) : $upsell_url;
 		$this->host_name          = isset( $config['host_name'] ) ? trim( (string) $config['host_name'] ) : '';
+		$this->media_ui           = ! isset( $config['media_ui'] ) || (bool) $config['media_ui'];
 	}
 
 	/**
@@ -163,6 +169,17 @@ final class Config {
 	 */
 	public function host_name() {
 		return $this->host_name;
+	}
+
+	/**
+	 * Whether the media scope draws in wp-admin: the Media Library, the media modals, attachment
+	 * details and the Folders workspace. On unless the host turns it off. Host scopes (ADR 0061),
+	 * the REST routes and the kept storage do not depend on it.
+	 *
+	 * @return bool
+	 */
+	public function media_ui() {
+		return $this->media_ui;
 	}
 
 	/**

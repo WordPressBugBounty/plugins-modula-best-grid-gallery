@@ -3,6 +3,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once dirname( __DIR__, 2 ) . '/media-library/class-folders-setting.php';
+
 /**
  * Modula Settings Class
  *
@@ -624,6 +626,11 @@ class Modula_Settings {
 				'locked' => false,
 				'config' => apply_filters( 'modula_image_licensing_settings_tab', $this->get_image_licensing() ),
 			),
+			'media_library'   => array(
+				'label'  => esc_html__( 'Media Library', 'modula-best-grid-gallery' ),
+				'locked' => false,
+				'config' => $this->get_media_library(),
+			),
 			'roles'           => array(
 				'label'  => esc_html__( 'Role permissions', 'modula-best-grid-gallery' ),
 				'badge'  => 'PRO',
@@ -659,6 +666,7 @@ class Modula_Settings {
 					'standalone'      => $subtabs['standalone'],
 					'shortcodes'      => $subtabs['shortcodes'],
 					'image_licensing' => $subtabs['image_licensing'],
+					'media_library'   => $subtabs['media_library'],
 				),
 			),
 			array(
@@ -1206,6 +1214,27 @@ class Modula_Settings {
 					'default'      => isset( $licensing['display_with_description'] ) ? $licensing['display_with_description'] : '',
 					'description'  => esc_html__( 'Enable this option to show the site-wide license under each gallery for your website visitors. The license and the author/company info you add will be displayed below the gallery and included in the gallery’s code, helping visitors know the license conditions and allowing Google to identify images for copyright filtering.', 'modula-best-grid-gallery' ),
 					'sanitization' => array( 'bool' ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Get Media Library settings configuration
+	 *
+	 * @return array Media Library settings configuration
+	 */
+	private function get_media_library() {
+		return array(
+			'option' => \Modula\Media_Library\Folders_Setting::OPTION,
+			'fields' => array(
+				$this->build_toggle_field(
+					\Modula\Media_Library\Folders_Setting::FOLDERS,
+					esc_html__( 'Media Library folders', 'modula-best-grid-gallery' ),
+					\Modula\Media_Library\Folders_Setting::enabled(),
+					array(
+						'description' => esc_html__( 'Show folders in the Media Library and in the window where you choose images. Turn this off if you organize your media with another plugin. Your media folders are kept, and the folders for your galleries do not change. While this is off, the Modula PRO features that work from media folders are hidden too: creating a gallery from a folder, offloading, Collections and Discovery.', 'modula-best-grid-gallery' ),
+					)
 				),
 			),
 		);

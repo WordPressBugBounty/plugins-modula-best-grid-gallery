@@ -36,12 +36,29 @@ final class Media_Library {
 	private static $starred = null;
 
 	/**
+	 * The sidebar, the media modal's folder column and the tiles' stars.
+	 *
 	 * @return void
 	 */
-	public static function register_hooks() {
+	public static function register_ui_hooks() {
 		if ( function_exists( 'add_action' ) ) {
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 			add_action( 'wp_enqueue_media', array( __CLASS__, 'enqueue_media_assets' ) );
+		}
+
+		if ( function_exists( 'add_filter' ) ) {
+			add_filter( 'wp_prepare_attachment_for_js', array( __CLASS__, 'prepare_attachment_for_js' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * Attachment queries that name a folder. They change nothing for a request without one, and
+	 * answer REST clients and a host's links to a folder also while the UI is off.
+	 *
+	 * @return void
+	 */
+	public static function register_query_hooks() {
+		if ( function_exists( 'add_action' ) ) {
 			add_action( 'pre_get_posts', array( __CLASS__, 'filter_main_attachment_query' ) );
 			add_action( 'restrict_manage_posts', array( __CLASS__, 'render_list_table_folder_field' ) );
 		}
@@ -50,7 +67,6 @@ final class Media_Library {
 			add_filter( 'ajax_query_attachments_args', array( __CLASS__, 'filter_ajax_query_attachments_args' ) );
 			add_filter( 'rest_attachment_query', array( __CLASS__, 'filter_rest_attachment_query' ), 10, 2 );
 			add_filter( 'rest_attachment_collection_params', array( __CLASS__, 'filter_rest_attachment_collection_params' ) );
-			add_filter( 'wp_prepare_attachment_for_js', array( __CLASS__, 'prepare_attachment_for_js' ), 10, 2 );
 		}
 	}
 

@@ -4,7 +4,7 @@ Tags: gallery plugin, image gallery, video gallery, responsive gallery, WordPres
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.0.26
+Stable tag: 3.0.27
 
 License: GNU General Public License v3.0 or later  
 
@@ -281,6 +281,9 @@ To install it by hand, go to Plugins > Add New > Upload Plugin and choose the pl
 23. PRO: video galleries with self-hosted videos or links from YouTube and Vimeo.
 
 == Changelog ==
+
+= 3.0.27 - 24.12.2026 =
+Fixed: Pages with Modula galleries load quickly again on sites with a large Media Library. Since 3.0.23, every image in a gallery added slow database queries to each page view.
 
 = 3.0.26 - 23.12.2026 =
 Added: A setting to turn off the Media Library folders, in Modula's Settings under Galleries, for sites that organize their media with another plugin. Your media folders are kept, and the folders for your galleries do not change.

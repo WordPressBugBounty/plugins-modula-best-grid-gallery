@@ -304,9 +304,11 @@ class Modula_Image {
 	/**
 	 * Method for cropping & resize images.
 	 *
-	 * @since 2.0.0
+	 * Runs for every image on every page view, so an image that needs no new
+	 * file is answered from disk: the attachment lookup reads every
+	 * `_wp_attached_file` row, and only generating a crop needs it or the lock.
 	 *
-	 * @global object $wpdb The $wpdb database object.
+	 * @since 2.0.0
 	 *
 	 * @param string $url      The URL of the image to resize.
 	 * @param int $width       The width for cropping the image.
@@ -317,32 +319,10 @@ class Modula_Image {
 	 * @param bool $retina     Whether or not to make a retina copy of image.
 	 * @param array $data      Array of gallery data (optional).
 	 * @param bool $force_overwrite      Forces an overwrite even if the thumbnail already exists (useful for applying watermarks)
-	 * @return WP_Error|string Return WP_Error on error, URL of resized image on success.
+	 * @return WP_Error|string|array WP_Error on error, the URL unchanged when it is not this site's,
+	 *                               else array( 'resized_url' => string, 'image_info' => array ).
 	 */
 	public function resize_image( $url, $width = null, $height = null, $crop = false, $align = 'c', $quality = 100, $retina = false, $data = array(), $force_overwrite = false ) {
-		$args = func_get_args();
-		if ( class_exists( '\WPChill\Folders\Mutation_Lock' ) ) {
-			global $wpdb;
-			$upload_dir = wp_upload_dir();
-			$relative = str_replace( $upload_dir['baseurl'] . '/', '', $url );
-			$attachment_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s", $relative ) );
-			if ( $attachment_id ) {
-				return \WPChill\Folders\Mutation_Lock::run( 'attachment:' . $attachment_id, function () use ( $args, $attachment_id ) {
-					// A replacement may have completed while this visitor waited.
-					clean_post_cache( $attachment_id );
-					return $this->resize_image_locked( ...$args );
-				} );
-			}
-		}
-		return $this->resize_image_locked( ...$args );
-	}
-
-	/** Generate crop bytes and their metadata within the shared attachment lock. */
-	private function resize_image_locked( $url, $width = null, $height = null, $crop = false, $align = 'c', $quality = 100, $retina = false, $data = array(), $force_overwrite = false ) {
-
-		global $wpdb;
-		$upload_dir = wp_upload_dir();
-
 		// Get common vars.
 		$args = array( $url, $width, $height, $crop, $align, $quality, $retina, $data );
 
@@ -350,6 +330,82 @@ class Modula_Image {
 		$args = apply_filters( 'modula_gallery_resize_image_args', $args );
 
 		// Don't resize images that don't belong to this site's URL
+		if ( ! self::is_site_url( $url ) ) {
+			return $url;
+		}
+
+		$image_info = $this->get_image_info( $args );
+		if ( is_wp_error( $image_info ) ) {
+			return $image_info;
+		}
+
+		$existing = $force_overwrite ? null : self::existing_image( $url, $image_info );
+		if ( null !== $existing ) {
+			return $existing;
+		}
+
+		$attachment_id = self::attachment_id_by_url( $url );
+		$generate      = function () use ( $url, $args, $crop, $align, $quality, $force_overwrite, $attachment_id ) {
+			return $this->generate_image( $url, $args, $crop, $align, $quality, $force_overwrite, $attachment_id );
+		};
+
+		if ( ! $attachment_id || ! class_exists( '\WPChill\Folders\Mutation_Lock' ) ) {
+			return $generate();
+		}
+
+		return \WPChill\Folders\Mutation_Lock::run(
+			'attachment:' . $attachment_id,
+			static function () use ( $generate, $attachment_id ) {
+				// A replacement may have completed while this visitor waited.
+				clean_post_cache( $attachment_id );
+				return $generate();
+			}
+		);
+	}
+
+	/**
+	 * @param string $url Image URL.
+	 * @return int The attachment whose file it is, or 0. Slow on a large Media Library: `meta_value` has no index.
+	 */
+	private static function attachment_id_by_url( $url ) {
+		global $wpdb;
+		$upload_dir = wp_upload_dir();
+		$relative   = str_replace( $upload_dir['baseurl'] . '/', '', $url );
+
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s", $relative ) );
+	}
+
+	/**
+	 * The result for an image that needs no new file: the original already has
+	 * the requested size, or its crop is on disk.
+	 *
+	 * @param string $url        Image URL.
+	 * @param array  $image_info From get_image_info().
+	 * @return array|null resize_image()'s result, or null when the crop has to be generated.
+	 */
+	private static function existing_image( $url, array $image_info ) {
+		if ( $image_info['orig_width'] === $image_info['dest_width'] && $image_info['orig_height'] === $image_info['dest_height'] ) {
+			return array(
+				'resized_url' => $url,
+				'image_info'  => $image_info,
+			);
+		}
+
+		if ( ! file_exists( $image_info['dest_file_name'] ) ) {
+			return null;
+		}
+
+		return array(
+			'resized_url' => str_replace( basename( $url ), basename( $image_info['dest_file_name'] ), $url ),
+			'image_info'  => $image_info,
+		);
+	}
+
+	/**
+	 * @param string $url Image URL.
+	 * @return bool Whether it belongs to this site, in any of its languages.
+	 */
+	private static function is_site_url( $url ) {
 		// Strip ?lang=fr from blog's URL - WPML adds this on
 		// and means our next statement fails
 		if ( is_multisite() ) {
@@ -372,125 +428,128 @@ class Modula_Image {
 			}
 		}
 
-		if ( strpos( $url, $site_url ) === false ) {
-			return $url;
+		return strpos( $url, $site_url ) !== false;
+	}
+
+	/**
+	 * Generate a crop and record it on its attachment. For an attachment this
+	 * runs under its lock, so the file is measured and the crop looked for again:
+	 * either may have changed during the wait.
+	 *
+	 * @param string   $url             Image URL.
+	 * @param array    $args            Filtered arguments for get_image_info().
+	 * @param bool     $crop            Whether to crop or only resize.
+	 * @param string   $align           The crop position alignment.
+	 * @param int|null $quality         Encoding quality; null uses the site's defaults.
+	 * @param bool     $force_overwrite Generate even when the crop exists.
+	 * @param int      $attachment_id   Attachment to record the crop on; 0 for none.
+	 * @return WP_Error|array resize_image()'s result.
+	 */
+	private function generate_image( $url, array $args, $crop, $align, $quality, $force_overwrite, $attachment_id ) {
+		$image_info = $this->get_image_info( $args );
+		if ( is_wp_error( $image_info ) ) {
+			return $image_info;
 		}
 
-		// Get image info
-		$common = $this->get_image_info( $args );
+		$existing = $force_overwrite ? null : self::existing_image( $url, $image_info );
+		if ( null !== $existing ) {
+			return $existing;
+		}
 
-		// Unpack variables if an array, otherwise return WP_Error.
-		if ( is_wp_error( $common ) ) {
-			return $common;
+		// Load the WordPress image editor.
+		$editor = wp_get_image_editor( $image_info['file_path'] );
+
+		// If an editor cannot be found, the user needs to have GD or Imagick installed.
+		if ( is_wp_error( $editor ) ) {
+			return new WP_Error( 'modula-gallery-error-no-editor', esc_html__( 'No image editor could be selected. Please verify with your webhost that you have either the GD or Imagick image library compiled with your PHP install on your server.', 'modula-best-grid-gallery' ) );
+		}
+
+		// Set the image editor quality.
+		if ( null !== $quality ) {
+			$editor->set_quality( $quality );
+		}
+
+		if ( $crop ) {
+			list( $src_x, $src_y, $src_w, $src_h ) = self::crop_source_area( $image_info, $align );
+			$editor->crop( $src_x, $src_y, $src_w, $src_h, $image_info['dest_width'], $image_info['dest_height'] );
 		} else {
-			extract( $common );
+			// Just resize the image.
+			$editor->resize( $image_info['dest_width'], $image_info['dest_height'] );
+		}
+		if ( null === $quality ) {
+			// Native quality filters receive the output dimensions, as in WP resizing.
+			$editor->set_quality();
 		}
 
-		// If the destination width/height values are the same as the original, don't do anything.
-		if ( ! $force_overwrite && $orig_width === $dest_width && $orig_height === $dest_height ) {
-			return array(
-				'resized_url' => $url,
-				'image_info'  => $common,
-			);
+		// Save the image.
+		$saved = $editor->save( $image_info['dest_file_name'] );
+
+		// Print possible out of memory errors.
+		if ( is_wp_error( $saved ) ) {
+			wp_delete_file( $image_info['dest_file_name'] );
+			return $saved;
 		}
 
-		// If the file doesn't exist yet, we need to create it.
-		if ( ! file_exists( $dest_file_name ) || ( file_exists( $dest_file_name ) && $force_overwrite ) ) {
-
-			// We only want to resize Media Library images, so we can be sure they get deleted correctly when appropriate.
-			$_wp_attached_file = str_replace( $upload_dir['baseurl'] . '/', '', $url );
-			$get_attachment    = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key='_wp_attached_file' AND meta_value=%s", $_wp_attached_file ) );
-
-			// Load the WordPress image editor.
-			$editor = wp_get_image_editor( $file_path );
-
-			// If an editor cannot be found, the user needs to have GD or Imagick installed.
-			if ( is_wp_error( $editor ) ) {
-				return new WP_Error( 'modula-gallery-error-no-editor', esc_html__( 'No image editor could be selected. Please verify with your webhost that you have either the GD or Imagick image library compiled with your PHP install on your server.', 'modula-best-grid-gallery' ) );
-			}
-
-			// Set the image editor quality.
-			if ( null !== $quality ) {
-				$editor->set_quality( $quality );
-			}
-
-			// If cropping, process cropping.
-			if ( $crop ) {
-				$src_x = 0;
-				$src_y = 0;
-				$src_w = $orig_width;
-				$src_h = $orig_height;
-
-				$cmp_x = $orig_width / $dest_width;
-				$cmp_y = $orig_height / $dest_height;
-
-				// Calculate x or y coordinate and width or height of source
-				if ( $cmp_x > $cmp_y ) {
-					$src_w = round( $orig_width / $cmp_x * $cmp_y );
-					$src_x = round( ( $orig_width - ( $orig_width / $cmp_x * $cmp_y ) ) / 2 );
-				} elseif ( $cmp_y > $cmp_x ) {
-					$src_h = round( $orig_height / $cmp_y * $cmp_x );
-					$src_y = round( ( $orig_height - ( $orig_height / $cmp_y * $cmp_x ) ) / 2 );
-				}
-
-				// Positional cropping.
-				if ( $align && 'c' !== $align ) {
-					if ( strpos( $align, 't' ) !== false || strpos( $align, 'tr' ) !== false || strpos( $align, 'tl' ) !== false ) {
-						$src_y = 0;
-					}
-
-					if ( strpos( $align, 'b' ) !== false || strpos( $align, 'br' ) !== false || strpos( $align, 'bl' ) !== false ) {
-						$src_y = $orig_height - $src_h;
-					}
-
-					if ( strpos( $align, 'l' ) !== false ) {
-						$src_x = 0;
-					}
-
-					if ( strpos( $align, 'r' ) !== false ) {
-						$src_x = $orig_width - $src_w;
-					}
-				}
-
-				// Crop the image.
-				$editor->crop( $src_x, $src_y, $src_w, $src_h, $dest_width, $dest_height );
-			} else {
-				// Just resize the image.
-				$editor->resize( $dest_width, $dest_height );
-			}
-			if ( null === $quality ) {
-				// Native quality filters receive the output dimensions, as in WP resizing.
-				$editor->set_quality();
-			}
-
-			// Save the image.
-			$saved = $editor->save( $dest_file_name );
-
-			// Print possible out of memory errors.
-			if ( is_wp_error( $saved ) ) {
-				wp_delete_file( $dest_file_name );
-				return $saved;
-			}
-
-			// Add the resized dimensions and alignment to original image metadata, so the images
-			// can be deleted when the original image is delete from the Media Library.
-			if ( $get_attachment ) {
-				$this->record_crop_suffix( (int) $get_attachment, $suffix );
-			}
-
-			// Set the resized image URL.
-			$resized_url = str_replace( basename( $url ), basename( $saved['path'] ), $url );
-		} else {
-			// Set the resized image URL.
-			$resized_url = str_replace( basename( $url ), basename( $dest_file_name ), $url );
+		// Add the resized dimensions and alignment to original image metadata, so the images
+		// can be deleted when the original image is delete from the Media Library.
+		if ( $attachment_id ) {
+			$this->record_crop_suffix( $attachment_id, $image_info['suffix'] );
 		}
 
-		$return = array(
-			'resized_url' => $resized_url,
-			'image_info'  => $common,
+		return array(
+			'resized_url' => str_replace( basename( $url ), basename( $saved['path'] ), $url ),
+			'image_info'  => $image_info,
 		);
-		// Return the resized image URL.
-		return $return;
+	}
+
+	/**
+	 * The area of the original that fills the crop's proportions.
+	 *
+	 * @param array  $image_info From get_image_info().
+	 * @param string $align      The crop position alignment.
+	 * @return array Source x, y, width and height.
+	 */
+	private static function crop_source_area( array $image_info, $align ) {
+		$orig_width  = $image_info['orig_width'];
+		$orig_height = $image_info['orig_height'];
+
+		$src_x = 0;
+		$src_y = 0;
+		$src_w = $orig_width;
+		$src_h = $orig_height;
+
+		$cmp_x = $orig_width / $image_info['dest_width'];
+		$cmp_y = $orig_height / $image_info['dest_height'];
+
+		// Calculate x or y coordinate and width or height of source
+		if ( $cmp_x > $cmp_y ) {
+			$src_w = round( $orig_width / $cmp_x * $cmp_y );
+			$src_x = round( ( $orig_width - ( $orig_width / $cmp_x * $cmp_y ) ) / 2 );
+		} elseif ( $cmp_y > $cmp_x ) {
+			$src_h = round( $orig_height / $cmp_y * $cmp_x );
+			$src_y = round( ( $orig_height - ( $orig_height / $cmp_y * $cmp_x ) ) / 2 );
+		}
+
+		// Positional cropping.
+		if ( $align && 'c' !== $align ) {
+			if ( strpos( $align, 't' ) !== false ) {
+				$src_y = 0;
+			}
+
+			if ( strpos( $align, 'b' ) !== false ) {
+				$src_y = $orig_height - $src_h;
+			}
+
+			if ( strpos( $align, 'l' ) !== false ) {
+				$src_x = 0;
+			}
+
+			if ( strpos( $align, 'r' ) !== false ) {
+				$src_x = $orig_width - $src_w;
+			}
+		}
+
+		return array( $src_x, $src_y, $src_w, $src_h );
 	}
 
 	/**
